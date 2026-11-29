@@ -26,10 +26,22 @@ function digitsFromTickSize(value?: string): number {
   return Math.min(12, Math.max(0, decimals));
 }
 
+async function fetchBinanceResponse(url: string): Promise<Response> {
+  // Prefer the member's own network. Binance may reject requests originating
+  // from a Cloudflare Worker egress region even when the member can access it.
+  try {
+    const direct = await fetch(url, { cache: 'no-store' });
+    if (direct.ok || ![403, 429, 451, 500, 502, 503, 504].includes(direct.status)) return direct;
+  } catch {
+    // Browser/network restrictions: retry through the market-data Worker.
+  }
+  return fetch(proxyUrl(url), { cache: 'no-store' });
+}
+
 export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
   const [tickerResponse, exchangeResponse] = await Promise.all([
-    fetch(proxyUrl(`${REST_BASE}/ticker/24hr`)),
-    fetch(proxyUrl(`${REST_BASE}/exchangeInfo`)),
+    fetchBinanceResponse(`${REST_BASE}/ticker/24hr`),
+    fetchBinanceResponse(`${REST_BASE}/exchangeInfo`),
   ]);
   if (!tickerResponse.ok || !exchangeResponse.ok) throw new Error('Binance market list is temporarily unavailable');
   const [tickers, exchangeInfo] = await Promise.all([tickerResponse.json(), exchangeResponse.json()]);
@@ -61,7 +73,7 @@ export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
 export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, count: number): Promise<Candle[]> {
   const interval = INTERVALS[timeframe.granularity];
   if (!interval) throw new Error(`Unsupported Binance timeframe: ${timeframe.label}`);
-  const response = await fetch(proxyUrl(`${REST_BASE}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`));
+  const response = await fetchBinanceResponse(`${REST_BASE}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`);
   if (!response.ok) throw new Error(`Binance candle request failed for ${symbol} ${timeframe.label}: ${response.status}`);
   const rows: unknown = await response.json();
   if (!Array.isArray(rows)) throw new Error(`Binance returned invalid candles for ${symbol}`);
@@ -81,7 +93,9 @@ export class BinanceStream {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempt = 0;
   private active = false;
-  private streamUrl = '';
+  private directStreamUrl = '';
+  private proxiedStreamUrl = '';
+  private usingProxy = false;
   private onCandle: ((granularity: number, candle: Candle) => void) | null = null;
   private intervals = new Map<string, number>();
 
@@ -93,7 +107,10 @@ export class BinanceStream {
     this.intervals = new Map(Object.entries(INTERVALS).map(([seconds, interval]) => [interval, Number(seconds)]));
     const streams = symbols.flatMap((symbol) => supportedTimeframes.map((timeframe) =>
       `${symbol.toLowerCase()}@kline_${INTERVALS[timeframe.granularity]}`));
-    this.streamUrl = STREAM_BASE + encodeURIComponent(`wss://stream.binance.com:9443/stream?streams=${streams.join('/')}`);
+    const binanceUrl = `wss://stream.binance.com:9443/stream?streams=${streams.join('/')}`;
+    this.directStreamUrl = binanceUrl;
+    this.proxiedStreamUrl = STREAM_BASE + encodeURIComponent(binanceUrl);
+    this.usingProxy = false;
     this.onCandle = onCandle;
     this.active = true;
     this.connect();
@@ -102,7 +119,9 @@ export class BinanceStream {
   private connect(): void {
     if (!this.active) return;
     try {
-      const socket = new WebSocket(this.streamUrl);
+      // Connect from the member's device first; switch to the Worker only if
+      // the member's network cannot establish a Binance stream.
+      const socket = new WebSocket(this.usingProxy ? this.proxiedStreamUrl : this.directStreamUrl);
       this.socket = socket;
       socket.onopen = () => { this.reconnectAttempt = 0; };
       socket.onmessage = (event) => {
@@ -125,9 +144,11 @@ export class BinanceStream {
       socket.onerror = () => socket.close();
       socket.onclose = () => {
         if (this.socket === socket) this.socket = null;
+        if (!this.usingProxy) this.usingProxy = true;
         this.scheduleReconnect();
       };
     } catch {
+      if (!this.usingProxy) this.usingProxy = true;
       this.scheduleReconnect();
     }
   }
@@ -155,7 +176,9 @@ export class BinanceStream {
       socket.close();
     }
     this.onCandle = null;
-    this.streamUrl = '';
+    this.directStreamUrl = '';
+    this.proxiedStreamUrl = '';
     this.reconnectAttempt = 0;
+    this.usingProxy = false;
   }
 }
