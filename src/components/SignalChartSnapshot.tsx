@@ -84,11 +84,12 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     );
   }
 
+  // Break & Retest is a standalone price-action view. Do not let Bollinger
+  // Dev 2.5 values affect its chart scale or draw over its support/resistance zone.
   const values = data.flatMap((candle, index) => [
     candle.high,
     candle.low,
-    stats[index]?.upper ?? candle.high,
-    stats[index]?.lower ?? candle.low,
+    ...(!breakRetestSetup ? [stats[index]?.upper ?? candle.high, stats[index]?.lower ?? candle.low] : []),
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
   if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh);
@@ -162,7 +163,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
+          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">{breakRetestSetup ? 'SMA 20 · PRICE ACTION ZONE' : 'SMA 20 · BB ±2.5σ'}</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
@@ -217,9 +218,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
 
             </g>;
           })()}
-          {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
-          {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
-          {lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
+          {!breakRetestSetup && upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
+          {!breakRetestSetup && upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
+          {!breakRetestSetup && lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('mean') && <path d={linePath('mean')} fill="none" stroke="#facc15" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
 
           {levelsToDraw.map((level) => <g key={level.label}>
