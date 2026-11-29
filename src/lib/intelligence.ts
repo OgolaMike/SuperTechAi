@@ -37,7 +37,7 @@ const PRIMARY_LABEL = 'H4';
 const INTELLIGENCE_TIMEFRAMES = TIMEFRAMES;
 const FRESH_PRIMARY_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
-const SMA_PERIOD = 60;
+const SMA_PERIOD = 20;
 
 // H4 owns the signal. Supporting frames contribute confirmation, never a competing direction.
 const MIN_SUPPORTING_ALIGNMENT = 8;
@@ -161,14 +161,16 @@ function evaluateSymbol(
   );
   const confirmationTimeframe = latestConfirmation.label;
   const confirmationEpoch = latestConfirmation.epoch;
-  const gradePercent = Math.round((supportingAligned / 12) * 100);
+  const primaryAligned = readings.find((reading) => reading.label === PRIMARY_LABEL)?.bias === expected ? 1 : 0;
+  const agreeing = supportingAligned + primaryAligned;
+  const gradePercent = Math.round((agreeing / INTELLIGENCE_TIMEFRAMES.length) * 100);
 
-  const classification: Classification = supportingAligned >= 6 ? 'Strong alignment' : 'Moderate alignment';
+  const classification: Classification = supportingAligned >= 10 ? 'Strong alignment' : 'Moderate alignment';
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
     `H4 generated the primary ${direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
-    `${supportingAligned} of 12 supporting timeframes confirm H4; No timeframe is pointing against the direction; the remaining frames are neutral.`,
-    `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${gradePercent}% support grade.`,
+    `${agreeing} of 13 timeframes confirm H4; no timeframe is pointing against the direction; neutral readings are not counted as confirmations.`,
+    `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${agreeing}/13 confluence score (${gradePercent}%).`,
   ].join(' ');
 
   return {
@@ -179,7 +181,7 @@ function evaluateSymbol(
     classification,
     levels,
     dailyBias,
-    agreeing: supportingAligned + 1,
+    agreeing,
     validReads: INTELLIGENCE_TIMEFRAMES.length,
     reads: readings.map((reading) => ({
       label: reading.label,

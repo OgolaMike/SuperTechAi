@@ -20,6 +20,8 @@ export type BreakRetestSetup = {
   confirmationEpoch: number;
   confirmationPrice: number;
   wickTouches: Array<{ epoch: number; high: number; low: number }>;
+  deviationTouchEpoch: number;
+  deviationTouchPrice: number;
   status: 'CONFIRMED';
 };
 
@@ -36,6 +38,15 @@ function pivots(candles: Candle[], side: 'high' | 'low', start: number, end: num
     }
   }
   return result;
+}
+
+function bollingerDeviation(candles: Candle[], index: number) {
+  const window = candles.slice(Math.max(0, index - 19), index + 1);
+  if (window.length < 20) return null;
+  const mean = window.reduce((sum, candle) => sum + candle.close, 0) / 20;
+  const variance = window.reduce((sum, candle) => sum + (candle.close - mean) ** 2, 0) / 20;
+  const deviation = Math.sqrt(variance) * 2.5;
+  return { upper: mean + deviation, lower: mean - deviation };
 }
 
 function findSetup(candles: Candle[], direction: 'BUY' | 'SELL', granularity: number) {
@@ -57,6 +68,8 @@ function findSetup(candles: Candle[], direction: 'BUY' | 'SELL', granularity: nu
     if (breakIndex < 0 || breakIndex >= candles.length - 5) continue;
     let retestIndex = -1;
     let rejectionIndex = -1;
+    let deviationTouchEpoch = -1;
+    let deviationTouchPrice = 0;
     const wickTouches: Array<{ epoch: number; high: number; low: number }> = [];
     for (let i = breakIndex + 1; i < candles.length - 2; i++) {
       const c = candles[i];
@@ -65,13 +78,19 @@ function findSetup(candles: Candle[], direction: 'BUY' | 'SELL', granularity: nu
       const zoneHigh = level.price + tolerance;
       const touched = c.low <= zoneHigh && c.high >= zoneLow;
       if (!touched) continue;
+      // The retest rectangle must also intersect the matching 20-period, 2.5σ Bollinger boundary.
+      const band = bollingerDeviation(candles, i);
+      if (!band) continue;
+      const bandTouchPrice = direction === 'BUY' ? band.lower : band.upper;
+      const zoneTouchesDeviation = bandTouchPrice >= zoneLow && bandTouchPrice <= zoneHigh;
+      if (!zoneTouchesDeviation) continue;
       // A touch is defined by the full candle range: upper or lower wick
       // intersecting the zone counts even when the candle body stays outside.
       wickTouches.push({ epoch: c.epoch, high: c.high, low: c.low });
       const rejected = direction === 'BUY'
         ? c.close > level.price && c.close > c.open
         : c.close < level.price && c.close < c.open;
-      if (rejected) { retestIndex = i; rejectionIndex = i; break; }
+      if (rejected) { retestIndex = i; rejectionIndex = i; deviationTouchEpoch = c.epoch; deviationTouchPrice = bandTouchPrice; break; }
     }
     if (retestIndex < 0 || rejectionIndex >= candles.length - 1) continue;
     const rejection = candles[rejectionIndex];
@@ -101,6 +120,8 @@ function findSetup(candles: Candle[], direction: 'BUY' | 'SELL', granularity: nu
       confirmationEpoch: candles[confirmationIndex].epoch,
       confirmationPrice: direction === 'BUY' ? confirmation.low : confirmation.high,
       wickTouches: wickTouches.filter(t => t.epoch <= candles[confirmationIndex].epoch),
+      deviationTouchEpoch,
+      deviationTouchPrice,
     };
   }
   return null;

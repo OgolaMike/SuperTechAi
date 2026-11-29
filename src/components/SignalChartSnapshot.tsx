@@ -24,7 +24,7 @@ type Props = {
 const WIDTH = 1440;
 const HEIGHT = 760;
 const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
-const SMA_PERIOD = 60;
+const SMA_PERIOD = 20;
 const VISIBLE_CANDLES = 60;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
@@ -91,7 +91,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     stats[index]?.lower ?? candle.low,
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
-  if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh);
+  if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh, breakRetestSetup.deviationTouchPrice);
 
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -162,7 +162,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 60 · BB ±2.5σ</span>
+          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
@@ -212,8 +212,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             return <g>
               <rect x={zoneX} y={zoneY} width={Math.max(0, svgWidth - PAD.right - zoneX)} height={zoneHeight}
                 fill="#f59e0b" fillOpacity="0.13" stroke="#fbbf24" strokeWidth="2" strokeDasharray="7 4" />
-              <rect x={zoneX + 5} y={Math.max(PAD.top + 2, zoneY - 22)} width="142" height="18" rx="4" fill="#78350f" fillOpacity="0.92" />
-              <text x={zoneX + 11} y={Math.max(PAD.top + 15, zoneY - 9)} fill="#fde68a" fontSize="10" fontWeight="800">BREAK & RETEST ZONE</text>
+              <rect x={zoneX + 5} y={Math.max(PAD.top + 2, zoneY - 22)} width="190" height="18" rx="4" fill="#78350f" fillOpacity="0.92" />
+              <text x={zoneX + 11} y={Math.max(PAD.top + 15, zoneY - 9)} fill="#fde68a" fontSize="10" fontWeight="800">BREAK & RETEST · BB 2.5σ TOUCH</text>
+              {(() => { const touchIndex = data.findIndex(candle => candle.epoch === breakRetestSetup.deviationTouchEpoch); return touchIndex < 0 ? null : <g><line x1={x(touchIndex)} x2={x(touchIndex)} y1={PAD.top} y2={HEIGHT-PAD.bottom} stroke="#fbbf24" strokeOpacity=".55" strokeDasharray="3 5"/><circle cx={x(touchIndex)} cy={y(breakRetestSetup.deviationTouchPrice)} r="6" fill="#fbbf24" stroke="#fff7ed" strokeWidth="1.5"><title>Retest zone intersects the 2.5 standard-deviation Bollinger band</title></circle></g>; })()}
 
             </g>;
           })()}
@@ -275,7 +276,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] text-slate-300 sm:px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
-          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 1440</span>
+          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 20</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish candle</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish candle</span>
