@@ -21,7 +21,7 @@ type Props = {
   onOpenDashboard: (symbol: string, granularity: number) => void;
 };
 
-const TIMEFRAMES = ['M30', 'H1', 'H2', 'H3', 'H4', 'H6', 'H8', 'H12', 'D1', 'W1'];
+const TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H2', 'H3', 'H4', 'H6', 'H8', 'H12', 'D1', 'W1'];
 
 function statesForRecord(record: SuperSignalRecord, states: Record<string, Record<number, TfState>>) {
   return states[record.symbol]?.[1800]?.candles ?? [];
@@ -146,7 +146,7 @@ export function SuperSignalPanel({
                         <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-black tracking-wider ${record.direction === 'BUY' ? 'bg-up/10 text-up' : 'bg-down/10 text-down'}`}>{record.direction}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-accent">10/10 DATA READY</span><span className="rounded-md border border-up/25 bg-up/10 px-2 py-1 text-[11px] font-black text-up">{record.grade_percent == null ? '—' : `${record.grade_percent}%`}</span>
+                        <span className="text-[11px] font-semibold text-accent">13/13 DATA READY</span><span className="rounded-md border border-up/25 bg-up/10 px-2 py-1 text-[11px] font-black text-up">{record.grade_percent == null ? '—' : `${record.grade_percent}%`}</span>
                         <OutcomeBadge status={record.status} closed={record.closed} />
                       </div>
                       <div className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-3"><Clock3 className="h-3 w-3" />{formatDateTime(record.signal_epoch)}</div>
@@ -193,7 +193,7 @@ function SuperSignalDetails({ record, price }: {
     <article className="min-w-0 space-y-4 rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-3">Selected Super Signal · 10TF</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-3">Selected Super Signal · 13TF</div>
           <h3 className="mt-1 break-words text-xl font-bold text-ink">{record.asset_name}</h3>
           <p className="text-sm text-ink-3">{record.symbol} · M30 trigger</p>
         </div>
@@ -238,7 +238,7 @@ function SuperSignalDetails({ record, price }: {
 
       <div className="rounded-xl border border-line/10 bg-surface/[0.025] p-3">
         <div className="text-[10px] font-bold uppercase tracking-wider text-ink-3">What confirmed it</div>
-        <p className="mt-1 text-sm leading-relaxed text-ink-2">{record.explanation || 'H4 supplied the primary direction. All ten timeframe readings were available, with no supporting timeframe opposing the signal.'}</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-2">{record.explanation || 'H4 supplied the primary direction. All thirteen timeframe readings were available, with no supporting timeframe opposing the signal.'}</p>
       </div>
 
 
