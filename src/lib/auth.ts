@@ -1,72 +1,72 @@
-import { appwriteAccount } from '@/lib/appwrite';
+import { supabase } from '@/lib/supabase';
 
-function notifyAuthChanged(): void {
-  window.dispatchEvent(new Event('appwrite-auth-changed'));
+function authRedirect(flow: 'recovery'): string {
+  const url = new URL('/', 'https://deriv-sma-signal-das-04us.bolt.host');
+  url.searchParams.set('auth', flow);
+  return url.toString();
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
-  await appwriteAccount.signIn(email, password);
-  notifyAuthChanged();
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw error;
 }
 
-export async function signUp(email: string, password: string): Promise<boolean> {
-  await appwriteAccount.create(email, password);
-  notifyAuthChanged();
-  return false;
+export async function signUp(email: string, password: string, payoutTronAddress: string): Promise<boolean> {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: { data: { payout_tron_address: payoutTronAddress } },
+  });
+  if (error) throw error;
+  return data.session !== null;
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  await appwriteAccount.requestPasswordRecovery(email);
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: authRedirect('recovery'),
+  });
+  if (error) throw error;
 }
 
 export async function updatePassword(password: string): Promise<void> {
-  const params = new URLSearchParams(window.location.search);
-  const userId = params.get('userId');
-  const secret = params.get('secret');
-  if (params.get('auth') !== 'recovery' || !userId || !secret) {
-    throw new Error('AUTH_RECOVERY_SESSION_MISSING');
-  }
-  await appwriteAccount.completePasswordRecovery(userId, secret, password);
-  notifyAuthChanged();
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!sessionData.session) throw new Error('AUTH_RECOVERY_SESSION_MISSING');
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
 }
 
 export async function signOut(): Promise<void> {
-  await appwriteAccount.signOut();
-  notifyAuthChanged();
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
 }
 
 export function clearAuthRedirect(): void {
   const url = new URL(window.location.href);
   url.searchParams.delete('auth');
-  url.searchParams.delete('userId');
-  url.searchParams.delete('secret');
   url.hash = '';
   window.history.replaceState({}, document.title, url.pathname + url.search);
 }
 
 export function friendlyAuthError(error: unknown): string {
-  const e = error as { message?: string; code?: string; verificationResent?: boolean };
+  const e = error as { message?: string; code?: string };
   const message = error instanceof Error ? error.message : e?.message ?? '';
   if (message === 'AUTH_RECOVERY_SESSION_MISSING' || /auth session missing|session_not_found/i.test(message)) {
-    return 'This password-reset link is incomplete or has expired. Return to sign in, choose Forgot password, and request a fresh link. Open the newest email on this same site.';
+    return 'This password-reset link did not open a valid SuperTechAi recovery session. Return to sign in, choose Forgot password, and request a fresh link. Open the newest email on the same device and browser where you will set the new password.';
   }
-  if (e?.code === 'email_not_confirmed' || /email not confirmed|verify your email/i.test(message)) {
-    return e?.verificationResent
-      ? 'A fresh verification email has just been sent to this address. Open it, select Verify email, then return here and sign in. Check your spam folder if it is not in your inbox.'
-      : message || 'Your email is not verified yet. Check your inbox and spam folder for the latest SuperTech AI verification message, then return here and sign in.';
+  if (e?.code === 'email_not_confirmed' || /email not confirmed/i.test(message)) {
+    return 'This account still needs administrator activation. Contact a SuperTech AI admin for help.';
   }
-  if (/user_already_exists|already registered/i.test(message)) return 'An account with this email already exists. Try signing in instead.';
-  if (/rate.?limit|too many requests|email.*limit/i.test(message)) {
+  if (/over_email_send_rate_limit|rate.?limit|too many requests|email.*limit/i.test(message)) {
     return 'SuperTech AI is temporarily limiting email requests. Wait a little and try again.';
   }
-  if (/invalid credentials|user_invalid_credentials|password.*incorrect/i.test(message)) {
-    return 'The email or password is incorrect.';
-  }
+  if (/invalid login credentials/i.test(message)) return 'The email or password is incorrect.';
+  if (/already registered/i.test(message)) return 'An account with this email already exists. Try signing in instead.';
   if (/failed to fetch|network|fetch failed|load failed|timeout/i.test(message)) {
-    return 'No connection to the Appwrite authentication service. Check your internet connection and try again.';
+    return 'No connection to the authentication server. Check your internet connection and try again.';
   }
-  if (/otp_expired|expired|invalid.*token|user_invalid_token/i.test(message)) {
-    return 'This link has expired or is no longer valid. Return to sign in and request a fresh link.';
+  if (/otp_expired|expired|invalid.*token/i.test(message)) {
+    return 'This link has expired or is no longer valid. Return to sign in and request a fresh password-reset link.';
   }
   return message || 'Something went wrong. Please try again.';
 }

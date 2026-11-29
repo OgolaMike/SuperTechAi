@@ -1,123 +1,140 @@
-import { useCallback, useEffect, useState } from 'react';
-import { appwriteAccount, type AppwriteUser } from '@/lib/appwrite';
-import { getMembershipAccess } from '@/lib/independentApi';
-
-type AppwriteIdentity = {
-  user: {
-    id: string;
-    email: string;
-    emailConfirmed: boolean;
-  };
-};
+import { useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
 
 type AuthState = {
   ready: boolean;
-  session: AppwriteIdentity | null;
+  session: Session | null;
   isAdmin: boolean;
   isApproved: boolean;
   accessError: boolean;
-  accessErrorMessage: string | null;
   isPasswordRecovery: boolean;
   isEmailConfirmed: boolean;
 };
 
-const emptyState: AuthState = {
-  ready: false,
-  session: null,
-  isAdmin: false,
-  isApproved: false,
-  accessError: false,
-  accessErrorMessage: null,
-  isPasswordRecovery: false,
-  isEmailConfirmed: false,
-};
-
-function isUnauthenticated(error: unknown): boolean {
-  const candidate = error as { code?: number | string; message?: string };
-  return candidate?.code === 401 || candidate?.code === '401'
-    || /unauthorized|missing.*session|not authenticated/i.test(candidate?.message ?? '');
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error('Authentication request timed out')), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer);
+  }
 }
 
-function identity(user: AppwriteUser): AppwriteIdentity {
-  return {
-    user: {
-      id: user.$id,
-      email: user.email,
-      emailConfirmed: user.emailVerification,
-    },
-  };
+async function checkAccess(userId: string): Promise<{ isAdmin: boolean; isApproved: boolean }> {
+  const admin = await supabase.from('admin_users').select('user_id').eq('user_id', userId).maybeSingle();
+  if (admin.error) throw admin.error;
+  if (admin.data) return { isAdmin: true, isApproved: true };
+  const member = await supabase.from('member_access').select('user_id').eq('user_id', userId).maybeSingle();
+  if (member.error) throw member.error;
+  return { isAdmin: false, isApproved: member.data !== null };
 }
 
 export function useAuthSession(): AuthState {
-  const [state, setState] = useState<AuthState>(emptyState);
+  const [state, setState] = useState<AuthState>({
+    ready: false,
+    session: null,
+    isAdmin: false,
+    isApproved: false,
+    accessError: false,
+    isPasswordRecovery: false,
+    isEmailConfirmed: false,
+  });
 
-  const refresh = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
     const params = new URLSearchParams(window.location.search);
-    const flow = params.get('auth');
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    let recovery = params.get('auth') === 'recovery' || hashParams.get('type') === 'recovery';
+    const confirmationRequested = params.get('auth') === 'confirmed';
 
-    if (flow === 'recovery' && params.get('userId') && params.get('secret')) {
-      setState({
-        ...emptyState,
-        ready: true,
-        isPasswordRecovery: true,
-      });
-      return;
-    }
-
-    if (flow === 'verify') {
-      const userId = params.get('userId');
-      const secret = params.get('secret');
-      if (!userId || !secret) {
-        setState({ ...emptyState, ready: true, accessError: true, accessErrorMessage: 'The verification link is missing its account ID or secure token. Open the newest verification email.' });
+    const apply = async (session: Session | null, isRecovery = recovery) => {
+      recovery = isRecovery;
+      if (!session) {
+        if (active) setState({
+          ready: true,
+          session: null,
+          isAdmin: false,
+          isApproved: false,
+          accessError: false,
+          isPasswordRecovery: isRecovery,
+          isEmailConfirmed: false,
+        });
         return;
       }
       try {
-        await appwriteAccount.completeEmailVerification(userId, secret);
-        setState({ ...emptyState, ready: true, isEmailConfirmed: true });
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Unknown Appwrite verification error';
-        setState({ ...emptyState, ready: true, accessError: true, accessErrorMessage: `Appwrite could not confirm this email: ${detail}` });
+        const access = await withTimeout(checkAccess(session.user.id), 12000);
+        if (active) setState({
+          ready: true,
+          session,
+          ...access,
+          accessError: false,
+          isPasswordRecovery: isRecovery,
+          isEmailConfirmed: confirmationRequested && Boolean(session.user.email_confirmed_at),
+        });
+      } catch {
+        if (active) setState(s => ({
+          ...s,
+          ready: true,
+          session,
+          accessError: true,
+          isPasswordRecovery: isRecovery,
+          isEmailConfirmed: confirmationRequested && Boolean(session.user.email_confirmed_at),
+        }));
       }
-      return;
-    }
+    };
 
-    try {
-      const user = await appwriteAccount.get();
-      if (!user.emailVerification) {
-        await appwriteAccount.signOut().catch(() => undefined);
-        setState({ ...emptyState, ready: true });
+    void withTimeout(supabase.auth.getSession(), 10000).then(({ data, error }) => {
+      if (error) {
+        if (active) setState(s => ({ ...s, ready: true, accessError: true }));
         return;
       }
-      const access = await getMembershipAccess();
-      setState({
-        ...emptyState,
-        ready: true,
-        session: identity(user),
-        isApproved: access.approved,
-        isAdmin: access.isAdmin,
-        accessError: access.status === 'suspended',
-        accessErrorMessage: access.status === 'suspended' ? 'This membership is currently suspended. Contact the SuperTech AI team.' : null,
-      });
-    } catch (error) {
-      setState({
-        ...emptyState,
-        ready: true,
-        accessError: !isUnauthenticated(error),
-        accessErrorMessage: isUnauthenticated(error) ? null : (error instanceof Error ? error.message : 'The Appwrite account service could not be reached.'),
-      });
-    }
+      void apply(data.session, recovery);
+    }).catch(() => {
+      if (active) setState(s => ({ ...s, ready: true, accessError: true }));
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') recovery = true;
+      if (event === 'SIGNED_OUT') recovery = false;
+      window.setTimeout(() => {
+        if (active) void apply(session, recovery);
+      }, 0);
+    });
+
+    const retry = () => {
+      if (navigator.onLine) {
+        void withTimeout(supabase.auth.getSession(), 10000).then(({ data }) => apply(data.session, recovery)).catch(() => {
+          if (active) setState(s => ({ ...s, ready: true, accessError: true }));
+        });
+      }
+    };
+    window.addEventListener('online', retry);
+    return () => {
+      active = false;
+      window.removeEventListener('online', retry);
+      subscription.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
-    void refresh();
-    const retry = () => { if (navigator.onLine) void refresh(); };
-    window.addEventListener('appwrite-auth-changed', retry);
-    window.addEventListener('online', retry);
-    return () => {
-      window.removeEventListener('appwrite-auth-changed', retry);
-      window.removeEventListener('online', retry);
-    };
-  }, [refresh]);
+    const userId = state.session?.user.id;
+    if (!userId || state.isApproved || state.accessError || state.isPasswordRecovery || state.isEmailConfirmed) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      withTimeout(checkAccess(userId), 12000).then(access => {
+        if (active) setState(s => s.session?.user.id === userId ? { ...s, ...access, accessError: false } : s);
+      }).catch(() => {
+        if (active) setState(s => s.session?.user.id === userId ? { ...s, accessError: true } : s);
+      });
+    }, 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [state.session?.user.id, state.isApproved, state.accessError, state.isPasswordRecovery, state.isEmailConfirmed]);
 
   return state;
 }
