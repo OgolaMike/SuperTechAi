@@ -5,6 +5,7 @@ on:
     branches: [main, appwrite-membership-approval]
     paths:
       - "workers/independent-api/**"
+      - "scripts/check-independent-worker.mjs"
       - ".github/workflows/deploy-independent-api.yml"
   workflow_dispatch:
 
