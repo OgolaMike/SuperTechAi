@@ -81,8 +81,8 @@ function findSetup(candles: Candle[], direction: 'BUY' | 'SELL', granularity: nu
       // The retest rectangle must also intersect the matching 20-period, 2.5σ Bollinger boundary.
       const band = bollingerDeviation(candles, i);
       if (!band) continue;
-      const deviationTouchPrice = direction === 'BUY' ? band.lower : band.upper;
-      const zoneTouchesDeviation = deviationTouchPrice >= zoneLow && deviationTouchPrice <= zoneHigh;
+      const bandTouchPrice = direction === 'BUY' ? band.lower : band.upper;
+      const zoneTouchesDeviation = bandTouchPrice >= zoneLow && bandTouchPrice <= zoneHigh;
       if (!zoneTouchesDeviation) continue;
       // A touch is defined by the full candle range: upper or lower wick
       // intersecting the zone counts even when the candle body stays outside.
@@ -90,7 +90,7 @@ function findSetup(candles: Candle[], direction: 'BUY' | 'SELL', granularity: nu
       const rejected = direction === 'BUY'
         ? c.close > level.price && c.close > c.open
         : c.close < level.price && c.close < c.open;
-      if (rejected) { retestIndex = i; rejectionIndex = i; deviationTouchEpoch = c.epoch; deviationTouchPrice = deviationTouchPrice; break; }
+      if (rejected) { retestIndex = i; rejectionIndex = i; deviationTouchEpoch = c.epoch; deviationTouchPrice = bandTouchPrice; break; }
     }
     if (retestIndex < 0 || rejectionIndex >= candles.length - 1) continue;
     const rejection = candles[rejectionIndex];
