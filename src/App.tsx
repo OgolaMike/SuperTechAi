@@ -112,7 +112,7 @@ function App() {
   )), [views, superSignals]);
   const { toasts, dismiss } = useSignalAlerts(unifiedViews, loaded && alertPreferencesReady, soundsEnabled);
   const { toasts: breakRetestToasts, dismiss: dismissBreakRetestToast } = useBreakRetestAlerts(assets, states, prices, loaded && alertPreferencesReady, soundsEnabled);
-  const superSignalHistory = useSuperSignalRecords(superSignals, loaded);
+  const superSignalHistory = useSuperSignalRecords(superSignals, loaded, view === 'super');
   const sync = useSignalRecordSync(views, loaded);
 
   useEffect(() => {
