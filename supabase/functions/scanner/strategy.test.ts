@@ -37,8 +37,9 @@ Deno.test("scanner returns the most recent actual confirmed SMA20 cross", () => 
 });
 
 Deno.test("scanner does not invent a cross when history starts inside an existing trend", () => {
-  const candles: Candle[] = Array.from({ length: 22 }, (_, index) =>
-    candle(index, index % 2 === 0 ? 103 : 101));
+  const candles: Candle[] = Array.from({ length: 20 }, (_, index) =>
+    candle(index, index % 2 === 0 ? 101 : 103));
+  candles.push(candle(20, 104), candle(21, 104));
   const result = computeSignals(candles, GRANULARITY, START + 22 * GRANULARITY);
   if (result.signals.length !== 0) {
     throw new Error("A pre-existing above-SMA regime is not a new crossover");
