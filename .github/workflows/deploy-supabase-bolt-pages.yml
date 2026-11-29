@@ -1,0 +1,86 @@
+name: Deploy Supabase Bolt edition to Cloudflare Pages
+
+on:
+  push:
+    branches: [supabase-bolt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-supertechai-supabase-pages
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    name: Build and publish Supabase edition
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Supabase edition
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check Supabase edition
+        run: npm run typecheck
+
+      - name: Build Supabase edition
+        run: npm run build
+
+      - name: Require Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
+
+      - name: Ensure isolated Supabase Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/supertechai-supabase"
+          STATUS=$(curl -sS -o /tmp/pages-project.json -w "%{http_code}" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API")
+          if [ "$STATUS" = "200" ]; then
+            echo "Dedicated Supabase Pages project already exists."
+          elif [ "$STATUS" = "404" ]; then
+            curl -fsS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data '{"name":"supertechai-supabase","production_branch":"supabase-bolt"}' \
+              | tee /tmp/pages-project-create.json
+            jq -e '.success == true' /tmp/pages-project-create.json >/dev/null
+          else
+            cat /tmp/pages-project.json
+            echo "::error::Could not inspect Supabase Pages project (HTTP $STATUS)"
+            exit 1
+          fi
+
+      - name: Publish Supabase frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler pages deploy dist --project-name supertechai-supabase --branch supabase-bolt
+
+      - name: Verify published Supabase application
+        run: |
+          set -euo pipefail
+          URL="https://supertechai-supabase.pages.dev/"
+          for attempt in $(seq 1 12); do
+            if curl -fsS "$URL" -o /tmp/supabase-pages.html; then break; fi
+            sleep 5
+          done
+          grep -q 'id="root"' /tmp/supabase-pages.html
+          grep -q '/assets/' /tmp/supabase-pages.html
+          echo "Supabase edition published and application shell verified at $URL"
