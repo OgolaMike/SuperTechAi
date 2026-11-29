@@ -2,7 +2,7 @@ name: Deploy SuperTech AI independent API
 
 on:
   push:
-    branches: [main]
+    branches: [main, appwrite-membership-approval]
     paths:
       - "workers/independent-api/**"
       - ".github/workflows/deploy-independent-api.yml"
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-supertechai-independent-api
+  group: deploy-supertechai-independent-api-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -41,9 +41,10 @@ jobs:
       - name: Require Cloudflare deployment token
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::GitHub repository secret CLOUDFLARE_API_TOKEN is missing."
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare deployment secrets are missing."
             exit 1
           fi
 
