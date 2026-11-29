@@ -91,21 +91,28 @@ export function computeSignals(
   });
 
   const signals: Signal[] = [];
+  // Establish the market regime at the first candle with a complete SMA window.
+  // That candle is context, not a crossover: only a later BUY↔SELL transition
+  // may create a signal. This prevents a historical trend from being mislabeled
+  // as a fresh cross merely because the fetched candle window begins mid-trend.
   let previousDirection: Direction | null = null;
   for (let i = SMA_PERIOD - 1; i < confirmed.length; i += 1) {
     const current = stats[i];
     if (!current) continue;
     const close = confirmed[i].close;
     const direction: Direction | null = close > current.mean ? "BUY" : close < current.mean ? "SELL" : null;
-    if (!direction || direction === previousDirection) continue;
-    const levels = buildLevels(direction, current.mean, current.deviation, close);
-    if (!levels) continue;
-    signals.push({
-      direction,
-      signalEpoch: confirmed[i].epoch,
-      levels,
-      outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
-    });
+    if (!direction) continue;
+    if (previousDirection !== null && direction !== previousDirection) {
+      const levels = buildLevels(direction, current.mean, current.deviation, close);
+      if (levels) {
+        signals.push({
+          direction,
+          signalEpoch: confirmed[i].epoch,
+          levels,
+          outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
+        });
+      }
+    }
     previousDirection = direction;
   }
 
