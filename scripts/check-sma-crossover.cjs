@@ -13,7 +13,7 @@ require.extensions['.ts'] = (module, filename) => {
 };
 
 const { computeTfState, TIMEFRAMES } = require('../src/lib/sma.ts');
-const { evaluateOutcome } = require('../src/lib/signals.ts');
+const { buildLevels, evaluateOutcome } = require('../src/lib/signals.ts');
 const timeframe = TIMEFRAMES.find((item) => item.label === 'M15');
 assert.ok(timeframe, 'M15 timeframe must exist');
 
@@ -42,7 +42,26 @@ assert.ok(Math.abs(buyState.latestSignal.levels.entry - 100.05) < 0.2,
 const sellCloses = [...Array(20).fill(100), 101, 98];
 const sellState = computeTfState(timeframe, candlesFrom(sellCloses), Math.floor(Date.now() / 1000));
 assert.equal(sellState.signals.length, 1, 'one real above-to-below SMA20 cross should create one signal');
+
 assert.equal(sellState.latestSignal.direction, 'SELL');
+
+const reversalState = computeTfState(timeframe, candlesFrom([...Array(20).fill(100), 99, 102, 98]), Math.floor(Date.now() / 1000));
+assert.deepEqual(reversalState.signals.map((signal) => signal.direction), ['BUY', 'SELL'],
+  'every genuine reversal cross must be recorded in chronological order');
+assert.equal(reversalState.latestSignal.direction, 'SELL', 'the latest signal must be the most recent actual cross');
+
+const buyLevels = buildLevels('BUY', 100, 2, 100);
+assert.ok(buyLevels);
+assert.equal(buyLevels.stopLoss, 99, 'BUY stop must remain 0.5 standard deviations below SMA20');
+assert.equal(buyLevels.tp1, 103, 'TP1 must remain 1.5 standard deviations above SMA20');
+assert.equal(buyLevels.tp2, 105, 'TP2 must remain 2.5 standard deviations above SMA20');
+assert.equal(buyLevels.tp3, 106, 'TP3 must remain 3 standard deviations above SMA20');
+const sellLevels = buildLevels('SELL', 100, 2, 100);
+assert.ok(sellLevels);
+assert.equal(sellLevels.stopLoss, 101);
+assert.equal(sellLevels.tp1, 97);
+assert.equal(sellLevels.tp2, 95);
+assert.equal(sellLevels.tp3, 94);
 
 const noCross = computeTfState(timeframe, candlesFrom([...Array(30).fill(101)]), Math.floor(Date.now() / 1000));
 assert.equal(noCross.signals.length, 0, 'a history that starts above SMA20 must not invent a new cross');
