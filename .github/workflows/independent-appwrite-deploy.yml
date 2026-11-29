@@ -1,4 +1,5 @@
 name: Independent Appwrite production pipeline
+# Keep the Appwrite edition pinned to the main.supertechai.pages.dev preview URL.
 
 on:
   pull_request:
