@@ -26,6 +26,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:independent
+      - run: npm run check:appwrite-proxy
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
@@ -110,6 +111,23 @@ jobs:
           if (!scriptPath || !scriptPath.endsWith(".js")) throw new Error("Pages response did not reference the application bundle");
           const bundle = await fetch(new URL(scriptPath, site.url));
           if (!bundle.ok) throw new Error(`Pages JavaScript bundle failed: ${bundle.status}`);
+          const appwriteVersion = await fetch("https://supertechai.pages.dev/appwrite/health/version", {
+            headers: { "X-Appwrite-Project": "6b06de46003dde834eb6" },
+            cache: "no-store"
+          });
+          if (!appwriteVersion.ok) throw new Error(`Appwrite same-origin proxy health failed: ${appwriteVersion.status}`);
+          const appwriteVersionPayload = await appwriteVersion.json();
+          if (typeof appwriteVersionPayload.version !== "string" || !appwriteVersionPayload.version) {
+            throw new Error("Appwrite same-origin proxy returned an invalid version payload");
+          }
+          const unauthenticatedAccount = await fetch("https://supertechai.pages.dev/appwrite/account", {
+            headers: { "X-Appwrite-Project": "6b06de46003dde834eb6" },
+            cache: "no-store"
+          });
+          if (unauthenticatedAccount.status !== 401) {
+            throw new Error(`Appwrite auth proxy expected unauthenticated 401, received ${unauthenticatedAccount.status}`);
+          }
+          console.log("Appwrite same-origin API proxy and unauthenticated account gate verified: " + appwriteVersionPayload.version);
           const market = await fetch("https://supertechai-market-data.mikedavid45.workers.dev/health");
           if (!market.ok) throw new Error("Market-data Worker health failed: " + market.status);
           const marketHealth = await market.json();
