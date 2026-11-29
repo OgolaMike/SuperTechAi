@@ -84,12 +84,14 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     );
   }
 
-  // Break & Retest is a standalone price-action view. Do not let Bollinger
-  // Dev 2.5 values affect its chart scale or draw over its support/resistance zone.
+  // Keep SMA 20 and Bollinger Dev 2.5 visible on every dashboard chart.
+  // Break & Retest zones are independent price-action overlays; they do not
+  // replace either indicator.
   const values = data.flatMap((candle, index) => [
     candle.high,
     candle.low,
-    ...(!breakRetestSetup ? [stats[index]?.upper ?? candle.high, stats[index]?.lower ?? candle.low] : []),
+    stats[index]?.upper ?? candle.high,
+    stats[index]?.lower ?? candle.low,
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
   if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh);
@@ -163,7 +165,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">{breakRetestSetup ? 'SMA 20 · PRICE ACTION ZONE' : 'SMA 20 · BB ±2.5σ'}</span>
+          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
@@ -177,7 +179,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart showing SMA 20, Bollinger Dev 2.5 bands, independent Break and Retest price-action zone when available, and trade levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
@@ -218,9 +220,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
 
             </g>;
           })()}
-          {!breakRetestSetup && upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
-          {!breakRetestSetup && upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
-          {!breakRetestSetup && lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
+          {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
+          {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
+          {lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('mean') && <path d={linePath('mean')} fill="none" stroke="#facc15" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
 
           {levelsToDraw.map((level) => <g key={level.label}>
@@ -275,9 +277,10 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
 
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] text-slate-300 sm:px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
+          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper Dev 2.5</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 20</span>
-          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
+          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower Dev 2.5</span>
+          {breakRetestSetup && <span className="flex items-center gap-2"><i className="h-2.5 w-5 rounded-sm border border-amber-300 bg-amber-400/30" /> Break & Retest zone</span>}
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish candle</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish candle</span>
         </div>
