@@ -2,7 +2,6 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { formatLocalDateTime } from '@/lib/localTime';
 import { AppwriteMembershipAdmin } from '@/components/AppwriteMembershipAdmin';
 import { SessionContext } from '@/lib/sessionContext';
-import type { Session } from '@supabase/supabase-js';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { IndependentAssetSelector } from '@/components/IndependentAssetSelector';
 import { HeaderBrand, StatusBar } from '@/components/StatusBar';
@@ -53,7 +52,7 @@ function readSelected():string[]{try{const value=JSON.parse(localStorage.getItem
 function epoch(){return Math.floor(Date.now()/1000)}
 
 export function IndependentTradingTerminal({email,userId,isAdmin=false}:Props){
- const context={session:{access_token:'',refresh_token:'',expires_in:0,token_type:'bearer' as const,user:{id:userId,email,user_metadata:{}}} as Session,isAdmin};
+ const context={session:{access_token:'',refresh_token:'',expires_in:0,token_type:'bearer' as const,user:{id:userId,email,user_metadata:{}}},isAdmin};
  return <SessionContext.Provider value={context}><IndependentTradingWorkspace email={email} userId={userId} isAdmin={isAdmin}/></SessionContext.Provider>;
 }
 
