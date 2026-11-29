@@ -72,7 +72,7 @@ for (const [label, condition] of [
   ['Deriv account selection is restricted to the authenticated member account list', worker.includes('deriv_account_not_authorized') && worker.includes('selected_account_id: accountId')],
   ['Deriv disconnect deletes only the authenticated member grant', worker.includes('derivRow(configured, configured.DERIV_GRANTS_TABLE_ID, grantId, "DELETE")')],
   ['Deriv account connection does not enable contract execution', worker.includes('deriv_options: Boolean(configured.DERIV_CLIENT_ID') && worker.includes('executionEnabled: false')],
-  ['allowed origin is configured', config.includes('ALLOWED_ORIGIN = "https://main.supertechai.pages.dev"')],
+  ['allowed origin is configured', config.includes('ALLOWED_ORIGIN = "https://supertechai.pages.dev"')],
   ['API key is not hard-coded in Wrangler vars', !/^APPWRITE_API_KEY\\s*=/m.test(config)],
   ['legacy Worker is not targeted', config.includes('name = "supertechai-independent-api"') && !config.includes('name = "supertechai-api"')],
 ]) {
