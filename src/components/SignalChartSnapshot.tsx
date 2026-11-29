@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
-import { ZoomIn, ZoomOut } from 'lucide-react';
+import { Download, Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
 import type { BreakRetestSetup } from '@/lib/breakRetest';
@@ -53,6 +53,53 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   const chartViewportRef = useRef<HTMLDivElement>(null);
+  const chartSvgRef = useRef<SVGSVGElement>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const exportChart = async (share: boolean) => {
+    const svg = chartSvgRef.current;
+    if (!svg || exporting) return;
+    setExporting(true);
+    try {
+      const clone = svg.cloneNode(true) as SVGSVGElement;
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('width', String(WIDTH));
+      clone.setAttribute('height', String(HEIGHT));
+      const serializer = new XMLSerializer();
+      const source = serializer.serializeToString(clone);
+      const imageUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
+      try {
+        const image = new Image();
+        image.decoding = 'async';
+        await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Chart image could not be prepared.')); image.src = imageUrl; });
+        const canvas = document.createElement('canvas');
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Image export is unavailable on this device.');
+        context.fillStyle = '#080d18';
+        context.fillRect(0, 0, WIDTH, HEIGHT);
+        context.drawImage(image, 0, 0, WIDTH, HEIGHT);
+        const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create the chart image.')), 'image/png'));
+        const safeSymbol = symbol.replace(/[^a-z0-9_-]/gi, '-');
+        const file = new File([png], `SuperTechAI-${safeSymbol}-${timeframe}.png`, { type: 'image/png' });
+        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          await navigator.share({ title: `SuperTech AI · ${symbol} ${timeframe}`, text: `${direction ?? 'Market'} chart · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'} · Target ${levels?.tp1?.toFixed(digits) ?? '—'}`, files: [file] });
+        } else {
+          const downloadUrl = URL.createObjectURL(png);
+          const link = document.createElement('a');
+          link.href = downloadUrl;
+          link.download = file.name;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(downloadUrl);
+        }
+      } finally { URL.revokeObjectURL(imageUrl); }
+    } catch (error) {
+      console.error('SuperTech AI chart export failed', error);
+    } finally { setExporting(false); }
+  };
 
   // Retain the full candle history for SMA/BB warm-up; display the latest 60 candles.
   const history = livePrice != null && Number.isFinite(livePrice) && candles.length > 0
@@ -168,6 +215,8 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
           <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={() => void exportChart(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5" />{exporting ? 'Preparing…' : 'Share image'}</button>
+          <button type="button" onClick={() => void exportChart(false)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50" aria-label="Download chart image"><Download className="h-3.5 w-3.5" />Download</button>
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
             <span className="text-cyan-200/70">LIVE</span><span>{currentPrice.toFixed(digits)}</span><span className="text-cyan-200/40">·</span><span className="text-cyan-200/70">CLOSES IN</span><span>{countdown}</span>
           </span>
@@ -179,7 +228,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart showing SMA 20, Bollinger Dev 2.5 bands, independent Break and Retest price-action zone when available, and trade levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart showing SMA 20, Bollinger Dev 2.5 bands, independent Break and Retest price-action zone when available, and trade levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
