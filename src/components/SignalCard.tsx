@@ -162,12 +162,13 @@ function buildRows(signal: Signal) {
 }
 
 
-function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice }: {
+function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice, breakRetestSetup }: {
   candles: Candle[];
   assetName: string;
   digits: number;
   loading: boolean;
   livePrice?: number;
+  breakRetestSetup?: BreakRetestSetup | null;
 }) {
   if (candles.length < 2) {
     return (
@@ -187,6 +188,7 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
       symbol=""
       anchorId={`daily-chart-${encodeURIComponent(assetName)}`}
       livePrice={livePrice}
+      breakRetestSetup={breakRetestSetup}
     />
   );
 }
