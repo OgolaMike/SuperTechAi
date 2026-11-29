@@ -68,7 +68,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
   const [candles, setCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [chartSource, setChartSource] = useState<'Binance' | 'OKX' | null>(null);
+  const [chartSource, setChartSource] = useState<'Binance' | 'OKX' | 'Mixed' | null>(null);
   const [visibleCount, setVisibleCount] = useState(80);
   const [spacing, setSpacing] = useState(12);
   const [showSma, setShowSma] = useState(true);
@@ -82,7 +82,10 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
     setChartSource(null);
     const stream = new BinanceStream();
     const acceptStreamCandle = (_granularity: number, candle: Candle) => {
-      if (!cancelled) setCandles((previous) => mergeCandle(previous, candle));
+      if (!cancelled) {
+        setCandles((previous) => mergeCandle(previous, candle));
+        setChartSource((previous) => previous === 'OKX' ? 'Mixed' : 'Binance');
+      }
     };
 
     const loadHistory = async (initial: boolean) => {
@@ -90,12 +93,12 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
         const result = await fetchCryptoChartCandles(symbol, timeframe, 500);
         if (cancelled) return;
         setCandles((previous) => {
-          if (initial || previous.length === 0) return result.candles;
+          if (initial && previous.length === 0) return result.candles;
           return result.candles.reduce(mergeCandle, previous);
         });
-        setChartSource(result.source);
+        setChartSource((previous) => previous === 'Binance' && result.source === 'OKX' ? 'Mixed' : result.source);
         setError(result.source === 'OKX'
-          ? 'Binance candles are unavailable from this network. Showing clearly labelled OKX fallback candles; Binance live stream will continue trying to connect.'
+          ? 'Binance candle history is unavailable from this network. Showing OKX history; any successful Binance live updates will be identified as mixed-feed data.'
           : null);
       } catch (reason) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : 'Binance and OKX candle feeds are temporarily unavailable.');
@@ -167,7 +170,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-ink">{name}/USDT market analysis</h3>
-            <span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">{chartSource ? `${chartSource.toUpperCase()} ${chartSource === 'OKX' ? 'FALLBACK' : 'SPOT'}` : 'CONNECTING FEED'}</span>
+            <span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">{chartSource === 'Mixed' ? 'MIXED FEEDS' : chartSource === 'OKX' ? 'OKX FALLBACK' : chartSource === 'Binance' ? 'BINANCE SPOT' : 'CONNECTING FEED'}</span>
           </div>
           <p className="mt-1 text-xs text-ink-3">24-hour move {changePct >= 0 ? '+' : ''}{changePct.toFixed(2)}% · Latest daily snapshot close {formatPrice(close, 6)}</p>
         </div>
