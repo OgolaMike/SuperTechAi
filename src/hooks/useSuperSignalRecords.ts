@@ -13,7 +13,7 @@ export type SuperSignalRecord = {
 };
 const KEY='supertech-independent-super-signal-records-v1';
 function toRow(signal:SuperSignal):SuperSignalRecord {
- return {signal_key:`${signal.symbol}|900|${signal.signalEpoch}|${signal.direction}`,symbol:signal.symbol,
+ return {signal_key:`${signal.symbol}|1800|${signal.signalEpoch}|${signal.direction}`,symbol:signal.symbol,
  asset_name:signal.name,digits:signal.digits,direction:signal.direction,signal_epoch:signal.signalEpoch,
  entry:signal.levels.entry,stop_loss:signal.levels.stopLoss,tp1:signal.levels.tp1,tp2:signal.levels.tp2,
  tp3:signal.levels.tp3,band_mean:signal.levels.mean,band_deviation:signal.levels.deviation,
