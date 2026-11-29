@@ -27,6 +27,8 @@ jobs:
       - run: npm ci
       - name: Enforce zero-Supabase dependency boundary
         run: npm run check:independent
+      - name: Test SMA20 crossover and outcome calculations
+        run: npm run check:sma-crossover
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
