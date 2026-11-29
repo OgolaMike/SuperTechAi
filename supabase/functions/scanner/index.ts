@@ -17,15 +17,17 @@ const corsHeaders = {
 // H4 remains the primary direction. M30 is the lowest supported timeframe; all ten frames run through W1.
 // H2/H3/H6/H12 are aggregated from complete hourly candles; W1 is aggregated from complete daily candles.
 const TIMEFRAMES = [
-  { granularity: 1800, label: "M30", candleCount: 200 },
-  { granularity: 3600, label: "H1", candleCount: 200 },
+  // Keep a deeper confirmed-candle window on the main signal frames so a
+  // recent crossover is not missed simply because it fell outside 200 candles.
+  { granularity: 1800, label: "M30", candleCount: 1000 },
+  { granularity: 3600, label: "H1", candleCount: 1000 },
   { granularity: 7200, label: "H2", candleCount: 200 },
   { granularity: 10800, label: "H3", candleCount: 200 },
-  { granularity: 14400, label: "H4", candleCount: 200 },
+  { granularity: 14400, label: "H4", candleCount: 1000 },
   { granularity: 21600, label: "H6", candleCount: 200 },
   { granularity: 28800, label: "H8", candleCount: 200 },
   { granularity: 43200, label: "H12", candleCount: 200 },
-  { granularity: 86400, label: "D1", candleCount: 366 },
+  { granularity: 86400, label: "D1", candleCount: 1000 },
   { granularity: 604800, label: "W1", candleCount: 200 },
 ];
 type Timeframe = (typeof TIMEFRAMES)[number];
