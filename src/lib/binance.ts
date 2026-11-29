@@ -127,7 +127,7 @@ async function fetchOkxChartCandles(symbol: string, timeframe: Timeframe, count:
       const sorted = items.sort((a, b) => a.epoch - b.epoch);
       if (sorted.length !== 7) return [];
       return [{ epoch, open: sorted[0].open, high: Math.max(...sorted.map((item) => item.high)),
-        low: Math.min(...sorted.map((item) => item.low), close: sorted[sorted.length - 1].close, symbol }];
+        low: Math.min(...sorted.map((item) => item.low)), close: sorted[sorted.length - 1].close, symbol }];
     }).slice(-count);
   }
   const bar = OKX_INTERVALS[granularity];
