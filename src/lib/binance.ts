@@ -88,6 +88,86 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
     [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite));
 }
 
+
+const OKX_INTERVALS: Record<number, string> = {
+  60: '1m', 300: '5m', 900: '15m', 1800: '30m', 3600: '1H', 14400: '4H', 28800: '8H', 86400: '1D',
+};
+
+async function fetchOkxChartCandles(symbol: string, timeframe: Timeframe, count: number): Promise<Candle[]> {
+  const base = symbol.endsWith('USDT') ? symbol.slice(0, -4) : symbol;
+  const pair = `${base}-USDT`;
+  const granularity = timeframe.granularity;
+  if ([7200, 10800, 21600, 43200].includes(granularity)) {
+    const hourly = await fetchOkxChartCandles(symbol, { ...timeframe, granularity: 3600, label: 'H1' }, Math.min(300, count * 12));
+    const hoursPerCandle = granularity / 3600;
+    const buckets = new Map<number, Candle[]>();
+    for (const candle of hourly) {
+      const epoch = Math.floor(candle.epoch / granularity) * granularity;
+      const bucket = buckets.get(epoch) ?? [];
+      bucket.push(candle);
+      buckets.set(epoch, bucket);
+    }
+    return [...buckets.entries()].sort((a, b) => a[0] - b[0]).flatMap(([epoch, items]) => {
+      const sorted = items.sort((a, b) => a.epoch - b.epoch);
+      if (sorted.length !== hoursPerCandle) return [];
+      return [{ epoch, open: sorted[0].open, high: Math.max(...sorted.map((item) => item.high)),
+        low: Math.min(...sorted.map((item) => item.low), close: sorted[sorted.length - 1].close, symbol }];
+    }).slice(-count);
+  }
+  if (granularity === 604800) {
+    const daily = await fetchOkxChartCandles(symbol, { ...timeframe, granularity: 86400, label: 'D1' }, Math.min(300, count * 7));
+    const buckets = new Map<number, Candle[]>();
+    for (const candle of daily) {
+      const epoch = Math.floor((candle.epoch + 259200) / 604800) * 604800 - 259200;
+      const bucket = buckets.get(epoch) ?? [];
+      bucket.push(candle);
+      buckets.set(epoch, bucket);
+    }
+    return [...buckets.entries()].sort((a, b) => a[0] - b[0]).flatMap(([epoch, items]) => {
+      const sorted = items.sort((a, b) => a.epoch - b.epoch);
+      if (sorted.length !== 7) return [];
+      return [{ epoch, open: sorted[0].open, high: Math.max(...sorted.map((item) => item.high)),
+        low: Math.min(...sorted.map((item) => item.low), close: sorted[sorted.length - 1].close, symbol }];
+    }).slice(-count);
+  }
+  const bar = OKX_INTERVALS[granularity];
+  if (!bar) throw new Error(`OKX fallback does not support ${timeframe.label}`);
+  const url = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(pair)}&bar=${bar}&limit=${Math.min(300, count)}`;
+  const response = await fetch(proxyUrl(url), { cache: 'no-store' });
+  if (!response.ok) throw new Error(`OKX chart fallback failed: HTTP ${response.status}`);
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== 'object' || !('data' in payload) || !Array.isArray(payload.data)) {
+    throw new Error('OKX returned an invalid candle response');
+  }
+  return payload.data.flatMap((row: unknown): Candle[] => {
+    if (!Array.isArray(row)) return [];
+    const candle = { epoch: Math.floor(Number(row[0]) / 1000), open: Number(row[1]), high: Number(row[2]),
+      low: Number(row[3]), close: Number(row[4]), symbol };
+    return [candle].filter((item) => Number.isFinite(item.epoch) &&
+      [item.open, item.high, item.low, item.close].every(Number.isFinite));
+  }).sort((a, b) => a.epoch - b.epoch);
+}
+
+export type CryptoChartCandles = { candles: Candle[]; source: 'Binance' | 'OKX' };
+
+export async function fetchCryptoChartCandles(symbol: string, timeframe: Timeframe, count: number): Promise<CryptoChartCandles> {
+  try {
+    const candles = await fetchBinanceCandles(symbol, timeframe, count);
+    if (candles.length < 2) throw new Error('Binance returned too few candles');
+    return { candles, source: 'Binance' };
+  } catch (binanceError) {
+    try {
+      const candles = await fetchOkxChartCandles(symbol, timeframe, count);
+      if (candles.length < 2) throw new Error('OKX returned too few candles');
+      return { candles, source: 'OKX' };
+    } catch (okxError) {
+      const first = binanceError instanceof Error ? binanceError.message : 'Binance unavailable';
+      const second = okxError instanceof Error ? okxError.message : 'OKX unavailable';
+      throw new Error(`Binance: ${first}. OKX fallback: ${second}`);
+    }
+  }
+}
+
 export class BinanceStream {
   private socket: WebSocket | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
