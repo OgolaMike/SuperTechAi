@@ -96,7 +96,7 @@ export type Asset = {
 export const DEFAULT_ASSET = 'R_25';
 export const MAX_MONITORED_ASSETS = 1;
 
-const SMA_PERIOD = 60;
+const SMA_PERIOD = 20;
 const BB_DEVIATION = 2.5;
 
 export type TfState = {
@@ -151,7 +151,7 @@ function rollingStats(values: number[], period: number): Stats[] {
   });
 }
 
-// Signals are generated only when a confirmed price/SMA 60 pair crosses.
+// Signals are generated only when a confirmed price/SMA 20 pair crosses.
 // Entry and the signal timestamp are interpolated at the line intersection itself,
 // never deferred to the next candle or the later confirming close.
 export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch: number): TfState {
