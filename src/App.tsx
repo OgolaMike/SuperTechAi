@@ -106,7 +106,7 @@ function App() {
   const views = useMemo(() => flattenSignals(assets, states), [assets, states]);
   const superSignals = useMemo(() => buildSuperSignals(assets, states, now), [assets, states, now]);
   // H4 is the single primary trigger. It is allowed to alert only after the
-  // complete ten-timeframe confluence engine confirms the same direction.
+  // complete thirteen-timeframe confluence engine confirms the same direction.
   const unifiedViews = useMemo(() => views.filter((item) => item.granularity === 14400 && superSignals.some((signal) =>
     signal.symbol === item.symbol && signal.direction === item.signal.direction && signal.signalEpoch === item.signal.signalEpoch,
   )), [views, superSignals]);
