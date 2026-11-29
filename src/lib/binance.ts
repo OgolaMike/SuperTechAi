@@ -78,42 +78,84 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
 
 export class BinanceStream {
   private socket: WebSocket | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempt = 0;
+  private active = false;
+  private streamUrl = '';
+  private onCandle: ((granularity: number, candle: Candle) => void) | null = null;
+  private intervals = new Map<string, number>();
 
   start(symbols: string[], timeframes: Timeframe[], onCandle: (granularity: number, candle: Candle) => void): void {
     this.stop();
     if (symbols.length === 0) return;
-    const intervals = new Map(Object.entries(INTERVALS).map(([seconds, interval]) => [interval, Number(seconds)]));
     const supportedTimeframes = timeframes.filter((timeframe) => Boolean(INTERVALS[timeframe.granularity]));
     if (supportedTimeframes.length === 0) return;
-    const streams = symbols.flatMap((symbol) => supportedTimeframes.map((timeframe) => {
-      const interval = INTERVALS[timeframe.granularity];
-      return `${symbol.toLowerCase()}@kline_${interval}`;
-    }));
-    this.socket = new WebSocket(STREAM_BASE + encodeURIComponent(`wss://stream.binance.com:9443/stream?streams=${streams.join('/')}`));
-    this.socket.onmessage = (event) => {
-      try {
-        const message = JSON.parse(String(event.data));
-        const data = message?.data;
-        const kline = data?.k;
-        if (!kline || typeof data.s !== 'string' || typeof kline.i !== 'string') return;
-        const granularity = intervals.get(kline.i);
-        if (!granularity) return;
-        onCandle(granularity, {
-          epoch: Math.floor(Number(kline.t) / 1000),
-          open: Number(kline.o), high: Number(kline.h), low: Number(kline.l), close: Number(kline.c),
-          symbol: data.s,
-        });
-      } catch {
-        // Ignore malformed public stream messages.
-      }
-    };
+    this.intervals = new Map(Object.entries(INTERVALS).map(([seconds, interval]) => [interval, Number(seconds)]));
+    const streams = symbols.flatMap((symbol) => supportedTimeframes.map((timeframe) =>
+      `${symbol.toLowerCase()}@kline_${INTERVALS[timeframe.granularity]}`));
+    this.streamUrl = STREAM_BASE + encodeURIComponent(`wss://stream.binance.com:9443/stream?streams=${streams.join('/')}`);
+    this.onCandle = onCandle;
+    this.active = true;
+    this.connect();
+  }
+
+  private connect(): void {
+    if (!this.active) return;
+    try {
+      const socket = new WebSocket(this.streamUrl);
+      this.socket = socket;
+      socket.onopen = () => { this.reconnectAttempt = 0; };
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(String(event.data));
+          const data = message?.data;
+          const kline = data?.k;
+          if (!kline || typeof data.s !== 'string' || typeof kline.i !== 'string') return;
+          const granularity = this.intervals.get(kline.i);
+          if (!granularity) return;
+          this.onCandle?.(granularity, {
+            epoch: Math.floor(Number(kline.t) / 1000),
+            open: Number(kline.o), high: Number(kline.h), low: Number(kline.l), close: Number(kline.c),
+            symbol: data.s,
+          });
+        } catch {
+          // Ignore malformed public stream messages.
+        }
+      };
+      socket.onerror = () => socket.close();
+      socket.onclose = () => {
+        if (this.socket === socket) this.socket = null;
+        this.scheduleReconnect();
+      };
+    } catch {
+      this.scheduleReconnect();
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (!this.active || this.reconnectTimer) return;
+    const delay = Math.min(30_000, 1_000 * (2 ** Math.min(this.reconnectAttempt, 5)));
+    this.reconnectAttempt += 1;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect();
+    }, delay);
   }
 
   stop(): void {
+    this.active = false;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
     if (this.socket) {
-      this.socket.onmessage = null;
-      this.socket.close();
+      const socket = this.socket;
       this.socket = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.onerror = null;
+      socket.close();
     }
+    this.onCandle = null;
+    this.streamUrl = '';
+    this.reconnectAttempt = 0;
   }
 }

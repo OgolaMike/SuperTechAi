@@ -133,6 +133,27 @@ jobs:
           if (!market.ok) throw new Error("Market-data Worker health failed: " + market.status);
           const marketHealth = await market.json();
           if (marketHealth.ok !== true || marketHealth.service !== "supertechai-market-data") throw new Error("Market-data Worker health response is incomplete");
+          // Binance is a required feed for this edition: verify both live
+          // ticker data and actual OHLC candles through the deployed proxy.
+          const binanceProxy = "https://supertechai-market-data.mikedavid45.workers.dev/api/market-proxy?url=";
+          const [binanceTickerResponse, binanceCandleResponse] = await Promise.all([
+            fetch(binanceProxy + encodeURIComponent("https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT"), { cache: "no-store" }),
+            fetch(binanceProxy + encodeURIComponent("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=3"), { cache: "no-store" })
+          ]);
+          if (!binanceTickerResponse.ok) throw new Error("Binance live ticker request failed: " + binanceTickerResponse.status);
+          if (!binanceCandleResponse.ok) throw new Error("Binance live candle request failed: " + binanceCandleResponse.status);
+          const binanceTicker = await binanceTickerResponse.json();
+          const binanceCandles = await binanceCandleResponse.json();
+          if (binanceTicker.symbol !== "BTCUSDT" || !Number.isFinite(Number(binanceTicker.lastPrice)) || Number(binanceTicker.lastPrice) <= 0) {
+            throw new Error("Binance returned an invalid BTCUSDT live ticker");
+          }
+          if (!Array.isArray(binanceCandles) || binanceCandles.length < 2 ||
+              !binanceCandles.every(row => Array.isArray(row) && row.length >= 6 &&
+                [row[0], row[1], row[2], row[3], row[4]].every(value => Number.isFinite(Number(value))))) {
+            throw new Error("Binance returned invalid live BTCUSDT OHLC candles");
+          }
+          console.log("Binance live ticker and 1m OHLC candles verified through market-data Worker. REST provider: " +
+            (binanceCandleResponse.headers.get("x-market-provider") || "Binance official REST"));
           const marketFeeds = [
             ["KuCoin", "https://api.kucoin.com/api/v1/market/allTickers", payload => payload.code === "200000" && payload.data?.ticker?.length > 10],
             ["Gate.io", "https://api.gateio.ws/api/v4/spot/tickers", payload => Array.isArray(payload) && payload.length > 10],

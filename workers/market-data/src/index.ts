@@ -29,12 +29,22 @@ export default {
       if (socketTarget.protocol !== "wss:" || socketTarget.hostname !== "stream.binance.com" || socketTarget.port !== "9443" || socketTarget.pathname !== "/stream") {
         return json({ error: "market_stream_not_allowed" }, 403, headers);
       }
-      try {
-        const upstreamRequest = new Request(socketTarget.toString(), request);
-        return await fetch(upstreamRequest);
-      } catch {
-        return json({ error: "market_stream_unavailable" }, 502, headers);
+      // Binance provides an alternate public market-data stream hostname on
+      // port 443. Retry it when the standard 9443 endpoint is blocked upstream.
+      const candidates = [socketTarget, new URL(socketTarget.toString())];
+      candidates[1].hostname = "data-stream.binance.vision";
+      candidates[1].port = "";
+      let lastStatus = 502;
+      for (const candidate of candidates) {
+        try {
+          const upstreamResponse = await fetch(new Request(candidate.toString(), request));
+          if (upstreamResponse.status === 101) return upstreamResponse;
+          lastStatus = upstreamResponse.status;
+        } catch {
+          // Try Binance's alternate stream hostname.
+        }
       }
+      return json({ error: "market_stream_unavailable", upstream_status: lastStatus }, 502, headers);
     }
     if (incoming.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "supertechai-market-data", providers: [...ALLOWED_HOSTS] }, 200, headers);
     if (incoming.pathname !== "/api/market-proxy" || request.method !== "GET") return json({ error: "not_found" }, 404, headers);
