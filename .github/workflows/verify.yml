@@ -42,6 +42,7 @@ jobs:
         run: |
           deno check --node-modules-dir=auto supabase/functions/mt5-bridge/index.ts
           deno check --node-modules-dir=auto supabase/functions/scanner/index.ts
+          deno test --node-modules-dir=auto supabase/functions/scanner/strategy_test.ts
           deno check --node-modules-dir=auto supabase/functions/binance-spot/index.ts
           deno check --node-modules-dir=auto supabase/functions/binance-futures/index.ts
           deno check --node-modules-dir=auto supabase/functions/binance-futures-executor/index.ts
