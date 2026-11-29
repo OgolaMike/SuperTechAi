@@ -3,6 +3,7 @@ import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
+import type { BreakRetestSetup } from '@/lib/breakRetest';
 type ChartSignalLevels = Pick<SignalLevels, 'entry' | 'stopLoss' | 'tp1' | 'tp2' | 'tp3'> & Partial<Pick<SignalLevels, 'mean' | 'deviation'>>;
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
   symbol: string;
   anchorId: string;
   livePrice?: number;
+  breakRetestSetup?: BreakRetestSetup | null;
 };
 
 const WIDTH = 1440;
@@ -46,7 +48,7 @@ function timeLabel(epoch: number, granularity: number) {
     : formatLocalTime(date);
 }
 
-export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice }: Props) {
+export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, breakRetestSetup }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
@@ -89,6 +91,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     stats[index]?.lower ?? candle.low,
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
+  if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh);
 
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -101,6 +104,14 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
+  const breakRetestStartIndex = breakRetestSetup
+    ? data.reduce((nearest, candle, index) => Math.abs(candle.epoch - breakRetestSetup.breakEpoch) < Math.abs(data[nearest].epoch - breakRetestSetup.breakEpoch) ? index : nearest, 0)
+    : -1;
+  const breakRetestX = breakRetestStartIndex >= 0 ? Math.max(PAD.left, x(breakRetestStartIndex) - candleSpacing * 0.55) : PAD.left;
+  const breakRetestRight = svgWidth - PAD.right;
+  const breakRetestTop = breakRetestSetup ? y(breakRetestSetup.zoneHigh) : 0;
+  const breakRetestBottom = breakRetestSetup ? y(breakRetestSetup.zoneLow) : 0;
+  const breakRetestLabel = breakRetestSetup?.direction === 'BUY' ? 'BREAK & RETEST · SUPPORT' : 'BREAK & RETEST · RESISTANCE';
 
   const linePath = (key: 'mean' | 'upper' | 'lower') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
@@ -157,6 +168,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
           <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
+          {breakRetestSetup && <span className="rounded-md border border-orange-300/50 bg-orange-400/15 px-2 py-1 text-[10px] font-bold tracking-wide text-orange-200">BREAK &amp; RETEST ZONE</span>}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
@@ -170,7 +182,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`Candlestick chart with SMA 20, Bollinger Dev 2.5, entry, stop-loss and take-profit levels${breakRetestSetup ? ', plus an independent Break and Retest support or resistance zone' : ''}`} style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
@@ -197,6 +209,13 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             </g>;
           })}
 
+          {breakRetestSetup && <g aria-label={breakRetestLabel}>
+            <rect x={breakRetestX} y={breakRetestTop} width={Math.max(0, breakRetestRight - breakRetestX)} height={Math.max(2, breakRetestBottom - breakRetestTop)} fill="#f59e0b" fillOpacity="0.24" stroke="#fbbf24" strokeWidth="2" strokeOpacity="0.9" />
+            <line x1={breakRetestX} x2={breakRetestRight} y1={breakRetestTop} y2={breakRetestTop} stroke="#fcd34d" strokeWidth="2" strokeDasharray="7 5" />
+            <line x1={breakRetestX} x2={breakRetestRight} y1={breakRetestBottom} y2={breakRetestBottom} stroke="#fcd34d" strokeWidth="2" strokeDasharray="7 5" />
+            <rect x={Math.min(breakRetestRight - 220, breakRetestX + 8)} y={Math.max(PAD.top + 4, breakRetestTop + 5)} width="210" height="20" rx="4" fill="#78350f" fillOpacity="0.92" />
+            <text x={Math.min(breakRetestRight - 115, breakRetestX + 113)} y={Math.max(PAD.top + 18, breakRetestTop + 19)} textAnchor="middle" fill="#fef3c7" fontSize="10" fontWeight="800" letterSpacing="0.5">{breakRetestLabel}</text>
+          </g>}
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
           {lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
@@ -257,6 +276,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish candle</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish candle</span>
+          {breakRetestSetup && <span className="flex items-center gap-2"><i className="h-3 w-5 rounded-sm border border-amber-300 bg-amber-400/40" /> Break &amp; Retest zone</span>}
         </div>
         <span className="min-w-0 break-words whitespace-normal font-semibold tracking-[0.08em] text-amber-200/90" title={`${assetName} (${symbol})`}>{assetName} <span className="text-white/60">·</span> {symbol}</span>
       </div>
