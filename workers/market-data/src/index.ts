@@ -54,17 +54,36 @@ export default {
       return new Response(cached.body, { status: cached.status, headers: responseHeaders });
     }
     try {
-      const upstream = await fetch(target.toString(), {
-        method: "GET",
-        headers: { "accept": "application/json", "user-agent": "SuperTechAI-MarketData/1.0" },
-        signal: AbortSignal.timeout(5000),
-      });
+      // Binance may return geo/IP-specific 403 responses from one public REST
+      // hostname. Retry the same public market-data path on Binance's official
+      // alternate REST hosts before surfacing an error to the dashboard.
+      const binanceHosts = ["data-api.binance.vision", "api.binance.com", "api1.binance.com", "api2.binance.com", "api3.binance.com"];
+      const hosts = binanceHosts.includes(target.hostname) ? binanceHosts : [target.hostname];
+      let upstream: Response | null = null;
+      let provider = target.hostname;
+      for (const host of hosts) {
+        const candidate = new URL(target.toString());
+        candidate.hostname = host;
+        try {
+          const response = await fetch(candidate.toString(), {
+            method: "GET",
+            headers: { "accept": "application/json", "user-agent": "SuperTechAI-MarketData/1.0" },
+            signal: AbortSignal.timeout(5000),
+          });
+          upstream = response;
+          provider = host;
+          if (response.ok || ![403, 429, 451, 500, 502, 503, 504].includes(response.status)) break;
+        } catch {
+          // Try the next official Binance REST hostname.
+        }
+      }
+      if (!upstream) return json({ error: "market_provider_unreachable", provider: target.hostname }, 502, headers);
       const body = await upstream.arrayBuffer();
       if (body.byteLength > 8_000_000) return json({ error: "market_response_too_large" }, 502, headers);
       const responseHeaders = new Headers({
         "content-type": upstream.headers.get("content-type") || "application/json",
         "cache-control": upstream.ok ? "public, max-age=8" : "no-store",
-        "x-market-provider": target.hostname,
+        "x-market-provider": provider,
         "x-market-cache": "MISS",
         ...headers,
       });
