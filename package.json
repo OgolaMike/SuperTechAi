@@ -12,6 +12,7 @@
     "check:independent": "node scripts/check-independent-boundary.mjs",
     "check:independent-worker": "node scripts/check-independent-worker.mjs && node scripts/check-company-referrals.mjs",
     "check:appwrite-proxy": "node scripts/check-appwrite-proxy.mjs",
+    "check:sma-crossover": "node scripts/check-sma-crossover.cjs",
     "provision:deriv": "node scripts/provision-deriv-oauth-tables.mjs",
     "provision:appwrite-membership": "node scripts/provision-appwrite-membership.mjs",
     "provision:appwrite-core": "node scripts/provision-appwrite-core.mjs"

@@ -96,7 +96,7 @@ export type Asset = {
 export const DEFAULT_ASSET = 'R_25';
 export const MAX_MONITORED_ASSETS = 1;
 
-const SMA_PERIOD = 1440;
+const SMA_PERIOD = 20;
 const BB_DEVIATION = 2.5;
 
 export type TfState = {
@@ -151,10 +151,11 @@ function rollingStats(values: number[], period: number): Stats[] {
   });
 }
 
-// Signals follow the simple rule: a confirmed close above SMA1440 is BUY; below is SELL.
-// Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
-
-// Only candles whose period has fully closed are used; the forming candle is ignored.
+// Signal only on an actual confirmed close crossing of the 20-period SMA.
+// BUY: previous close was at/below its SMA20 and current close is above.
+// SELL: previous close was at/above its SMA20 and current close is below.
+// The entry is interpolated at the price/SMA intersection between those two closes.
+// The still-forming candle is excluded from signal generation.
 export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch: number): TfState {
   const confirmed = [...candles]
     .sort((a, b) => a.epoch - b.epoch)
@@ -162,17 +163,29 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
-  let previousDirection: Direction | null = null;
-  for (let i = SMA_PERIOD - 1; i < confirmed.length; i += 1) {
+  for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
+    const previous = stats[i - 1];
     const current = stats[i];
-    if (current.mean == null || current.deviation == null) continue;
+    if (previous.mean == null || current.mean == null ||
+        previous.deviation == null || current.deviation == null) continue;
 
-    const close = confirmed[i].close;
-    const direction: Direction | null = close > current.mean ? 'BUY' : close < current.mean ? 'SELL' : null;
+    const previousClose = confirmed[i - 1].close;
+    const currentClose = confirmed[i].close;
+    const previousGap = previousClose - previous.mean;
+    const currentGap = currentClose - current.mean;
+
+    const direction: Direction | null =
+      previousGap <= 0 && currentGap > 0 ? 'BUY'
+      : previousGap >= 0 && currentGap < 0 ? 'SELL'
+      : null;
     if (!direction) continue;
-    if (direction === previousDirection) continue;
 
-    const levels = buildLevels(direction, current.mean, current.deviation, close);
+    // Linear interpolation estimates the crossing price between the prior
+    // and current confirmed candle closes; it avoids a delayed next-candle entry.
+    const denominator = previousGap - currentGap;
+    const crossRatio = denominator === 0 ? 1 : Math.max(0, Math.min(1, previousGap / denominator));
+    const crossEntry = previousClose + (currentClose - previousClose) * crossRatio;
+    const levels = buildLevels(direction, current.mean, current.deviation, crossEntry);
     if (!levels) continue;
 
     signals.push({
@@ -181,7 +194,6 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });
-    previousDirection = direction;
   }
 
   const lastIndex = confirmed.length - 1;

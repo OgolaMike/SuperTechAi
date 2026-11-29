@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { SignalLearningModel } from '@/lib/aiLearning';
-import { BinanceStream, fetchBinanceCandles } from '@/lib/binance';
+import { BinanceStream, fetchCryptoChartCandles } from '@/lib/binance';
 import type { Candle } from '@/lib/deriv';
 import { computeTfState, mergeCandle, TIMEFRAMES, type TfState, type Timeframe } from '@/lib/sma';
 import { formatPrice } from '@/lib/sma';
@@ -68,6 +68,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
   const [candles, setCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [chartSource, setChartSource] = useState<'Binance' | 'OKX' | 'Mixed' | null>(null);
   const [visibleCount, setVisibleCount] = useState(80);
   const [spacing, setSpacing] = useState(12);
   const [showSma, setShowSma] = useState(true);
@@ -77,29 +78,44 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setCandles([]);
+    setChartSource(null);
     const stream = new BinanceStream();
-    fetchBinanceCandles(symbol, timeframe, 500)
-      .then((rows) => {
+    const acceptStreamCandle = (_granularity: number, candle: Candle) => {
+      if (!cancelled) {
+        setCandles((previous) => mergeCandle(previous, candle));
+        setChartSource((previous) => previous === 'OKX' ? 'Mixed' : 'Binance');
+      }
+    };
+
+    const loadHistory = async (initial: boolean) => {
+      try {
+        const result = await fetchCryptoChartCandles(symbol, timeframe, 500);
         if (cancelled) return;
-        setCandles(rows);
-        stream.start([symbol], [timeframe], (_granularity, candle) => {
-          if (!cancelled) setCandles((previous) => mergeCandle(previous, candle));
+        setCandles((previous) => {
+          if (initial && previous.length === 0) return result.candles;
+          return result.candles.reduce(mergeCandle, previous);
         });
-      })
-      .catch((reason: Error) => {
-        if (!cancelled) {
-          setCandles([]);
-          setError(reason.message || 'Market candles are temporarily unavailable.');
-          // Keep the live stream available even if the REST history endpoint is temporarily unavailable.
-          stream.start([symbol], [timeframe], (_granularity, candle) => {
-            if (!cancelled) setCandles((previous) => mergeCandle(previous, candle));
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => { cancelled = true; stream.stop(); };
+        setChartSource((previous) => previous === 'Binance' && result.source === 'OKX' ? 'Mixed' : result.source);
+        setError(result.source === 'OKX'
+          ? 'Binance candle history is unavailable from this network. Showing OKX history; any successful Binance live updates will be identified as mixed-feed data.'
+          : null);
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : 'Binance and OKX candle feeds are temporarily unavailable.');
+      } finally {
+        if (!cancelled && initial) setLoading(false);
+      }
+    };
+
+    void loadHistory(true);
+    stream.start([symbol], [timeframe], acceptStreamCandle);
+    // Keep candles fresh even when the browser cannot establish the Binance WebSocket.
+    const refreshTimer = window.setInterval(() => { void loadHistory(false); }, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshTimer);
+      stream.stop();
+    };
   }, [symbol, timeframe]);
 
   const state = useMemo(() => computeTfState(timeframe, candles, Math.floor(Date.now() / 1000)), [timeframe, candles]);
@@ -154,7 +170,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-ink">{name}/USDT market analysis</h3>
-            <span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">BINANCE SPOT</span>
+            <span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">{chartSource === 'Mixed' ? 'MIXED FEEDS' : chartSource === 'OKX' ? 'OKX FALLBACK' : chartSource === 'Binance' ? 'BINANCE SPOT' : 'CONNECTING FEED'}</span>
           </div>
           <p className="mt-1 text-xs text-ink-3">24-hour move {changePct >= 0 ? '+' : ''}{changePct.toFixed(2)}% · Latest daily snapshot close {formatPrice(close, 6)}</p>
         </div>
@@ -187,10 +203,9 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
 
       {loading ? (
         <div className="flex items-center gap-3 p-8 text-sm text-ink-2"><Loader2 className="h-4 w-4 animate-spin text-accent" />Loading {timeframe.label} chart and analysis…</div>
-      ) : error ? (
-        <div className="flex items-center gap-2 p-5 text-sm text-down"><AlertTriangle className="h-4 w-4" />{error}</div>
       ) : (
         <>
+          {error && <div className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-accent/25 bg-accent/[0.05] p-3 text-xs text-ink-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><span>{error}</span></div>}
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
             <div className="rounded-xl border border-line/10 p-3">
               <p className="text-[10px] uppercase tracking-wider text-ink-3">Market bias</p>
@@ -256,7 +271,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
                   })}
                 </svg>
               </div>
-            ) : <p className="py-8 text-center text-xs text-ink-3">Waiting for enough confirmed candles to draw this chart.</p>}
+            ) : <p className="py-8 text-center text-xs text-ink-3">{error ? 'No chart history is available yet. The Binance live stream is still reconnecting; this panel will draw automatically when candles arrive.' : 'Waiting for enough confirmed candles to draw this chart.'}</p>}
           </div>
 
 
