@@ -31,9 +31,9 @@ const TP3_SIGMA = 3;
 const STOP_SIGMA = 0.5;
 
 function buildLevels(direction: Direction, mean: number, deviation: number, entry: number): Levels | null {
-  if (!(deviation > 0)) return null;
+  if (!(deviation > 0) || !Number.isFinite(mean) || !Number.isFinite(entry)) return null;
   const sign = direction === "BUY" ? 1 : -1;
-  const levels: Levels = {
+  return {
     mean,
     deviation,
     entry,
@@ -42,9 +42,6 @@ function buildLevels(direction: Direction, mean: number, deviation: number, entr
     tp2: mean + sign * TP2_SIGMA * deviation,
     tp3: mean + sign * TP3_SIGMA * deviation,
   };
-  // Every confirmed candle-close crossover must be recorded, even if price has
-  // already moved beyond TP1. The next opposite crossover is a separate signal.
-  return levels;
 }
 
 function evaluateOutcome(direction: Direction, levels: Levels, after: Candle[]): Outcome {
@@ -75,13 +72,24 @@ function evaluateOutcome(direction: Direction, levels: Levels, after: Candle[]):
   return { tp1Epoch, tp2Epoch, tp3Epoch, slEpoch, status, closed: tp3Epoch !== null || slEpoch !== null };
 }
 
-// Confirmed-close rule: above SMA20 = BUY; below SMA20 = SELL. Only closed candles count.
+/**
+ * Finds every actual confirmed close crossing of price through SMA20.
+ * The input is sorted and incomplete candles are removed before detection.
+ * Entry and timestamp are interpolated at the line intersection, matching
+ * the dashboard engine; the latest returned item is therefore the latest
+ * real cross, not merely the first candle found on one side of the SMA.
+ */
 export function computeSignals(
   candles: Candle[],
   granularity: number,
   nowEpoch: number,
 ): { signals: Signal[]; lastConfirmedEpoch: number | null } {
-  const confirmed = candles.filter((candle) => candle.epoch + granularity <= nowEpoch);
+  const confirmed = candles
+    .filter((candle) => Number.isFinite(candle.epoch) &&
+      Number.isFinite(candle.close) && candle.epoch + granularity <= nowEpoch)
+    .slice()
+    .sort((a, b) => a.epoch - b.epoch);
+
   const stats = confirmed.map((_, index) => {
     if (index < SMA_PERIOD - 1) return null;
     const window = confirmed.slice(index - SMA_PERIOD + 1, index + 1).map((candle) => candle.close);
@@ -91,22 +99,36 @@ export function computeSignals(
   });
 
   const signals: Signal[] = [];
-  let previousDirection: Direction | null = null;
-  for (let i = SMA_PERIOD - 1; i < confirmed.length; i += 1) {
+  for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
+    const previous = stats[i - 1];
     const current = stats[i];
-    if (!current) continue;
-    const close = confirmed[i].close;
-    const direction: Direction | null = close > current.mean ? "BUY" : close < current.mean ? "SELL" : null;
-    if (!direction || direction === previousDirection) continue;
-    const levels = buildLevels(direction, current.mean, current.deviation, close);
+    if (!previous || !current) continue;
+
+    const previousGap = confirmed[i - 1].close - previous.mean;
+    const currentGap = confirmed[i].close - current.mean;
+    const direction: Direction | null =
+      previousGap <= 0 && currentGap > 0 ? "BUY"
+      : previousGap >= 0 && currentGap < 0 ? "SELL"
+      : null;
+    if (!direction) continue;
+
+    const denominator = previousGap - currentGap;
+    if (denominator === 0) continue;
+    const fraction = Math.max(0, Math.min(1, previousGap / denominator));
+    const entry = confirmed[i - 1].close +
+      (confirmed[i].close - confirmed[i - 1].close) * fraction;
+    const meanAtCross = previous.mean + (current.mean - previous.mean) * fraction;
+    const deviationAtCross = previous.deviation +
+      (current.deviation - previous.deviation) * fraction;
+    const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
     if (!levels) continue;
+
     signals.push({
       direction,
-      signalEpoch: confirmed[i].epoch,
+      signalEpoch: confirmed[i - 1].epoch + granularity * fraction,
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });
-    previousDirection = direction;
   }
 
   return {
