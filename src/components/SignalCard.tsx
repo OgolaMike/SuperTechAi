@@ -2,28 +2,25 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, X } from 'lucide-react';
 import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, directionExplanation, statusTone } from '@/components/SignalParts';
+import { getAiPatternScore, type SignalLearningModel } from '@/lib/aiLearning';
 import { formatDateTime, type Asset, type TfState } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
 import type { Candle } from '@/lib/deriv';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
-import type { SignalLearningModel } from '@/lib/aiLearning';
-import { buildBreakRetestSetups, type BreakRetestSetup } from '@/lib/breakRetest';
 
 type Props = {
   asset: Asset;
   tf: TfState;
   loaded: boolean;
   price: number | undefined;
-  aiModel?: SignalLearningModel;
+  aiModel: SignalLearningModel;
   confluenceCount?: number;
   unifiedOnly?: boolean;
 };
 
-export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false }: Props) {
+export function SignalCard({ asset, tf, loaded, price, aiModel, confluenceCount, unifiedOnly = false }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
-  // Keep this timeframe's own signal and price levels visible. In unified mode
-  // these are contextual levels, not additional dashboard trade instructions.
-  const signal = tf.latestSignal;
+  const signal = unifiedOnly ? null : tf.latestSignal;
   const loading = !loaded || tf.candles.length === 0;
   const isWeekend = [0, 6].includes(new Date().getDay());
   const marketGroup = (asset.market ?? '').toLowerCase();
@@ -31,12 +28,12 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
   const marketClosed = asset.exchange === 'DERIV' && isWeekend && !weekendTrading;
   const isBuy = signal?.direction === 'BUY';
   const isSell = signal?.direction === 'SELL';
-  const breakRetestSetup: BreakRetestSetup | undefined = buildBreakRetestSetups([asset], { [asset.symbol]: { [tf.granularity]: tf } })[0];
-  const gradeTone = confluenceCount === 13
+  const aiScore = signal ? getAiPatternScore(aiModel, tf.granularity, signal.direction, signal.levels) : null;
+  const gradeTone = confluenceCount === 10
     ? 'border-up/60 bg-up/15 text-up shadow-[0_0_22px_rgba(34,197,94,0.18)]'
-    : confluenceCount !== undefined && confluenceCount >= 10
+    : confluenceCount !== undefined && confluenceCount >= 7
       ? 'border-accent/50 bg-accent/10 text-accent'
-      : confluenceCount !== undefined && confluenceCount >= 8
+      : confluenceCount !== undefined && confluenceCount >= 5
         ? 'border-warn/40 bg-warn/10 text-warn'
         : 'border-line/20 bg-surface/[0.04] text-ink-2';
 
@@ -53,7 +50,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
             <span className="text-lg font-semibold text-ink">{tf.label}</span>
             <span className="break-words whitespace-normal text-xs uppercase tracking-wider text-ink-3">{tf.role}</span>
           </div>
-          {signal && <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent/100">{unifiedOnly ? 'This timeframe’s own entry, stop and targets · tap for chart' : 'Tap anywhere to open live chart'}</p>}
+          {signal && <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent/100">Tap anywhere to open live chart</p>}
         </div>
         {signal && (
           <span className={`max-w-full whitespace-normal break-words rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-relaxed sm:px-3 sm:text-xs ${statusTone(signal.outcome.status)}`}>
@@ -64,7 +61,6 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
 
       {signal ? (
         <>
-          {unifiedOnly && <div className="rounded-lg border border-accent/20 bg-accent/[0.045] px-3 py-2 text-[11px] leading-relaxed text-ink-2">Timeframe-specific levels · {tf.label}. These levels are tracked independently; the unified H4 decision remains the primary dashboard instruction.</div>}
           <div className="flex min-w-0 items-start gap-3">
             <div className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl border ${
               isBuy ? 'border-up/40 bg-up/10' : 'border-down/40 bg-down/10'
@@ -79,20 +75,35 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
             </div>
           </div>
 
-          {!unifiedOnly && confluenceCount !== undefined && (
+          {confluenceCount !== undefined && (
             <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 px-4 py-3 ${gradeTone}`}>
               <div className="min-w-0 flex-1">
-                <div className="break-words text-[10px] font-bold uppercase leading-relaxed tracking-[0.12em] opacity-80">13-timeframe signal grade</div>
-                <div className="mt-0.5 text-xs opacity-80">{confluenceCount === 13 ? 'SUPER SIGNAL · All timeframes agree' : confluenceCount >= 11 ? 'Strong alignment' : confluenceCount >= 8 ? 'Moderate alignment' : 'Limited alignment'}</div>
+                <div className="break-words text-[10px] font-bold uppercase leading-relaxed tracking-[0.12em] opacity-80">10-timeframe signal grade</div>
+                <div className="mt-0.5 text-xs opacity-80">{confluenceCount === 10 ? 'SUPER SIGNAL · All timeframes agree' : confluenceCount >= 7 ? 'Strong alignment' : confluenceCount >= 5 ? 'Moderate alignment' : 'Limited alignment'}</div>
               </div>
-              <div className="text-3xl font-black tabular-nums">{confluenceCount}<span className="text-lg font-bold opacity-70">/13</span></div>
+              <div className="text-3xl font-black tabular-nums">{confluenceCount}<span className="text-lg font-bold opacity-70">/10</span></div>
             </div>
           )}
+
+          <div className="min-w-0 rounded-xl border border-line/10 bg-surface/[0.03] px-4 py-3">
+            <div className="text-xs font-semibold uppercase tracking-wider text-ink-3">AI pattern score</div>
+            {aiScore === null ? (
+              <p className="mt-1 text-sm text-ink-2">AI is still learning from completed signals. No score yet.</p>
+            ) : (
+              <>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="text-2xl font-bold text-accent">{aiScore}/100</span>
+                  <span className="text-xs text-ink-3">match with past results</span>
+                </div>
+                <p className="mt-1 text-xs text-ink-3">This is a pattern score, not a promise or a guaranteed chance of profit.</p>
+              </>
+            )}
+          </div>
 
           <EntryTime epoch={signal.signalEpoch} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
           <LevelList rows={buildRows(signal)} digits={asset.digits} />
-          <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} levels={signal.levels} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} breakRetestSetup={breakRetestSetup} />
+          <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} levels={signal.levels} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />
 
           {signal.outcome.tp3Epoch != null && (
             <div className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
@@ -103,7 +114,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
         </>
       ) : unifiedOnly ? (
         <div className="space-y-3">
-          <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} breakRetestSetup={breakRetestSetup} />
+          <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />
           <p className="text-xs text-ink-3">This timeframe contributes to the single unified decision. It does not issue a separate dashboard trade instruction.</p>
         </div>
       ) : tf.granularity === 86400 && marketClosed ? (
@@ -124,6 +135,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
         <Clock className="h-3.5 w-3.5 flex-shrink-0 text-ink-3" />
         <span>Last update: {formatDateTime(tf.updatedEpoch)}</span>
       </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] leading-relaxed text-slate-300"><span className="font-semibold text-cyan-200">NO CROSS SIGNAL</span><span>Market data remains active; BUY/SELL appears only after a confirmed candle-close crossover.</span></div>
       {chartOpen && signal && createPortal((
         <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#050914]/95 p-3 backdrop-blur-md sm:p-6" onClick={(event) => event.stopPropagation()}>
           <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col gap-4">

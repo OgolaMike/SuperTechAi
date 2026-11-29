@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { formatLocalTime } from '@/lib/localTime';
 import { CryptoMoverAnalysis } from '@/components/CryptoMoverAnalysis';
 import { MAX_MONITORED_ASSETS } from '@/lib/sma';
 import type { SignalLearningModel } from '@/lib/aiLearning';
@@ -87,7 +86,7 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Crypto watch list</p>
           <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">Crypto market movers</h2>
           <p className="mt-1 max-w-2xl text-sm text-ink-2">
-            See live current-day gainers and losers, then explore the last 7 completed market days. Current-day rankings refresh automatically every 60 seconds. Historical daily candles retain UTC market-day boundaries for historical snapshots. Select any mover to open its live chart and analysis.
+            See live current EAT-day gainers and losers, then explore the last 7 completed market days. Current-day rankings refresh automatically every 60 seconds. Historical daily candles retain UTC market-day boundaries for historical snapshots. Select any mover to open its live chart and analysis.
           </p>
         </div>
         <button
@@ -103,13 +102,13 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
       <div className="rounded-2xl border border-accent/25 bg-accent/[0.04] p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Live market day</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Live market day · EAT</p>
             <h3 className="mt-1 text-lg font-semibold text-ink">Today's gainers and losers</h3>
-            <p className="mt-1 text-xs text-ink-3">Rankings currently use the exchange-reported rolling 24-hour rate of change (ROC). Kenya-day (EAT) candle aggregation is not yet enabled.</p>
+            <p className="mt-1 text-xs text-ink-3">Rankings use current Kenya trading-day rate of change (ROC), not the previous rolling 24 hours.</p>
           </div>
           <div className="flex items-center gap-2 text-xs text-ink-3">
             <span className={today.loading ? "h-2 w-2 animate-pulse rounded-full bg-accent" : "h-2 w-2 rounded-full bg-up"} />
-            {today.loading && today.movers.length === 0 ? "Loading live rankings…" : today.updatedAt ? "Updated " + formatLocalTime(today.updatedAt) + (today.movers[0]?.source ? " · " + today.movers[0].source : "") : "Waiting for update"}
+            {today.loading && today.movers.length === 0 ? "Loading live rankings…" : today.updatedAt ? "Updated " + new Date(today.updatedAt).toLocaleTimeString() : "Waiting for update"}
           </div>
         </div>
         {today.error && <p className="mb-3 text-xs text-down">Live rankings could not refresh: {today.error}. Showing the last successful update where available.</p>}

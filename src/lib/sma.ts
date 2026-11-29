@@ -12,25 +12,22 @@ export type Timeframe = {
 const CHART_HISTORY_CANDLES = 1440;
 
 export const TIMEFRAMES: Timeframe[] = [
-  { granularity: 60, label: 'M1', role: 'Fast independent entry analysis', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 300, label: 'M5', role: 'Short-term independent confirmation', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 900, label: 'M15', role: 'Intraday setup and confirmation', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 1800, label: 'M30', role: 'Market structure and confirmation', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 3600, label: 'H1', role: 'Short-term confirmation', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 7200, label: 'H2', role: 'Short-term structure', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 10800, label: 'H3', role: 'Intermediate structure', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 14400, label: 'H4', role: 'Primary signal timeframe', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 21600, label: 'H6', role: 'Higher-timeframe confirmation', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 86400, label: 'D1', role: 'Highest timeframe · daily bias', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 28800, label: 'H8', role: 'Higher-timeframe trend', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 43200, label: 'H12', role: 'Major market context', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 86400, label: 'D1', role: 'Daily market context', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 604800, label: 'W1', role: 'Highest timeframe · weekly bias', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 14400, label: 'H4', role: 'Major trend', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 10800, label: 'H3', role: 'Major structure confirmation', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 7200, label: 'H2', role: 'Intermediate trend', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 3600, label: 'H1', role: 'Trend confirmation', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 1800, label: 'M30', role: 'Opportunity validation', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 900, label: 'M15', role: 'Short-term confirmation', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 300, label: 'M5', role: 'Entry refinement', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 60, label: 'M1', role: 'Entry timing', candleCount: CHART_HISTORY_CANDLES },
 ];
 
 
-export const NATIVE_TIMEFRAME_GRANULARITIES = new Set([60, 300, 900, 1800, 3600, 14400, 28800, 86400]);
+export const NATIVE_TIMEFRAME_GRANULARITIES = new Set([60, 300, 900, 1800, 3600, 86400]);
 
-// Build H2/H3/H6/H12 from complete hourly candles and W1 from complete daily candles.
+// Build higher timeframes from hourly candles where a source interval is unavailable.
 // Completed buckets require every hourly candle; the current bucket may remain partial/live.
 export function aggregateHourlyCandles(hourly: Candle[], targetGranularity: number, nowEpoch = Math.floor(Date.now() / 1000)): Candle[] {
   const hoursPerCandle = targetGranularity / 3600;
@@ -59,31 +56,6 @@ export function aggregateHourlyCandles(hourly: Candle[], targetGranularity: numb
   });
 }
 
-export function aggregateDailyCandles(daily: Candle[], targetGranularity: number): Candle[] {
-  const daysPerCandle = targetGranularity / 86400;
-  if (!Number.isInteger(daysPerCandle) || daysPerCandle < 2) return [];
-  const buckets = new Map<number, Candle[]>();
-  for (const candle of daily) {
-    const weekOffset = targetGranularity === 604800 ? 3 * 86400 : 0;
-    const epoch = Math.floor((candle.epoch + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
-    const bucket = buckets.get(epoch) ?? [];
-    bucket.push(candle);
-    buckets.set(epoch, bucket);
-  }
-  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).flatMap(([epoch, items]) => {
-    const ordered = items.sort((a, b) => a.epoch - b.epoch);
-    if (ordered.length !== daysPerCandle || ordered.some((candle, index) => candle.epoch !== epoch + index * 86400)) return [];
-    return [{
-      epoch,
-      open: ordered[0].open,
-      high: Math.max(...ordered.map((item) => item.high)),
-      low: Math.min(...ordered.map((item) => item.low)),
-      close: ordered[ordered.length - 1].close,
-      symbol: ordered[0].symbol,
-    }];
-  });
-}
-
 export type Asset = {
   symbol: string;
   name: string;
@@ -96,7 +68,7 @@ export type Asset = {
 export const DEFAULT_ASSET = 'R_25';
 export const MAX_MONITORED_ASSETS = 1;
 
-const SMA_PERIOD = 20;
+const SMA_PERIOD = 60;
 const BB_DEVIATION = 2.5;
 
 export type TfState = {
@@ -151,9 +123,13 @@ function rollingStats(values: number[], period: number): Stats[] {
   });
 }
 
-// Signals are generated only when a confirmed price/SMA 20 pair crosses.
-// Entry and the signal timestamp are interpolated at the line intersection itself,
-// never deferred to the next candle or the later confirming close.
+function crossDirection(previous: { close: number; mean: number }, current: { close: number; mean: number }): Direction | null {
+  if (previous.close <= previous.mean && current.close > current.mean) return 'BUY';
+  if (previous.close >= previous.mean && current.close < current.mean) return 'SELL';
+  return null;
+}
+
+// Only candles whose period has fully closed are used; the forming candle is ignored.
 export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch: number): TfState {
   const confirmed = [...candles]
     .sort((a, b) => a.epoch - b.epoch)
@@ -161,32 +137,23 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
-  for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
+  for (let i = 1; i < confirmed.length; i += 1) {
     const previous = stats[i - 1];
     const current = stats[i];
-    if (previous.mean == null || previous.deviation == null || current.mean == null || current.deviation == null) continue;
+    if (previous.mean == null || current.mean == null || current.deviation == null) continue;
 
-    const previousGap = confirmed[i - 1].close - previous.mean;
-    const currentGap = confirmed[i].close - current.mean;
-    const direction: Direction | null = previousGap <= 0 && currentGap > 0
-      ? 'BUY'
-      : previousGap >= 0 && currentGap < 0
-        ? 'SELL'
-        : null;
+    const direction = crossDirection(
+      { close: confirmed[i - 1].close, mean: previous.mean },
+      { close: confirmed[i].close, mean: current.mean },
+    );
     if (!direction) continue;
 
-    const denominator = previousGap - currentGap;
-    if (denominator === 0) continue;
-    const fraction = Math.max(0, Math.min(1, previousGap / denominator));
-    const entry = confirmed[i - 1].close + (confirmed[i].close - confirmed[i - 1].close) * fraction;
-    const meanAtCross = previous.mean + (current.mean - previous.mean) * fraction;
-    const deviationAtCross = previous.deviation + (current.deviation - previous.deviation) * fraction;
-    const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
+    const levels = buildLevels(direction, current.mean, current.deviation, confirmed[i].close);
     if (!levels) continue;
 
     signals.push({
       direction,
-      signalEpoch: confirmed[i - 1].epoch + timeframe.granularity * fraction,
+      signalEpoch: confirmed[i].epoch,
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });

@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
-import { formatLocalDateTime, getLocalTimeZone } from '@/lib/localTime';
-import { Activity, ArrowUpRight, Bot, Cable, Search, TrendingDown, TrendingUp } from 'lucide-react';
+import { Activity, Search, TrendingDown, TrendingUp } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import type { Asset, TfState, Timeframe } from '@/lib/sma';
 import { TIMEFRAMES, formatPrice } from '@/lib/sma';
 
-export type DerivMarketProps = {
+type Props = {
   assets: Asset[];
   states: Record<string, Record<number, TfState>>;
   prices: Record<string, number>;
@@ -18,10 +17,10 @@ export type DerivMarketProps = {
 type Mover = { asset: Asset; price: number | null; changePct: number | null; candles: number };
 
 function eatDate(epoch: number): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: getLocalTimeZone(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(epoch * 1000));
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(epoch * 1000));
 }
 
-function getDailyRoc(asset: Asset, states: DerivMarketProps['states'], prices: DerivMarketProps['prices'], date: string, today: string): Mover {
+function getDailyRoc(asset: Asset, states: Props['states'], prices: Props['prices'], date: string, today: string): Mover {
   const hourly = states[asset.symbol]?.[3600]?.candles ?? [];
   const dayCandles = hourly.filter((candle) => eatDate(candle.epoch) === date);
   const priorCandles = hourly.filter((candle) => eatDate(candle.epoch) < date);
@@ -34,7 +33,7 @@ function getDailyRoc(asset: Asset, states: DerivMarketProps['states'], prices: D
   return { asset, price, changePct, candles: dayCandles.length };
 }
 
-function getRoc(asset: Asset, states: DerivMarketProps['states'], prices: DerivMarketProps['prices']): Mover {
+function getRoc(asset: Asset, states: Props['states'], prices: Props['prices']): Mover {
   const hourly = states[asset.symbol]?.[3600]?.candles ?? [];
   const latest = hourly[hourly.length - 1];
   const previous = hourly[hourly.length - 25];
@@ -45,9 +44,9 @@ function getRoc(asset: Asset, states: DerivMarketProps['states'], prices: DerivM
   return { asset, price, changePct, candles: hourly.length };
 }
 
-export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitorAsset, aiModel }: DerivMarketProps) {
+export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitorAsset, aiModel }: Props) {
   const [selectedSymbol, setSelectedSymbol] = useState('');
-  const [timeframe, setTimeframe] = useState<Timeframe>(TIMEFRAMES.find((item) => item.label === 'M30') ?? TIMEFRAMES[0]);
+  const [timeframe, setTimeframe] = useState<Timeframe>(TIMEFRAMES.find((item) => item.label === 'M15') ?? TIMEFRAMES[0]);
   const [visibleCount, setVisibleCount] = useState(60);
   const [spacing, setSpacing] = useState(12);
   const [showSma, setShowSma] = useState(true);
@@ -81,9 +80,9 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
     if (visible.length < 2) return null;
     const stats = visible.map((_, index) => {
       const absoluteIndex = candles.length - visible.length + index;
-      if (absoluteIndex < 19) return null;
-      const closes = candles.slice(absoluteIndex - 19, absoluteIndex + 1).map((item) => item.close);
-      const mean = closes.reduce((sum, value) => sum + value, 0) / 20;
+      if (absoluteIndex < 59) return null;
+      const closes = candles.slice(absoluteIndex - 59, absoluteIndex + 1).map((item) => item.close);
+      const mean = closes.reduce((sum, value) => sum + value, 0) / 60;
       const variance = closes.reduce((sum, value) => sum + (value - mean) ** 2, 0) / 60;
       const deviation = Math.sqrt(variance);
       return { mean, upper: mean + 2.5 * deviation, lower: mean - 2.5 * deviation };
@@ -122,18 +121,6 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('supertech:navigate', { detail: 'options' }))} className="group flex items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-accent/[0.045] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-accent/50">
-          <span className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><Bot className="h-5 w-5"/></span><span><span className="block text-sm font-semibold text-ink">Deriv Options Trader</span><span className="mt-1 block text-xs text-ink-3">Options setups and contract ideas</span></span></span><ArrowUpRight className="h-4 w-4 shrink-0 text-accent transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"/>
-        </button>
-        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('supertech:navigate', { detail: 'connections' }))} className="group flex items-center justify-between gap-3 rounded-2xl border border-line/15 bg-surface/[0.03] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-accent/35">
-          <span className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface/[0.08] text-ink"><Cable className="h-5 w-5"/></span><span><span className="block text-sm font-semibold text-ink">Account connection</span><span className="mt-1 block text-xs text-ink-3">Manage secure broker connections</span></span></span><ArrowUpRight className="h-4 w-4 shrink-0 text-ink-3"/>
-        </button>
-        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('supertech:navigate', { detail: 'strategies' }))} className="group flex items-center justify-between gap-3 rounded-2xl border border-line/15 bg-surface/[0.03] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-accent/35">
-          <span className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface/[0.08] text-ink"><Activity className="h-5 w-5"/></span><span><span className="block text-sm font-semibold text-ink">Trading strategies</span><span className="mt-1 block text-xs text-ink-3">Explore independent strategy engines</span></span></span><ArrowUpRight className="h-4 w-4 shrink-0 text-ink-3"/>
-        </button>
-      </div>
-
       <div className="rounded-2xl border border-accent/25 bg-accent/[0.04] p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -155,7 +142,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
 
       <div className="rounded-2xl border border-line/10 bg-surface/[0.03] p-4 sm:p-5">
         <div className="mb-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Daily market history</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Daily market history · EAT</p>
           <h3 className="mt-1 text-lg font-semibold text-ink">Seven-day gainers and losers</h3>
           <p className="mt-1 text-xs text-ink-3">Choose a Kenya market date to compare Deriv assets against the previous market day's close.</p>
         </div>
@@ -204,13 +191,13 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
             <Metric label="Market bias" value={activeState?.lastClose == null || activeState.currentSma == null ? 'Building analysis' : activeState.lastClose > activeState.currentSma ? 'Bullish bias' : activeState.lastClose < activeState.currentSma ? 'Bearish bias' : 'Neutral bias'} />
             <Metric label="24-hour ROC" value={rocText(hourlyMove?.changePct ?? null)} />
             <Metric label="Bollinger position" value={activeState?.lastClose == null || activeState.bbHigh == null || activeState.bbLow == null ? 'Not available' : activeState.lastClose >= activeState.bbHigh ? 'At / above upper band' : activeState.lastClose <= activeState.bbLow ? 'At / below lower band' : 'Inside bands'} />
-            <Metric label="Latest candle" value={activeState?.updatedEpoch ? formatLocalDateTime(activeState.updatedEpoch * 1000) : 'Waiting for candle'} />
+            <Metric label="Latest candle" value={activeState?.updatedEpoch ? new Date(activeState.updatedEpoch * 1000).toLocaleString() : 'Waiting for candle'} />
           </div>
 
           <div className="mx-4 mb-4 rounded-xl border border-line/10 bg-canvas/60 p-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs text-ink-2">
-                <label className="flex items-center gap-1.5"><input type="checkbox" checked={showSma} onChange={(event) => setShowSma(event.target.checked)} /> SMA 20</label>
+                <label className="flex items-center gap-1.5"><input type="checkbox" checked={showSma} onChange={(event) => setShowSma(event.target.checked)} /> SMA 60</label>
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={showBands} onChange={(event) => setShowBands(event.target.checked)} /> Bollinger ±2.5σ</label>
               </div>
               <div className="flex items-center gap-2">

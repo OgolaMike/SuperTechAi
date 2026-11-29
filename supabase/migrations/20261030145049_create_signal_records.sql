@@ -1,7 +1,7 @@
 /*
 # Create signal records
 
-Stores every SMA 20 / Bollinger signal generated on the 7 supported timeframes,
+Stores every SMA 60 / Bollinger signal generated on the 7 supported timeframes,
 with its fixed entry, stop-loss and three take-profit levels, and the moment
 each level was hit on a confirmed candle close.
 

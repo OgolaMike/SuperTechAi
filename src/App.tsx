@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { BrainCircuit, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 const PersonalAIExperience = lazy(() => import('@/components/PersonalAIExperience').then((module) => ({ default: module.PersonalAIExperience })));
-const AnalysisPanel = lazy(() => import('@/components/AnalysisPanel').then((module) => ({ default: module.AnalysisPanel })));
 const MarketingStudio = lazy(() => import('@/components/MarketingStudio').then((module) => ({ default: module.MarketingStudio })));
 const SuperTechAcademy = lazy(() => import('@/components/SuperTechAcademy').then((module) => ({ default: module.SuperTechAcademy })));
 const AdminPanel = lazy(() => import('@/components/AdminPanel').then((module) => ({ default: module.AdminPanel })));
@@ -27,12 +26,10 @@ const ExchangeMarkets = lazy(() => import('@/components/ExchangeMarkets').then((
 const ServiceHealth = lazy(() => import('@/components/ServiceHealth').then((module) => ({ default: module.ServiceHealth })));
 const RecordsPanel = lazy(() => import('@/components/RecordsPanel').then((module) => ({ default: module.RecordsPanel })));
 const PendingOrdersPanel = lazy(() => import('@/components/PendingOrdersPanel').then((module) => ({ default: module.PendingOrdersPanel })));
-const ThreeHourWickStrategy = lazy(() => import('@/components/ThreeHourWickStrategy').then((module) => ({ default: module.ThreeHourWickStrategy })));
 import { SignOutButton } from '@/components/SignOutButton';
 import { HeaderBrand, StatusBar, TrendIcons } from '@/components/StatusBar';
 const SuperSignalPanel = lazy(() => import('@/components/SuperSignalPanel').then((module) => ({ default: module.SuperSignalPanel })));
 const BreakRetestPanel = lazy(() => import('@/components/BreakRetestPanel').then((module) => ({ default: module.BreakRetestPanel })));
-const FiveMinuteMomentum = lazy(() => import('@/components/FiveMinuteMomentum').then((module) => ({ default: module.FiveMinuteMomentum })));
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Toasts } from '@/components/Toasts';
 import { ViewNav, type View } from '@/components/ViewNav';
@@ -48,7 +45,7 @@ import { ensureNotificationPermission } from '@/lib/deviceNotify';
 import { trainSignalLearningModel, type SignalLearningModel } from '@/lib/aiLearning';
 import { buildSuperSignals } from '@/lib/intelligence';
 import { fetchSignalRecords } from '@/lib/signalRecords';
-import { buildStopOrderIdeas } from '@/lib/stopOrders';
+import { buildM15StopOrderIdeas } from '@/lib/stopOrders';
 import { useSession } from '@/lib/sessionContext';
 import { flattenSignals } from '@/lib/signals';
 import { DEFAULT_ASSET } from '@/lib/sma';
@@ -79,17 +76,12 @@ function App() {
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(loadSelectedSymbols);
   const [soundsEnabled, setSoundsEnabled] = useState<boolean>(() => localStorage.getItem(SOUND_STORAGE_KEY) === 'true');
   const [view, setView] = useState<View>('dashboard');
-  useEffect(() => {
-    const handleServiceNavigation = (event: Event) => setView((event as CustomEvent<View>).detail);
-    window.addEventListener('supertech:navigate', handleServiceNavigation);
-    return () => window.removeEventListener('supertech:navigate', handleServiceNavigation);
-  }, []);
   const [now, setNow] = useState<number>(currentEpoch);
   const [aiModel, setAiModel] = useState<SignalLearningModel>(() => trainSignalLearningModel([]));
   const { theme, toggle: toggleTheme } = useTheme();
   const { assets, states, status, lastTick, prices, loaded } = useDerivSignals(selectedSymbols);
   const pendingOrderIdeas = useMemo(
-    () => buildStopOrderIdeas(assets, states, prices, aiModel, now),
+    () => buildM15StopOrderIdeas(assets, states, prices, aiModel, now),
     [assets, states, prices, aiModel, now],
   );
   const { toasts: pendingToasts, dismiss: dismissPendingToast } = usePendingOrderAlerts(pendingOrderIdeas, loaded && alertPreferencesReady, soundsEnabled);
@@ -106,7 +98,7 @@ function App() {
   const views = useMemo(() => flattenSignals(assets, states), [assets, states]);
   const superSignals = useMemo(() => buildSuperSignals(assets, states, now), [assets, states, now]);
   // H4 is the single primary trigger. It is allowed to alert only after the
-  // complete thirteen-timeframe confluence engine confirms the same direction.
+  // complete ten-timeframe confluence engine confirms the same direction.
   const unifiedViews = useMemo(() => views.filter((item) => item.granularity === 14400 && superSignals.some((signal) =>
     signal.symbol === item.symbol && signal.direction === item.signal.direction && signal.signalEpoch === item.signal.signalEpoch,
   )), [views, superSignals]);
@@ -176,7 +168,6 @@ function App() {
             <HeaderBrand />
             <div className="flex items-center gap-3">
               <TrendIcons />
-              <button type="button" onClick={() => setView('personal-ai')} className="inline-flex items-center gap-2 rounded-xl border border-accent/25 bg-accent/[.08] px-3 py-2 text-xs font-semibold text-accent transition-colors hover:bg-accent/[.14]" aria-label="Open your AI Companion"><BrainCircuit className="h-4 w-4" /><span className="hidden sm:inline">AI Companion</span></button>
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
               <SignOutButton />
             </div>
@@ -206,8 +197,6 @@ function App() {
         <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]" aria-label="Loading section" />}>
         <div key={view} className="view-transition">
         {view === 'academy' && <SuperTechAcademy isAdmin={isAdmin} />}
-
-        {view === 'analysis' && <AnalysisPanel assets={assets} states={states} prices={prices} superSignals={superSignals} pendingOrderIdeas={pendingOrderIdeas} loaded={loaded} nowEpoch={now} initialSymbol={selectedSymbols[0]} />}
 
         {view === 'personal-ai' && <PersonalAIExperience signalsCount={views.length} monitoredAssets={selectedSymbols} signalContext={views.filter((item) => !item.signal.outcome.closed).slice(0, 12).map((item) => ({ symbol: item.symbol, timeframe: item.timeframe, direction: item.signal.direction, signalEpoch: item.signal.signalEpoch, status: item.signal.outcome.status, entry: item.signal.levels.entry, stopLoss: item.signal.levels.stopLoss, tp1: item.signal.levels.tp1, tp2: item.signal.levels.tp2, tp3: item.signal.levels.tp3 }))} />}
 
@@ -248,7 +237,7 @@ function App() {
               <article className="rounded-2xl border border-accent/30 bg-accent/[0.045] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-accent">04 · Market Structure SAR</p>
-                  <span className="rounded-full border border-accent/25 px-2.5 py-1 text-[10px] font-semibold text-accent">M30 strategy</span>
+                  <span className="rounded-full border border-accent/25 px-2.5 py-1 text-[10px] font-semibold text-accent">M15 strategy</span>
                 </div>
                 <h3 className="mt-2 text-lg font-semibold text-ink">Follow confirmed swings with Parabolic SAR</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-2">This setup looks for two confirmed rising swing highs and two rising swing lows before considering a BUY. For a SELL, it looks for falling swing lows and falling swing highs. Parabolic SAR must also switch sides on a completed candle before an alert is created.</p>
@@ -257,12 +246,6 @@ function App() {
                   <p><span className="font-semibold text-down">SELL:</span> Lower Low + Lower High, then SAR flips above price.</p>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-ink-3">Protection reference: initial stop 2 × ATR(14); trailing reference combines SAR with a 1.5 × ATR buffer. Swing points need two candles to confirm, so entries can arrive later. Signals only for now—no broker order is placed and no live stop is modified.</p>
-              </article>
-              <article className="rounded-2xl border border-accent/30 bg-accent/[0.045] p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-accent">05 · 3H Wick Intelligence</p>
-                <h3 className="mt-2 text-lg font-semibold text-ink">Trade confirmed H4 wick rejection</h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-2">A bullish lower-wick rejection can qualify a BUY; a bearish upper-wick rejection can qualify a SELL. The same asset's fresh Unified Signal must confirm the same direction before the setup is authorised.</p>
-                <p className="mt-3 text-xs leading-relaxed text-ink-3">Initial protection uses H4 Bollinger Bands (20, 2.5). The strategy's planned trailing activates at +0.7%, advances in +0.5% steps and has a three-hour maximum holding time from actual execution. Manual trades remain separate.</p>
               </article>
               <article className="rounded-2xl border border-line/20 bg-surface/[0.035] p-5">
                 <p className="text-xs font-bold uppercase tracking-wider text-down">03 · Triple Top</p>
@@ -273,21 +256,19 @@ function App() {
             </div>
             <div className="rounded-xl border border-warn/25 bg-warn/5 p-4 text-xs leading-relaxed text-ink-2">These are pattern scans and tracked trade ideas. “Entry reached” is not proof of a broker fill. Check the live chart, market conditions and risk before placing any trade.</div>
             <BreakRetestPanel assets={assets} states={states} prices={prices} onOpenDashboard={openSignalChart} />
-            <ThreeHourWickStrategy assets={assets} states={states} unifiedSignals={superSignals} nowEpoch={now} selectedSymbol={selectedSymbols[0]} />
             <div className="border-t border-line/15 pt-6">
               <PendingOrdersPanel assets={assets} states={states} prices={prices} aiModel={aiModel} nowEpoch={now} loaded={loaded} onOpenDashboard={openSignalChart} />
             </div>
           </section>
         )}
         {view === 'break-retest' && <BreakRetestPanel assets={assets} states={states} prices={prices} onOpenDashboard={openSignalChart} />}
-        {view === 'five-minute' && <FiveMinuteMomentum asset={assetMap.get(selectedSymbols[0])} state={states[selectedSymbols[0]]?.[1800]} currentPrice={prices[selectedSymbols[0]] ?? null} nowEpoch={now} loaded={loaded} />}
 
         {view === 'super' && (
           <section className="mt-8">
             <div className="mb-5 flex flex-col gap-1">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Super Signal</p>
-              <h2 className="text-xl font-semibold tracking-tight text-ink">One clear signal from 13 timeframes</h2>
-              <p className="max-w-2xl text-sm text-ink-2">H4 sets the primary direction. All 13 readings must be fresh, at least eight of the twelve supporting frames must agree, and no timeframe may oppose the signal.</p>
+              <h2 className="text-xl font-semibold tracking-tight text-ink">One clear signal from ten timeframes</h2>
+              <p className="max-w-2xl text-sm text-ink-2">H4 sets the primary direction. All ten readings must be fresh, at least six of the nine supporting frames must agree, and no timeframe may oppose the signal.</p>
             </div>
             <SuperSignalPanel signals={superSignals} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} />
           </section>

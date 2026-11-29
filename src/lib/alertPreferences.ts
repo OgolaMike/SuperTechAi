@@ -1,4 +1,4 @@
-import { fetchIndependentAlertPreferences, saveIndependentAlertPreferences } from './independentApi';
+import { supabase } from '@/lib/supabase';
 
 export type AlertMode = 'full' | 'bubble' | 'muted';
 export type AlertCategory = 'signals' | 'targets' | 'stops' | 'limitOrders' | 'pendingOrders' | 'superSignals' | 'income' | 'business';
@@ -45,47 +45,37 @@ export function cacheAlertModes(settings: AlertModeSettings, userId?: string): v
 }
 
 export async function loadMemberAlertModes(userId: string): Promise<AlertModeSettings> {
-  try {
-    const response = await fetchIndependentAlertPreferences();
-    if (!response.exists) {
-      const local = loadAlertModes(userId);
-      await saveIndependentAlertPreferences({ categories: local.categories, assets: local.assets, defaultAssetMode: local.defaultAssetMode });
-      return local;
-    }
-    const fallback = emptySettings();
-    const categories = { ...fallback.categories };
-    for (const item of ALERT_CATEGORIES) {
-      const mode = response.settings.categories?.[item.key];
-      if (validMode(mode)) categories[item.key] = mode;
-    }
-    const assets: Record<string, AlertMode> = {};
-    for (const [symbol, mode] of Object.entries(response.settings.assets || {})) {
-      if (validMode(mode)) assets[symbol] = mode;
-    }
-    const settings: AlertModeSettings = {
-      categories, assets,
-      defaultAssetMode: validMode(response.settings.defaultAssetMode) ? response.settings.defaultAssetMode : 'bubble',
-    };
-    cacheAlertModes(settings, userId);
-    return settings;
-  } catch {
-    return loadAlertModes(userId);
+  const { data, error } = await supabase.from('member_alert_preferences')
+    .select('categories, assets, default_asset_mode').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  if (!data) return loadAlertModes(userId);
+  const raw = {
+    categories: data.categories,
+    assets: data.assets,
+    defaultAssetMode: data.default_asset_mode,
+  };
+  const fallback = emptySettings();
+  const categories = { ...fallback.categories };
+  for (const item of ALERT_CATEGORIES) if (validMode(raw.categories?.[item.key])) categories[item.key] = raw.categories[item.key];
+  const assets: Record<string, AlertMode> = {};
+  if (raw.assets && typeof raw.assets === 'object' && !Array.isArray(raw.assets)) {
+    for (const [symbol, mode] of Object.entries(raw.assets)) if (validMode(mode)) assets[symbol] = mode;
   }
+  const settings = { categories, assets, defaultAssetMode: validMode(raw.defaultAssetMode) ? raw.defaultAssetMode : 'bubble' };
+  cacheAlertModes(settings, userId);
+  return settings;
 }
 
-export async function saveMemberAlertModes(settings: AlertModeSettings, userId: string): Promise<boolean> {
+export async function saveMemberAlertModes(settings: AlertModeSettings, userId: string): Promise<void> {
+  const { error } = await supabase.from('member_alert_preferences').upsert({
+    user_id: userId,
+    categories: settings.categories,
+    assets: settings.assets,
+    default_asset_mode: settings.defaultAssetMode,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
   cacheAlertModes(settings, userId);
-  try {
-    await saveIndependentAlertPreferences({
-      categories: settings.categories,
-      assets: settings.assets,
-      defaultAssetMode: settings.defaultAssetMode,
-    });
-    return true;
-  } catch {
-    // Device-local preferences remain available while the independent API is offline.
-    return false;
-  }
 }
 
 export function getAlertMode(category: AlertCategory, symbol?: string, userId?: string): AlertMode {

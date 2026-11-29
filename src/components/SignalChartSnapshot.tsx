@@ -1,14 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
-import type { BreakRetestSetup } from '@/lib/breakRetest';
-type ChartSignalLevels = Pick<SignalLevels, 'entry' | 'stopLoss' | 'tp1' | 'tp2' | 'tp3'> & Partial<Pick<SignalLevels, 'mean' | 'deviation'>>;
 
 type Props = {
   candles: Candle[];
-  levels?: ChartSignalLevels;
+  levels?: SignalLevels;
   signalEpoch?: number;
   direction?: 'BUY' | 'SELL';
   timeframe: string;
@@ -18,14 +15,12 @@ type Props = {
   symbol: string;
   anchorId: string;
   livePrice?: number;
-  breakRetestSetup?: BreakRetestSetup;
 };
 
 const WIDTH = 1440;
-const HEIGHT = 760;
+const HEIGHT = 620;
 const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
-const SMA_PERIOD = 20;
-const VISIBLE_CANDLES = 60;
+const PERIOD = 60;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
@@ -33,10 +28,10 @@ const ZOOM_STEP = 0.5;
 const RIGHT_CANDLE_SPACE = 7;
 
 function rolling(values: number[], index: number) {
-  if (index < SMA_PERIOD - 1) return null;
-  const window = values.slice(index - SMA_PERIOD + 1, index + 1);
-  const mean = window.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
-  const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / SMA_PERIOD;
+  if (index < PERIOD - 1) return null;
+  const window = values.slice(index - PERIOD + 1, index + 1);
+  const mean = window.reduce((sum, value) => sum + value, 0) / PERIOD;
+  const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / PERIOD;
   const deviation = Math.sqrt(variance);
   return { mean, upper: mean + deviation * 2.5, lower: mean - deviation * 2.5 };
 }
@@ -44,11 +39,11 @@ function rolling(values: number[], index: number) {
 function timeLabel(epoch: number, granularity: number) {
   const date = new Date(epoch * 1000);
   return granularity >= 86400
-    ? formatLocalDate(date)
-    : formatLocalTime(date);
+    ? date.toLocaleDateString([], { day: '2-digit', month: 'short', year: '2-digit' })
+    : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
-export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, breakRetestSetup }: Props) {
+export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 900, digits, assetName, symbol, anchorId, livePrice }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
@@ -61,7 +56,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       : candle)
     : candles;
   const historyCloses = history.map((item) => item.close);
-  const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
+  const visibleStart = Math.max(0, history.length - PERIOD);
   const data = history.slice(visibleStart);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
@@ -84,9 +79,6 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     );
   }
 
-  // Keep SMA 20 and Bollinger Dev 2.5 visible on every dashboard chart.
-  // Break & Retest zones are independent price-action overlays; they do not
-  // replace either indicator.
   const values = data.flatMap((candle, index) => [
     candle.high,
     candle.low,
@@ -94,7 +86,6 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     stats[index]?.lower ?? candle.low,
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
-  if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh);
 
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -126,15 +117,12 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     return `${reverseIndex === 0 || !bandPoints[index + 1] ? 'M' : 'L'} ${item[0]} ${item[2]}`;
   }).filter(Boolean).join(' ');
 
-  // Anchor the signal marker to the interpolated crossover between confirmed candles.
-  // Never move an off-screen historical crossover to the first visible candle.
-  const signalSegmentIndex = signalEpoch == null ? -1 : data.findIndex((candle, index) =>
-    index > 0 && data[index - 1].epoch <= signalEpoch && candle.epoch >= signalEpoch);
-  const signalFraction = signalSegmentIndex > 0
-    ? (signalEpoch! - data[signalSegmentIndex - 1].epoch) / Math.max(1, data[signalSegmentIndex].epoch - data[signalSegmentIndex - 1].epoch)
-    : 0;
-  const signalX = signalSegmentIndex > 0 ? x(signalSegmentIndex - 1 + signalFraction) : -1;
-  const transitionX = signalX >= 0 ? signalX : x(0);
+  // Anchor the two-colour regime boundary to the actual signal candle. Candle feeds can
+  // differ by a few seconds, so use the nearest timestamp instead of an arbitrary offset.
+  const signalIndex = signalEpoch == null ? -1 : data.reduce((nearest, candle, index) =>
+    Math.abs(candle.epoch - signalEpoch) < Math.abs(data[nearest].epoch - signalEpoch) ? index : nearest, 0);
+  const transitionIndex = signalIndex >= 0 ? signalIndex : 0;
+  const transitionX = x(transitionIndex);
   const leftRegime = direction === 'BUY' ? '#ef4444' : '#2563eb';
   const rightRegime = direction === 'BUY' ? '#2563eb' : '#ef4444';
   const latest = data[data.length - 1];
@@ -154,10 +142,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     { label: 'TAKE PROFIT 1', value: levels.tp1, color: '#4ade80', dash: '5 5', width: 1.4 },
     { label: 'TAKE PROFIT 2', value: levels.tp2, color: '#22c55e', dash: '5 5', width: 1.4 },
     { label: 'TAKE PROFIT 3', value: levels.tp3, color: '#16a34a', dash: '5 5', width: 1.4 },
-  ].filter((level, index, all) =>
-    !level.label.startsWith('TAKE PROFIT') ||
-    all.findIndex((candidate) => candidate.label.startsWith('TAKE PROFIT') && candidate.value === level.value) === index
-  ) : [];
+  ] : [];
 
   return (
     <section id={anchorId} className="scroll-mt-[50vh] overflow-hidden rounded-2xl border border-white/20 bg-[#080d18] text-white shadow-[0_18px_55px_-28px_rgba(0,0,0,.9)]" aria-label={`Premium ${timeframe} market chart`}>
@@ -165,7 +150,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
+          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 60 · BB ±2.5σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
@@ -179,7 +164,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart showing SMA 20, Bollinger Dev 2.5 bands, independent Break and Retest price-action zone when available, and trade levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
@@ -206,20 +191,6 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             </g>;
           })}
 
-          {breakRetestSetup && (() => {
-            const startIndex = data.reduce((nearest, candle, index) =>
-              Math.abs(candle.epoch - breakRetestSetup.breakEpoch) < Math.abs(data[nearest].epoch - breakRetestSetup.breakEpoch) ? index : nearest, 0);
-            const zoneX = x(startIndex);
-            const zoneY = y(breakRetestSetup.zoneHigh);
-            const zoneHeight = Math.max(2, y(breakRetestSetup.zoneLow) - zoneY);
-            return <g>
-              <rect x={zoneX} y={zoneY} width={Math.max(0, svgWidth - PAD.right - zoneX)} height={zoneHeight}
-                fill="#f59e0b" fillOpacity="0.13" stroke="#fbbf24" strokeWidth="2" strokeDasharray="7 4" />
-              <rect x={zoneX + 5} y={Math.max(PAD.top + 2, zoneY - 22)} width="190" height="18" rx="4" fill="#78350f" fillOpacity="0.92" />
-              <text x={zoneX + 11} y={Math.max(PAD.top + 15, zoneY - 9)} fill="#fde68a" fontSize="10" fontWeight="800">BREAK & RETEST · PRICE ACTION</text>
-
-            </g>;
-          })()}
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
           {lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
@@ -243,13 +214,11 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             </g>;
           })}
 
-          {breakRetestSetup && breakRetestSetup.wickTouches.map((touch) => {                 const index = data.findIndex(candle => candle.epoch === touch.epoch);                 if (index < 0) return null;                 const candle = data[index];                 const bodyHigh = Math.max(candle.open, candle.close);                 const bodyLow = Math.min(candle.open, candle.close);                 const bodyTouched = bodyLow <= breakRetestSetup.zoneHigh && bodyHigh >= breakRetestSetup.zoneLow;                 const markerPrice = touch.low <= breakRetestSetup.zoneHigh && touch.low >= breakRetestSetup.zoneLow                   ? touch.low : touch.high;                 return <g key={touch.epoch}>                   <circle cx={x(index)} cy={y(markerPrice)} r="5.5" fill={bodyTouched ? "#facc15" : "#fb923c"} stroke="#fff7ed" strokeWidth="1.5" />                   <title>{bodyTouched ? "Candle body touched the retest zone" : "Wick-only touch of the retest zone"}</title>                 </g>;               })}
-
-          {signalSegmentIndex > 0 && direction && levels && <g>
+          {signalIndex >= 0 && direction && <g>
             <line x1={transitionX} x2={transitionX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={direction === 'BUY' ? '#93c5fd' : '#fda4af'} strokeWidth="2" strokeDasharray="5 6" />
-            <rect x={Math.min(svgWidth - PAD.right - 112, transitionX + 12)} y={Math.max(PAD.top + 8, y(levels.entry) - 42)} width="96" height="27" rx="6" fill={direction === 'BUY' ? '#1d4ed8' : '#be123c'} stroke="#fff" strokeOpacity="0.65" />
-            <text x={Math.min(svgWidth - PAD.right - 64, transitionX + 60)} y={Math.max(PAD.top + 26, y(levels.entry) - 24)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">{direction}</text>
-            <circle cx={transitionX} cy={y(levels.entry)} r="7" fill={direction === 'BUY' ? '#60a5fa' : '#fb7185'} stroke="#fff" strokeWidth="2" />
+            <rect x={Math.min(svgWidth - PAD.right - 112, transitionX + 12)} y={Math.max(PAD.top + 8, y(data[signalIndex].close) - 42)} width="96" height="27" rx="6" fill={direction === 'BUY' ? '#1d4ed8' : '#be123c'} stroke="#fff" strokeOpacity="0.65" />
+            <text x={Math.min(svgWidth - PAD.right - 64, transitionX + 60)} y={Math.max(PAD.top + 26, y(data[signalIndex].close) - 24)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">{direction}</text>
+            <circle cx={transitionX} cy={y(data[signalIndex].close)} r="7" fill={direction === 'BUY' ? '#60a5fa' : '#fb7185'} stroke="#fff" strokeWidth="2" />
           </g>}
 
           {latestStats && <>
@@ -277,10 +246,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
 
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] text-slate-300 sm:px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper Dev 2.5</span>
-          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 20</span>
-          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower Dev 2.5</span>
-          {breakRetestSetup && <span className="flex items-center gap-2"><i className="h-2.5 w-5 rounded-sm border border-amber-300 bg-amber-400/30" /> Break & Retest zone</span>}
+          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
+          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 60</span>
+          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish candle</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish candle</span>
         </div>

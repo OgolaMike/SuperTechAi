@@ -37,10 +37,10 @@ const PRIMARY_LABEL = 'H4';
 const INTELLIGENCE_TIMEFRAMES = TIMEFRAMES;
 const FRESH_PRIMARY_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
-const SMA_PERIOD = 20;
+const SMA_PERIOD = 60;
 
 // H4 owns the signal. Supporting frames contribute confirmation, never a competing direction.
-const MIN_SUPPORTING_ALIGNMENT = 8;
+const MIN_SUPPORTING_ALIGNMENT = 6;
 const CLASSIFICATION_RANK: Record<Classification, number> = {
   'Strong alignment': 0,
   'Moderate alignment': 1,
@@ -139,8 +139,8 @@ function evaluateSymbol(
   const supportingAligned = supportingReads.filter((reading) => reading.valid && reading.bias === expected).length;
   const anyTimeframeOpposes = supportingReads.some((reading) => reading.valid && reading.bias !== 'Neutral' && reading.bias !== expected);
 
-  // Keep H4 authoritative. Entry requires at least eight of twelve supporting frames and no opposing timeframe read.
-  if (supportingReads.length !== 12 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
+  // Keep H4 authoritative. Entry requires at least six of nine supporting frames and no opposing timeframe read.
+  if (supportingReads.length !== 9 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
 
   const confirmations = INTELLIGENCE_TIMEFRAMES.map((timeframe) => {
     const state = states[timeframe.granularity];
@@ -161,16 +161,14 @@ function evaluateSymbol(
   );
   const confirmationTimeframe = latestConfirmation.label;
   const confirmationEpoch = latestConfirmation.epoch;
-  const primaryAligned = readings.find((reading) => reading.label === PRIMARY_LABEL)?.bias === expected ? 1 : 0;
-  const agreeing = supportingAligned + primaryAligned;
-  const gradePercent = Math.round((agreeing / INTELLIGENCE_TIMEFRAMES.length) * 100);
+  const gradePercent = Math.round((supportingAligned / 9) * 100);
 
-  const classification: Classification = supportingAligned >= 10 ? 'Strong alignment' : 'Moderate alignment';
+  const classification: Classification = supportingAligned >= 6 ? 'Strong alignment' : 'Moderate alignment';
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
     `H4 generated the primary ${direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
-    `${agreeing} of 13 timeframes confirm H4; no timeframe is pointing against the direction; neutral readings are not counted as confirmations.`,
-    `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${agreeing}/13 confluence score (${gradePercent}%).`,
+    `${supportingAligned} of 9 supporting timeframes confirm H4; No timeframe is pointing against the direction; the remaining frames are neutral.`,
+    `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${gradePercent}% support grade.`,
   ].join(' ');
 
   return {
@@ -181,7 +179,7 @@ function evaluateSymbol(
     classification,
     levels,
     dailyBias,
-    agreeing,
+    agreeing: supportingAligned + 1,
     validReads: INTELLIGENCE_TIMEFRAMES.length,
     reads: readings.map((reading) => ({
       label: reading.label,

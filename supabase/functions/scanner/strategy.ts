@@ -24,7 +24,7 @@ export type Outcome = {
 
 export type Signal = { direction: Direction; signalEpoch: number; levels: Levels; outcome: Outcome };
 
-const SMA_PERIOD = 20;
+const SMA_PERIOD = 60;
 const TP1_SIGMA = 1.5;
 const TP2_SIGMA = 2.5;
 const TP3_SIGMA = 3;
@@ -75,7 +75,7 @@ function evaluateOutcome(direction: Direction, levels: Levels, after: Candle[]):
   return { tp1Epoch, tp2Epoch, tp3Epoch, slEpoch, status, closed: tp3Epoch !== null || slEpoch !== null };
 }
 
-// Confirmed-close rule: above SMA20 = BUY; below SMA20 = SELL. Only closed candles count.
+// Same SMA 60 / Bollinger 2.5 crossover rules as the browser engine. Only closed candles count.
 export function computeSignals(
   candles: Candle[],
   granularity: number,
@@ -91,29 +91,24 @@ export function computeSignals(
   });
 
   const signals: Signal[] = [];
-  // Establish the market regime at the first candle with a complete SMA window.
-  // That candle is context, not a crossover: only a later BUY↔SELL transition
-  // may create a signal. This prevents a historical trend from being mislabeled
-  // as a fresh cross merely because the fetched candle window begins mid-trend.
-  let previousDirection: Direction | null = null;
-  for (let i = SMA_PERIOD - 1; i < confirmed.length; i += 1) {
+  for (let i = 1; i < confirmed.length; i += 1) {
+    const previous = stats[i - 1];
     const current = stats[i];
-    if (!current) continue;
+    if (!previous || !current) continue;
+    const previousClose = confirmed[i - 1].close;
     const close = confirmed[i].close;
-    const direction: Direction | null = close > current.mean ? "BUY" : close < current.mean ? "SELL" : null;
+    let direction: Direction | null = null;
+    if (previousClose <= previous.mean && close > current.mean) direction = "BUY";
+    else if (previousClose >= previous.mean && close < current.mean) direction = "SELL";
     if (!direction) continue;
-    if (previousDirection !== null && direction !== previousDirection) {
-      const levels = buildLevels(direction, current.mean, current.deviation, close);
-      if (levels) {
-        signals.push({
-          direction,
-          signalEpoch: confirmed[i].epoch,
-          levels,
-          outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
-        });
-      }
-    }
-    previousDirection = direction;
+    const levels = buildLevels(direction, current.mean, current.deviation, close);
+    if (!levels) continue;
+    signals.push({
+      direction,
+      signalEpoch: confirmed[i].epoch,
+      levels,
+      outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
+    });
   }
 
   return {
