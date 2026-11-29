@@ -91,7 +91,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     stats[index]?.lower ?? candle.low,
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
-  if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh);
+  if (breakRetestSetup) values.push(breakRetestSetup.zoneLow, breakRetestSetup.zoneHigh, breakRetestSetup.deviationTouchPrice);
 
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -212,8 +212,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             return <g>
               <rect x={zoneX} y={zoneY} width={Math.max(0, svgWidth - PAD.right - zoneX)} height={zoneHeight}
                 fill="#f59e0b" fillOpacity="0.13" stroke="#fbbf24" strokeWidth="2" strokeDasharray="7 4" />
-              <rect x={zoneX + 5} y={Math.max(PAD.top + 2, zoneY - 22)} width="142" height="18" rx="4" fill="#78350f" fillOpacity="0.92" />
-              <text x={zoneX + 11} y={Math.max(PAD.top + 15, zoneY - 9)} fill="#fde68a" fontSize="10" fontWeight="800">BREAK & RETEST ZONE</text>
+              <rect x={zoneX + 5} y={Math.max(PAD.top + 2, zoneY - 22)} width="190" height="18" rx="4" fill="#78350f" fillOpacity="0.92" />
+              <text x={zoneX + 11} y={Math.max(PAD.top + 15, zoneY - 9)} fill="#fde68a" fontSize="10" fontWeight="800">BREAK & RETEST · BB 2.5σ TOUCH</text>
+              {(() => { const touchIndex = data.findIndex(candle => candle.epoch === breakRetestSetup.deviationTouchEpoch); return touchIndex < 0 ? null : <g><line x1={x(touchIndex)} x2={x(touchIndex)} y1={PAD.top} y2={HEIGHT-PAD.bottom} stroke="#fbbf24" strokeOpacity=".55" strokeDasharray="3 5"/><circle cx={x(touchIndex)} cy={y(breakRetestSetup.deviationTouchPrice)} r="6" fill="#fbbf24" stroke="#fff7ed" strokeWidth="1.5"><title>Retest zone intersects the 2.5 standard-deviation Bollinger band</title></circle></g>; })()}
 
             </g>;
           })()}
