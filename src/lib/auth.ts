@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
 function authRedirect(flow: 'recovery'): string {
-  const url = new URL('/', 'https://deriv-sma-signal-das-04us.bolt.host');
+  const url = new URL('/', window.location.origin);
   url.searchParams.set('auth', flow);
   return url.toString();
 }
