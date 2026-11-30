@@ -63,25 +63,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
       clone.setAttribute('width', String(WIDTH));
       clone.setAttribute('height', String(HEIGHT));
-      // Add a self-contained brand header to the exported artwork (no external assets).
-      const brand = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      brand.setAttribute('transform', 'translate(28 42)');
-      const brandMark = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      brandMark.setAttribute('d', 'M18 0 L4 22 H15 L10 42 L32 16 H20 L25 0 Z');
-      brandMark.setAttribute('fill', '#f5c451');
-      brandMark.setAttribute('stroke', '#60a5fa');
-      brandMark.setAttribute('stroke-width', '1.5');
-      const brandName = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      brandName.setAttribute('x', '42'); brandName.setAttribute('y', '17');
-      brandName.setAttribute('fill', '#f8fafc'); brandName.setAttribute('font-size', '17');
-      brandName.setAttribute('font-weight', '800'); brandName.setAttribute('letter-spacing', '1.4');
-      brandName.textContent = 'SUPERTECH AI';
-      const slogan = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      slogan.setAttribute('x', '42'); slogan.setAttribute('y', '34');
-      slogan.setAttribute('fill', '#93c5fd'); slogan.setAttribute('font-size', '9');
-      slogan.textContent = 'Be part of the AI revolution.';
-      brand.append(brandMark, brandName, slogan);
-      clone.appendChild(brand);
+      // The exported image uses the actual approved logo asset and a dedicated signal-details header.
       const serializer = new XMLSerializer();
       const source = serializer.serializeToString(clone);
       const imageUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
@@ -89,14 +71,52 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         const image = new Image();
         image.decoding = 'async';
         await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Chart image could not be prepared.')); image.src = imageUrl; });
+        const HEADER_HEIGHT = 176;
         const canvas = document.createElement('canvas');
         canvas.width = WIDTH;
-        canvas.height = HEIGHT;
+        canvas.height = HEIGHT + HEADER_HEIGHT;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Image export is unavailable on this device.');
         context.fillStyle = '#080d18';
-        context.fillRect(0, 0, WIDTH, HEIGHT);
-        context.drawImage(image, 0, 0, WIDTH, HEIGHT);
+        context.fillRect(0, 0, WIDTH, HEIGHT + HEADER_HEIGHT);
+        context.drawImage(image, 0, HEADER_HEIGHT, WIDTH, HEIGHT);
+
+        const logo = new Image();
+        logo.decoding = 'async';
+        logo.src = new URL('/supertechai-logo.png', window.location.origin).toString();
+        await new Promise<void>((resolve, reject) => { logo.onload = () => resolve(); logo.onerror = () => reject(new Error('Official SuperTech AI logo could not be loaded.')); });
+        const logoScale = Math.min(92 / logo.naturalWidth, 92 / logo.naturalHeight);
+        const logoWidth = logo.naturalWidth * logoScale;
+        const logoHeight = logo.naturalHeight * logoScale;
+        context.drawImage(logo, 28, 18, logoWidth, logoHeight);
+        context.fillStyle = '#f8fafc';
+        context.font = '800 29px Arial, sans-serif';
+        context.fillText('SUPERTECH AI', 142, 48);
+        context.fillStyle = '#93c5fd';
+        context.font = '14px Arial, sans-serif';
+        context.fillText('Be part of the AI revolution.', 144, 74);
+
+        const signalDate = signalEpoch == null ? '—' : new Date(signalEpoch * 1000);
+        const signalTimeText = signalEpoch == null ? '—' : `${formatLocalDate(signalDate)} · ${formatLocalTime(signalDate)}`;
+        const metadata = [
+          { label: 'ASSET', value: `${assetName} (${symbol})`, x: 28, y: 112 },
+          { label: 'TIMEFRAME', value: timeframe, x: 390, y: 112 },
+          { label: 'DIRECTION', value: direction ?? '—', x: 650, y: 112 },
+          { label: 'SIGNAL TIME', value: signalTimeText, x: 900, y: 112 },
+          { label: 'ENTRY', value: levels?.entry?.toFixed(digits) ?? '—', x: 28, y: 158 },
+          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', x: 300, y: 158 },
+          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', x: 570, y: 158 },
+          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', x: 840, y: 158 },
+          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', x: 1120, y: 158 },
+        ];
+        for (const item of metadata) {
+          context.fillStyle = '#94a3b8';
+          context.font = '700 11px Arial, sans-serif';
+          context.fillText(item.label, item.x, item.y - 17);
+          context.fillStyle = '#f8fafc';
+          context.font = '700 17px Arial, sans-serif';
+          context.fillText(item.value, item.x, item.y);
+        }
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create the chart image.')), 'image/png'));
         const safeSymbol = symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${timeframe}.png`, { type: 'image/png' });
