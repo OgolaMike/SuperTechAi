@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Clock3, Maximize2, RefreshCw, Target, Waves, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Asset, TfState } from '@/lib/sma';
 import type { Candle } from '@/lib/deriv';
 import { buildBreakRetestSetups, type BreakRetestSetup } from '@/lib/breakRetest';
 import { formatDateTime, formatPrice } from '@/lib/sma';
+import { ChartExportControls } from '@/components/ChartExportControls';
 
 type Props = {
   assets: Asset[];
@@ -20,6 +21,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   onExpand?: () => void;
 }) {
   const [zoom, setZoom] = useState(1);
+  const chartSvgRef = useRef<SVGSVGElement>(null);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
     const timer = window.setInterval(() => setClockEpoch(Math.floor(Date.now() / 1000)), 1000);
@@ -94,7 +96,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
       {bullish ? <ArrowUpRight className="h-5 w-5"/> : <ArrowDownRight className="h-5 w-5"/>}
       {bullish ? 'BUY' : 'SELL'} SETUP
     </div>
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Live pure price action chart showing ${setup.direction} break and retest in one zone, closed-candle confirmation and 5R risk/reward target`} style={{ width: fullscreen ? '100%' : `${zoom*100}%`, minWidth: fullscreen ? '760px' : '560px', height: fullscreen ? 'min(68vh, 650px)' : 'auto', display: 'block' }}>
+    <svg ref={chartSvgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Live pure price action chart showing ${setup.direction} break and retest in one zone, closed-candle confirmation and 5R risk/reward target`} style={{ width: fullscreen ? '100%' : `${zoom*100}%`, minWidth: fullscreen ? '760px' : '560px', height: fullscreen ? 'min(68vh, 650px)' : 'auto', display: 'block' }}>
       <defs>
         <linearGradient id={`zone-${setup.key.replace(/[^a-zA-Z0-9]/g,'')}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={accent} stopOpacity=".25"/><stop offset="100%" stopColor={accent} stopOpacity=".07"/></linearGradient>
       </defs>
@@ -110,6 +112,21 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
       <line x1={P.left} x2={W-P.right} y1={y(setup.entry)} y2={y(setup.entry)} stroke="#e2e8f0" strokeWidth="1.8" strokeDasharray="3 5" opacity=".95"/><rect x={W-P.right+4} y={y(setup.entry)-12} width="104" height="24" rx="4" fill="#475569"/><text x={W-P.right+56} y={y(setup.entry)+4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">ENTRY {fmt(setup.entry)}</text>
       <text x={P.left+6} y={H-10} fill="#64748b" fontSize="11" fontWeight="700">SUPERTECH AI · PURE PRICE ACTION · {setup.timeframe}</text>
     </svg>
+    <ChartExportControls
+      svgRef={chartSvgRef}
+      filename={`SuperTechAI-${setup.symbol.replace(/[^a-z0-9_-]/gi, '-')}-${setup.timeframe}-BreakRetest.png`}
+      title={`SuperTech AI · ${setup.symbol} · ${setup.timeframe} Break & Retest`}
+      shareText={`${setup.direction} Break & Retest · ${setup.assetName} (${setup.symbol}) · ${setup.timeframe} · Signal time ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)} · Stop ${fmt(setup.stopLoss)}`}
+      details={[
+        { label: 'Asset', value: `${setup.assetName} (${setup.symbol})` },
+        { label: 'Timeframe', value: setup.timeframe },
+        { label: 'Direction', value: setup.direction },
+        { label: 'Signal time', value: formatDateTime(setup.confirmationEpoch) },
+        { label: 'Entry', value: fmt(setup.entry) },
+        { label: 'Target', value: fmt(setup.target) },
+        { label: 'Stop loss', value: fmt(setup.stopLoss) },
+      ]}
+    />
     <div className="grid grid-cols-2 gap-2 border-t border-white/10 bg-[#0b1422] p-3 sm:grid-cols-4">
       <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.035] p-3">
         <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Market structure</p>
