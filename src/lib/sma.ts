@@ -162,35 +162,35 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
-  // A signal is valid only on a genuine close-through of SMA20.
-  // Compare each confirmed candle with its own SMA20 and enter at that crossover candle.
-  // Remember the side even when risk levels cannot be formed, so later candles on the
-  // same side are never mislabelled as a fresh crossover.
-  let previousDifference: number | null = null;
-  for (let i = SMA_PERIOD - 1; i < confirmed.length; i += 1) {
+  // Detect only a real confirmed close-through of SMA20.
+  // Interpolate the crossing point between the two confirmed closes so entry is
+  // fixed at the cross itself, not delayed to the later candle close.
+  for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
+    const previous = stats[i - 1];
     const current = stats[i];
-    if (current.mean == null || current.deviation == null) continue;
+    if (previous.mean == null || previous.deviation == null || current.mean == null || current.deviation == null) continue;
 
-    const close = confirmed[i].close;
-    const difference = close - current.mean;
-    const direction: Direction | null = previousDifference == null
-      ? null
-      : previousDifference <= 0 && difference > 0
-        ? 'BUY'
-        : previousDifference >= 0 && difference < 0
-          ? 'SELL'
-          : null;
-
-    // Update on every eligible candle, including equality and invalid-level crosses.
-    previousDifference = difference;
+    const previousGap = confirmed[i - 1].close - previous.mean;
+    const currentGap = confirmed[i].close - current.mean;
+    const direction: Direction | null = previousGap <= 0 && currentGap > 0
+      ? 'BUY'
+      : previousGap >= 0 && currentGap < 0
+        ? 'SELL'
+        : null;
     if (!direction) continue;
 
-    const levels = buildLevels(direction, current.mean, current.deviation, close);
+    const denominator = previousGap - currentGap;
+    if (denominator === 0) continue;
+    const fraction = Math.max(0, Math.min(1, previousGap / denominator));
+    const entry = confirmed[i - 1].close + (confirmed[i].close - confirmed[i - 1].close) * fraction;
+    const meanAtCross = previous.mean + (current.mean - previous.mean) * fraction;
+    const deviationAtCross = previous.deviation + (current.deviation - previous.deviation) * fraction;
+    const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
     if (!levels) continue;
 
     signals.push({
       direction,
-      signalEpoch: confirmed[i].epoch,
+      signalEpoch: confirmed[i - 1].epoch + timeframe.granularity * fraction,
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });
