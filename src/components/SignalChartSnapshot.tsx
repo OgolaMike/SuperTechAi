@@ -266,17 +266,15 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   // Keep nearby price-level tags readable without moving their actual price lines.
   const levelLabelY = new Map<string, number>();
   const sortedLevelLabels = levelsToDraw.map((level) => ({ label: level.label, target: y(level.value) })).sort((a, b) => a.target - b.target);
+  const minimumLabelY = PAD.top + 16;
+  const maximumLabelY = HEIGHT - PAD.bottom - 14;
   sortedLevelLabels.forEach((item, index) => {
-    levelLabelY.set(item.label, Math.max(PAD.top + 12, item.target + index * 23 - Math.max(0, index * 23 - (HEIGHT - PAD.bottom - 18))));
+    const previous = index > 0 ? (levelLabelY.get(sortedLevelLabels[index - 1].label) ?? minimumLabelY) : minimumLabelY - 23;
+    levelLabelY.set(item.label, Math.max(item.target, previous + 23));
   });
-  for (let index = 1; index < sortedLevelLabels.length; index += 1) {
-    const previous = levelLabelY.get(sortedLevelLabels[index - 1].label) ?? 0;
-    const current = levelLabelY.get(sortedLevelLabels[index].label) ?? 0;
-    if (current - previous < 23) levelLabelY.set(sortedLevelLabels[index].label, previous + 23);
-  }
-  const lastLabel = sortedLevelLabels.at(-1);
+  const lastLabel = sortedLevelLabels[sortedLevelLabels.length - 1];
   if (lastLabel) {
-    const overflow = (levelLabelY.get(lastLabel.label) ?? 0) - (HEIGHT - PAD.bottom - 10);
+    const overflow = (levelLabelY.get(lastLabel.label) ?? 0) - maximumLabelY;
     if (overflow > 0) sortedLevelLabels.forEach((item) => levelLabelY.set(item.label, (levelLabelY.get(item.label) ?? 0) - overflow));
   }
 
