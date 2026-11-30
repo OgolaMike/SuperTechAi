@@ -87,11 +87,13 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
             </div>
           )}
 
-          <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
-          <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
-          <LevelList rows={buildRows(signal)} digits={asset.digits} />
           <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} levels={signal.levels} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />
 
+          <div className="mt-1 space-y-3">
+            <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
+            <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
+            <SignalTradeCards signal={signal} digits={asset.digits} />
+          </div>
           {signal.outcome.tp3Epoch != null && (
             <div className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
               <Target className="h-4 w-4 flex-shrink-0" />
@@ -144,6 +146,26 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           </div>
         </div>
       ), document.body)}
+    </div>
+  );
+}
+
+function SignalTradeCards({ signal, digits }: { signal: Signal; digits: number }) {
+  const cards = [
+    { label: 'ENTRY PRICE', value: signal.levels.entry, tone: 'border-sky-400/50 bg-sky-500/10 text-sky-200', valueTone: 'text-white' },
+    { label: 'TAKE PROFIT 1', value: signal.levels.tp1, tone: 'border-emerald-400/50 bg-emerald-500/10 text-emerald-300', valueTone: 'text-emerald-200' },
+    { label: 'TAKE PROFIT 2', value: signal.levels.tp2, tone: 'border-emerald-400/50 bg-emerald-500/10 text-emerald-300', valueTone: 'text-emerald-200' },
+    { label: 'TAKE PROFIT 3', value: signal.levels.tp3, tone: 'border-emerald-400/50 bg-emerald-500/10 text-emerald-300', valueTone: 'text-emerald-200' },
+    { label: 'STOP LOSS', value: signal.levels.stopLoss, tone: 'border-rose-400/50 bg-rose-500/10 text-rose-300', valueTone: 'text-rose-200' },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" aria-label="Signal trade levels">
+      {cards.map((card) => (
+        <div key={card.label} className={`min-w-0 rounded-xl border px-3 py-3 shadow-[inset_0_0_18px_rgba(255,255,255,.025)] ${card.tone}`}>
+          <p className="text-[10px] font-bold uppercase tracking-[.12em] opacity-90">{card.label}</p>
+          <p className={`mt-1 break-all font-mono text-lg font-extrabold tabular-nums sm:text-xl ${card.valueTone}`}>{card.value.toFixed(digits)}</p>
+        </div>
+      ))}
     </div>
   );
 }
