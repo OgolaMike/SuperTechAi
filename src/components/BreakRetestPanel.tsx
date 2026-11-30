@@ -37,39 +37,77 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
         const image = new Image();
         image.decoding = 'async';
         await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Chart image could not be prepared.')); image.src = svgUrl; });
-        const HEADER_HEIGHT = 176;
+        // Match the Dashboard export: spacious two-row metadata, clear price cards,
+        // and a crisp 2× PNG so the details remain legible on mobile and WhatsApp.
+        const HEADER_HEIGHT = 220;
+        const OUTPUT_SCALE = 2;
         const canvas = document.createElement('canvas');
-        canvas.width = W; canvas.height = H + HEADER_HEIGHT;
+        canvas.width = W * OUTPUT_SCALE;
+        canvas.height = (H + HEADER_HEIGHT) * OUTPUT_SCALE;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Image export is unavailable on this device.');
-        context.fillStyle = '#080e19';
+        context.scale(OUTPUT_SCALE, OUTPUT_SCALE);
+        context.fillStyle = '#060b15';
         context.fillRect(0, 0, W, H + HEADER_HEIGHT);
-        context.drawImage(image, 0, HEADER_HEIGHT, W, H);
+
+        const roundedCard = (x: number, y: number, width: number, height: number) => {
+          context.beginPath();
+          context.roundRect(x, y, width, height, 11);
+          context.fillStyle = '#0c1729';
+          context.fill();
+          context.strokeStyle = '#233a59';
+          context.lineWidth = 1;
+          context.stroke();
+        };
+        const drawMeta = (label: string, value: string, x: number, y: number, width: number, height: number, accent: string, fontSize = 17) => {
+          roundedCard(x, y, width, height);
+          context.fillStyle = '#91a8c5';
+          context.font = '700 11px Arial, sans-serif';
+          context.fillText(label, x + 13, y + 20);
+          let size = fontSize;
+          context.font = `700 ${size}px Arial, sans-serif`;
+          while (context.measureText(value).width > width - 26 && size > 12) {
+            size -= 1;
+            context.font = `700 ${size}px Arial, sans-serif`;
+          }
+          context.fillStyle = accent;
+          context.fillText(value, x + 13, y + height - 13);
+        };
+
         const logo = new Image();
         logo.decoding = 'async';
         logo.src = new URL('/supertechai-logo.png', window.location.origin).toString();
         await new Promise<void>((resolve, reject) => { logo.onload = () => resolve(); logo.onerror = () => reject(new Error('Official SuperTech AI logo could not be loaded.')); });
-        const logoScale = Math.min(92 / logo.naturalWidth, 92 / logo.naturalHeight);
-        context.drawImage(logo, 28, 18, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
-        context.fillStyle = '#f8fafc'; context.font = '800 29px Arial, sans-serif';
-        context.fillText('SUPERTECH AI', 142, 48);
-        context.fillStyle = '#93c5fd'; context.font = '14px Arial, sans-serif';
-        context.fillText('Be part of the AI revolution.', 144, 74);
-        const details = [
-          { label: 'ASSET', value: `${setup.assetName} (${setup.symbol})`, x: 28, y: 112 },
-          { label: 'TIMEFRAME', value: setup.timeframe, x: 390, y: 112 },
-          { label: 'DIRECTION', value: setup.direction, x: 650, y: 112 },
-          { label: 'SIGNAL TIME', value: formatDateTime(setup.confirmationEpoch), x: 900, y: 112 },
-          { label: 'ENTRY', value: fmt(setup.entry), x: 28, y: 158 },
-          { label: 'TARGET', value: fmt(setup.target), x: 390, y: 158 },
-          { label: 'STOP LOSS', value: fmt(setup.stopLoss), x: 760, y: 158 },
+        const logoScale = Math.min(78 / logo.naturalWidth, 78 / logo.naturalHeight);
+        context.drawImage(logo, 28, 17, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
+        context.fillStyle = '#f8fafc';
+        context.font = '800 27px Arial, sans-serif';
+        context.fillText('SUPERTECH AI', 122, 48);
+        context.fillStyle = '#93c5fd';
+        context.font = '14px Arial, sans-serif';
+        context.fillText('Be part of the AI revolution.', 124, 74);
+
+        drawMeta('ASSET', `${setup.assetName} (${setup.symbol})`, 430, 20, 270, 72, '#f8fafc', 17);
+        drawMeta('TIMEFRAME', setup.timeframe, 712, 20, 145, 72, '#bfdbfe', 19);
+        drawMeta('DIRECTION', setup.direction, 869, 20, 170, 72, setup.direction === 'SELL' ? '#fb7185' : '#4ade80', 19);
+        drawMeta('SIGNAL TIME', formatDateTime(setup.confirmationEpoch), 1051, 20, 361, 72, '#f8fafc', 16);
+
+        const priceCards = [
+          { label: 'ENTRY PRICE', value: fmt(setup.entry), color: '#bfdbfe' },
+          { label: 'BREAK LEVEL', value: fmt(setup.breakLevel), color: '#fbbf24' },
+          { label: 'RETEST ZONE', value: `${fmt(setup.zoneLow)} – ${fmt(setup.zoneHigh)}`, color: '#c4b5fd' },
+          { label: 'TAKE PROFIT', value: fmt(setup.target), color: '#4ade80' },
+          { label: 'STOP LOSS', value: fmt(setup.stopLoss), color: '#fb7185' },
         ];
-        for (const item of details) {
-          context.fillStyle = '#94a3b8'; context.font = '700 11px Arial, sans-serif';
-          context.fillText(item.label, item.x, item.y - 17);
-          context.fillStyle = '#f8fafc'; context.font = '700 17px Arial, sans-serif';
-          context.fillText(item.value, item.x, item.y);
-        }
+        const cardGap = 12;
+        const cardWidth = (W - 56 - cardGap * 4) / 5;
+        priceCards.forEach((card, index) => {
+          drawMeta(card.label, card.value, 28 + index * (cardWidth + cardGap), 108, cardWidth, 82, card.color, 22);
+        });
+
+        context.fillStyle = '#1c2d45';
+        context.fillRect(0, HEADER_HEIGHT - 1, W, 1);
+        context.drawImage(image, 0, HEADER_HEIGHT, W, H);
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create chart image.')), 'image/png'));
         const safeSymbol = setup.symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${setup.timeframe}-BreakRetest.png`, { type: 'image/png' });
