@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Clock3, Maximize2, RefreshCw, Target, Waves, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownRight, ArrowUpRight, Clock3, Download, Maximize2, RefreshCw, Share2, Target, Waves, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Asset, TfState } from '@/lib/sma';
 import type { Candle } from '@/lib/deriv';
 import { buildBreakRetestSetups, type BreakRetestSetup } from '@/lib/breakRetest';
@@ -20,6 +20,69 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   onExpand?: () => void;
 }) {
   const [zoom, setZoom] = useState(1);
+  const chartSvgRef = useRef<SVGSVGElement>(null);
+  const [exporting, setExporting] = useState(false);
+  const exportChartImage = async (share: boolean) => {
+    const svg = chartSvgRef.current;
+    if (!svg || exporting) return;
+    setExporting(true);
+    try {
+      const clone = svg.cloneNode(true) as SVGSVGElement;
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('width', String(W));
+      clone.setAttribute('height', String(H));
+      const source = new XMLSerializer().serializeToString(clone);
+      const svgUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
+      try {
+        const image = new Image();
+        image.decoding = 'async';
+        await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Chart image could not be prepared.')); image.src = svgUrl; });
+        const HEADER_HEIGHT = 176;
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H + HEADER_HEIGHT;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Image export is unavailable on this device.');
+        context.fillStyle = '#080e19';
+        context.fillRect(0, 0, W, H + HEADER_HEIGHT);
+        context.drawImage(image, 0, HEADER_HEIGHT, W, H);
+        const logo = new Image();
+        logo.decoding = 'async';
+        logo.src = new URL('/supertechai-logo.png', window.location.origin).toString();
+        await new Promise<void>((resolve, reject) => { logo.onload = () => resolve(); logo.onerror = () => reject(new Error('Official SuperTech AI logo could not be loaded.')); });
+        const logoScale = Math.min(92 / logo.naturalWidth, 92 / logo.naturalHeight);
+        context.drawImage(logo, 28, 18, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
+        context.fillStyle = '#f8fafc'; context.font = '800 29px Arial, sans-serif';
+        context.fillText('SUPERTECH AI', 142, 48);
+        context.fillStyle = '#93c5fd'; context.font = '14px Arial, sans-serif';
+        context.fillText('Be part of the AI revolution.', 144, 74);
+        const details = [
+          { label: 'ASSET', value: `${setup.assetName} (${setup.symbol})`, x: 28, y: 112 },
+          { label: 'TIMEFRAME', value: setup.timeframe, x: 390, y: 112 },
+          { label: 'DIRECTION', value: setup.direction, x: 650, y: 112 },
+          { label: 'SIGNAL TIME', value: formatDateTime(setup.confirmationEpoch), x: 900, y: 112 },
+          { label: 'ENTRY', value: fmt(setup.entry), x: 28, y: 158 },
+          { label: 'TARGET', value: fmt(setup.target), x: 390, y: 158 },
+          { label: 'STOP LOSS', value: fmt(setup.stopLoss), x: 760, y: 158 },
+        ];
+        for (const item of details) {
+          context.fillStyle = '#94a3b8'; context.font = '700 11px Arial, sans-serif';
+          context.fillText(item.label, item.x, item.y - 17);
+          context.fillStyle = '#f8fafc'; context.font = '700 17px Arial, sans-serif';
+          context.fillText(item.value, item.x, item.y);
+        }
+        const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create chart image.')), 'image/png'));
+        const safeSymbol = setup.symbol.replace(/[^a-z0-9_-]/gi, '-');
+        const file = new File([png], `SuperTechAI-${safeSymbol}-${setup.timeframe}-BreakRetest.png`, { type: 'image/png' });
+        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)} · Stop ${fmt(setup.stopLoss)}`, files: [file] });
+        } else {
+          const url = URL.createObjectURL(png); const link = document.createElement('a');
+          link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+        }
+      } finally { URL.revokeObjectURL(svgUrl); }
+    } catch (error) { console.error('SuperTech AI Break & Retest chart export failed', error); }
+    finally { setExporting(false); }
+  };
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
     const timer = window.setInterval(() => setClockEpoch(Math.floor(Date.now() / 1000)), 1000);
@@ -90,6 +153,10 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
         {bullish ? <ArrowUpRight className="h-4 w-4"/> : <ArrowDownRight className="h-4 w-4"/>}
         {bullish ? 'BUY' : 'SELL'} SETUP
       </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <button type="button" onClick={() => void exportChartImage(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/40 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5"/>{exporting ? 'Preparing…' : 'Share image'}</button>
+        <button type="button" onClick={() => void exportChartImage(false)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50" aria-label="Download chart image"><Download className="h-3.5 w-3.5"/>Download</button>
+      </div>
       {!fullscreen && <div className="flex shrink-0 items-center gap-1.5">
         <button type="button" onClick={()=>setZoom(v=>Math.max(1,v-0.25))} disabled={zoom<=1} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#111c2c] text-white disabled:opacity-35" aria-label="Zoom out chart"><ZoomOut className="h-4 w-4"/></button>
         <span className="min-w-9 rounded-md bg-[#111c2c] px-1.5 py-1.5 text-center text-[10px] font-semibold text-white">{zoom.toFixed(2)}×</span>
@@ -104,7 +171,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
       </div>
     </div>}
     <div className="w-full overflow-x-auto">
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Live pure price action chart showing ${setup.direction} break and retest in one zone, closed-candle confirmation and 5R risk/reward target`} style={{ width: fullscreen ? '100%' : `${zoom*100}%`, minWidth: fullscreen ? '760px' : '560px', height: fullscreen ? 'min(68vh, 650px)' : 'auto', display: 'block' }}>
+    <svg ref={chartSvgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Live pure price action chart showing ${setup.direction} break and retest in one zone, closed-candle confirmation and 5R risk/reward target`} style={{ width: fullscreen ? '100%' : `${zoom*100}%`, minWidth: fullscreen ? '760px' : '560px', height: fullscreen ? 'min(68vh, 650px)' : 'auto', display: 'block' }}>
       <defs>
         <linearGradient id={`zone-${setup.key.replace(/[^a-zA-Z0-9]/g,'')}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={accent} stopOpacity=".25"/><stop offset="100%" stopColor={accent} stopOpacity=".07"/></linearGradient>
       </defs>
@@ -173,7 +240,7 @@ export function BreakRetestPanel({ assets, states, prices, selectedSetupKey, onO
     </div>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="rounded-xl border border-line/10 bg-surface/[0.04] p-4"><p className="text-xs text-ink-2">Markets scanned</p><p className="mt-1 text-2xl font-semibold text-ink">{assetCount}</p></div>
-      <div className="rounded-xl border border-line/10 bg-surface/[0.04] p-4"><p className="text-xs text-ink-2">Timeframes active</p><p className="mt-1 text-2xl font-semibold text-ink">{timeframes}/10</p></div>
+      <div className="rounded-xl border border-line/10 bg-surface/[0.04] p-4"><p className="text-xs text-ink-2">Timeframes active</p><p className="mt-1 text-2xl font-semibold text-ink">{timeframes}/13</p></div>
       <div className="col-span-2 rounded-xl border border-line/10 bg-surface/[0.04] p-4 sm:col-span-1"><p className="text-xs text-ink-2">Confirmed setups</p><p className="mt-1 text-2xl font-semibold text-ink">{setups.length}</p></div>
     </div>
     <div className="flex flex-wrap gap-2">{(['ALL','BUY','SELL'] as const).map(value=><button key={value} onClick={()=>setDirection(value)} className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${direction===value?'border-accent/50 bg-accent/10 text-ink':'border-line/10 text-ink-2 hover:text-ink'}`}>{value==='ALL'?'All setups':value}</button>)}</div>
