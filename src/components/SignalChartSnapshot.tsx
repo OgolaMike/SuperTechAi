@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
+import { ChartExportControls } from '@/components/ChartExportControls';
 
 type Props = {
   candles: Candle[];
@@ -48,6 +49,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   const chartViewportRef = useRef<HTMLDivElement>(null);
+  const chartSvgRef = useRef<SVGSVGElement>(null);
 
   // Retain the full candle history for SMA/BB warm-up; display the latest 60 candles.
   const history = livePrice != null && Number.isFinite(livePrice) && candles.length > 0
@@ -164,7 +166,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
@@ -244,6 +246,23 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         </svg>
       </div>
 
+      <ChartExportControls
+        svgRef={chartSvgRef}
+        filename={`SuperTechAI-${symbol.replace(/[^a-z0-9_-]/gi, '-')}-${timeframe}.png`}
+        title={`SuperTech AI · ${symbol} · ${timeframe}`}
+        shareText={`${direction ?? 'MARKET'} · ${assetName} (${symbol}) · ${timeframe} · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · TP1 ${levels?.tp1?.toFixed(digits) ?? '—'} · TP2 ${levels?.tp2?.toFixed(digits) ?? '—'} · TP3 ${levels?.tp3?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'}`}
+        details={[
+          { label: 'Asset', value: `${assetName} (${symbol})` },
+          { label: 'Timeframe', value: timeframe },
+          { label: 'Direction', value: direction ?? '—' },
+          { label: 'Signal time', value: signalEpoch == null ? '—' : new Date(signalEpoch * 1000).toLocaleString() },
+          { label: 'Entry', value: levels?.entry?.toFixed(digits) ?? '—' },
+          { label: 'TP1', value: levels?.tp1?.toFixed(digits) ?? '—' },
+          { label: 'TP2', value: levels?.tp2?.toFixed(digits) ?? '—' },
+          { label: 'TP3', value: levels?.tp3?.toFixed(digits) ?? '—' },
+          { label: 'Stop loss', value: levels?.stopLoss?.toFixed(digits) ?? '—' },
+        ]}
+      />
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] text-slate-300 sm:px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
