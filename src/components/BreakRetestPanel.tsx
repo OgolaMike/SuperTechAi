@@ -94,7 +94,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
 
         const priceCards = [
           { label: 'ENTRY PRICE', value: fmt(setup.entry), color: '#bfdbfe' },
-          { label: 'BREAK LEVEL', value: fmt(setup.breakLevel), color: '#fbbf24' },
+          { label: 'BREAK LEVEL', value: fmt((setup.zoneLow + setup.zoneHigh) / 2), color: '#fbbf24' },
           { label: 'RETEST ZONE', value: `${fmt(setup.zoneLow)} – ${fmt(setup.zoneHigh)}`, color: '#c4b5fd' },
           { label: 'TAKE PROFIT', value: fmt(setup.target), color: '#4ade80' },
           { label: 'STOP LOSS', value: fmt(setup.stopLoss), color: '#fb7185' },
