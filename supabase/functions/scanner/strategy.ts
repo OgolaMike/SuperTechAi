@@ -81,7 +81,10 @@ export function computeSignals(
   granularity: number,
   nowEpoch: number,
 ): { signals: Signal[]; lastConfirmedEpoch: number | null } {
-  const confirmed = candles.filter((candle) => candle.epoch + granularity <= nowEpoch);
+  // Use the same ordered, fully closed candles as the browser signal engine.
+  const confirmed = [...candles]
+    .sort((a, b) => a.epoch - b.epoch)
+    .filter((candle) => candle.epoch + granularity <= nowEpoch);
   const stats = confirmed.map((_, index) => {
     if (index < SMA_PERIOD - 1) return null;
     const window = confirmed.slice(index - SMA_PERIOD + 1, index + 1).map((candle) => candle.close);
@@ -91,29 +94,37 @@ export function computeSignals(
   });
 
   const signals: Signal[] = [];
-  // Establish the market regime at the first candle with a complete SMA window.
-  // That candle is context, not a crossover: only a later BUY↔SELL transition
-  // may create a signal. This prevents a historical trend from being mislabeled
-  // as a fresh cross merely because the fetched candle window begins mid-trend.
-  let previousDirection: Direction | null = null;
-  for (let i = SMA_PERIOD - 1; i < confirmed.length; i += 1) {
+  // A signal is created only when the confirmed close-to-SMA20 gap changes sign.
+  // Entry, SMA mean, deviation and timestamp are interpolated at the actual
+  // price/SMA intersection, matching src/lib/sma.ts (not the later candle close).
+  for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
+    const previous = stats[i - 1];
     const current = stats[i];
-    if (!current) continue;
-    const close = confirmed[i].close;
-    const direction: Direction | null = close > current.mean ? "BUY" : close < current.mean ? "SELL" : null;
+    if (!previous || !current) continue;
+
+    const previousGap = confirmed[i - 1].close - previous.mean;
+    const currentGap = confirmed[i].close - current.mean;
+    const direction: Direction | null =
+      previousGap <= 0 && currentGap > 0 ? "BUY"
+      : previousGap >= 0 && currentGap < 0 ? "SELL"
+      : null;
     if (!direction) continue;
-    if (previousDirection !== null && direction !== previousDirection) {
-      const levels = buildLevels(direction, current.mean, current.deviation, close);
-      if (levels) {
-        signals.push({
-          direction,
-          signalEpoch: confirmed[i].epoch,
-          levels,
-          outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
-        });
-      }
-    }
-    previousDirection = direction;
+
+    const denominator = previousGap - currentGap;
+    if (denominator === 0) continue;
+    const fraction = Math.max(0, Math.min(1, previousGap / denominator));
+    const entry = confirmed[i - 1].close + (confirmed[i].close - confirmed[i - 1].close) * fraction;
+    const meanAtCross = previous.mean + (current.mean - previous.mean) * fraction;
+    const deviationAtCross = previous.deviation + (current.deviation - previous.deviation) * fraction;
+    const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
+    if (!levels) continue;
+
+    signals.push({
+      direction,
+      signalEpoch: confirmed[i - 1].epoch + granularity * fraction,
+      levels,
+      outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
+    });
   }
 
   return {
