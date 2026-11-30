@@ -65,7 +65,6 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
       clone.setAttribute('width', String(WIDTH));
       clone.setAttribute('height', String(HEIGHT));
-      // The exported image uses the actual approved logo asset and a dedicated signal-details header.
       const serializer = new XMLSerializer();
       const source = serializer.serializeToString(clone);
       const imageUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
@@ -73,52 +72,81 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         const image = new Image();
         image.decoding = 'async';
         await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Chart image could not be prepared.')); image.src = imageUrl; });
-        const HEADER_HEIGHT = 176;
+
+        // A spacious two-row export header keeps the signal details readable on phones.
+        // Render at 2× resolution so small labels remain crisp when shared or zoomed.
+        const HEADER_HEIGHT = 220;
+        const OUTPUT_SCALE = 2;
         const canvas = document.createElement('canvas');
-        canvas.width = WIDTH;
-        canvas.height = HEIGHT + HEADER_HEIGHT;
+        canvas.width = WIDTH * OUTPUT_SCALE;
+        canvas.height = (HEIGHT + HEADER_HEIGHT) * OUTPUT_SCALE;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Image export is unavailable on this device.');
-        context.fillStyle = '#080d18';
+        context.scale(OUTPUT_SCALE, OUTPUT_SCALE);
+        context.fillStyle = '#060b15';
         context.fillRect(0, 0, WIDTH, HEIGHT + HEADER_HEIGHT);
-        context.drawImage(image, 0, HEADER_HEIGHT, WIDTH, HEIGHT);
+
+        const roundedCard = (x: number, y: number, width: number, height: number, accent = '#29415f') => {
+          context.beginPath();
+          context.roundRect(x, y, width, height, 11);
+          context.fillStyle = '#0c1729';
+          context.fill();
+          context.strokeStyle = accent;
+          context.lineWidth = 1;
+          context.stroke();
+        };
+        const drawMeta = (label: string, value: string, x: number, y: number, width: number, height: number, accent: string, fontSize = 17) => {
+          roundedCard(x, y, width, height, '#233a59');
+          context.fillStyle = '#91a8c5';
+          context.font = '700 11px Arial, sans-serif';
+          context.fillText(label, x + 13, y + 20);
+          let size = fontSize;
+          context.font = `700 ${size}px Arial, sans-serif`;
+          while (context.measureText(value).width > width - 26 && size > 12) {
+            size -= 1;
+            context.font = `700 ${size}px Arial, sans-serif`;
+          }
+          context.fillStyle = accent;
+          context.fillText(value, x + 13, y + height - 13);
+        };
 
         const logo = new Image();
         logo.decoding = 'async';
         logo.src = new URL('/supertechai-logo.png', window.location.origin).toString();
         await new Promise<void>((resolve, reject) => { logo.onload = () => resolve(); logo.onerror = () => reject(new Error('Official SuperTech AI logo could not be loaded.')); });
-        const logoScale = Math.min(92 / logo.naturalWidth, 92 / logo.naturalHeight);
-        const logoWidth = logo.naturalWidth * logoScale;
-        const logoHeight = logo.naturalHeight * logoScale;
-        context.drawImage(logo, 28, 18, logoWidth, logoHeight);
+        const logoScale = Math.min(78 / logo.naturalWidth, 78 / logo.naturalHeight);
+        context.drawImage(logo, 28, 17, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
         context.fillStyle = '#f8fafc';
-        context.font = '800 29px Arial, sans-serif';
-        context.fillText('SUPERTECH AI', 142, 48);
+        context.font = '800 27px Arial, sans-serif';
+        context.fillText('SUPERTECH AI', 122, 48);
         context.fillStyle = '#93c5fd';
         context.font = '14px Arial, sans-serif';
-        context.fillText('Be part of the AI revolution.', 144, 74);
+        context.fillText('Be part of the AI revolution.', 124, 74);
 
         const signalDate = signalEpoch == null ? '—' : new Date(signalEpoch * 1000);
         const signalTimeText = signalEpoch == null ? '—' : `${formatLocalDate(signalDate)} · ${formatLocalTime(signalDate)}`;
-        const metadata = [
-          { label: 'ASSET', value: `${assetName} (${symbol})`, x: 28, y: 112 },
-          { label: 'TIMEFRAME', value: timeframe, x: 390, y: 112 },
-          { label: 'DIRECTION', value: direction ?? '—', x: 650, y: 112 },
-          { label: 'SIGNAL TIME', value: signalTimeText, x: 900, y: 112 },
-          { label: 'ENTRY', value: levels?.entry?.toFixed(digits) ?? '—', x: 28, y: 158 },
-          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', x: 300, y: 158 },
-          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', x: 570, y: 158 },
-          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', x: 840, y: 158 },
-          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', x: 1120, y: 158 },
+        drawMeta('ASSET', `${assetName} (${symbol})`, 430, 20, 270, 72, '#f8fafc', 17);
+        drawMeta('TIMEFRAME', timeframe, 712, 20, 145, 72, '#bfdbfe', 19);
+        drawMeta('DIRECTION', direction ?? '—', 869, 20, 170, 72, direction === 'SELL' ? '#fb7185' : '#4ade80', 19);
+        drawMeta('SIGNAL TIME', signalTimeText, 1051, 20, 361, 72, '#f8fafc', 17);
+
+        const priceCards = [
+          { label: 'ENTRY PRICE', value: levels?.entry?.toFixed(digits) ?? '—', color: '#bfdbfe' },
+          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80' },
+          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e' },
+          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a' },
+          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185' },
         ];
-        for (const item of metadata) {
-          context.fillStyle = '#94a3b8';
-          context.font = '700 11px Arial, sans-serif';
-          context.fillText(item.label, item.x, item.y - 17);
-          context.fillStyle = '#f8fafc';
-          context.font = '700 17px Arial, sans-serif';
-          context.fillText(item.value, item.x, item.y);
-        }
+        const cardGap = 12;
+        const cardWidth = (WIDTH - 56 - cardGap * 4) / 5;
+        priceCards.forEach((card, index) => {
+          drawMeta(card.label, card.value, 28 + index * (cardWidth + cardGap), 108, cardWidth, 82, card.color, 25);
+        });
+
+        context.fillStyle = '#1c2d45';
+        context.fillRect(0, HEADER_HEIGHT - 1, WIDTH, 1);
+        context.drawImage(image, 0, HEADER_HEIGHT, WIDTH, HEIGHT);
+
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create the chart image.')), 'image/png'));
         const safeSymbol = symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${timeframe}.png`, { type: 'image/png' });
@@ -244,6 +272,22 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     !level.label.startsWith('TAKE PROFIT') ||
     all.findIndex((candidate) => candidate.label.startsWith('TAKE PROFIT') && candidate.value === level.value) === index
   ) : [];
+  // Keep nearby price-level tags readable without moving their actual price lines.
+  const levelLabelY = new Map<string, number>();
+  const sortedLevelLabels = levelsToDraw.map((level) => ({ label: level.label, target: y(level.value) })).sort((a, b) => a.target - b.target);
+  sortedLevelLabels.forEach((item, index) => {
+    levelLabelY.set(item.label, Math.max(PAD.top + 12, item.target + index * 23 - Math.max(0, index * 23 - (HEIGHT - PAD.bottom - 18))));
+  });
+  for (let index = 1; index < sortedLevelLabels.length; index += 1) {
+    const previous = levelLabelY.get(sortedLevelLabels[index - 1].label) ?? 0;
+    const current = levelLabelY.get(sortedLevelLabels[index].label) ?? 0;
+    if (current - previous < 23) levelLabelY.set(sortedLevelLabels[index].label, previous + 23);
+  }
+  const lastLabel = sortedLevelLabels.at(-1);
+  if (lastLabel) {
+    const overflow = (levelLabelY.get(lastLabel.label) ?? 0) - (HEIGHT - PAD.bottom - 10);
+    if (overflow > 0) sortedLevelLabels.forEach((item) => levelLabelY.set(item.label, (levelLabelY.get(item.label) ?? 0) - overflow));
+  }
 
   return (
     <section id={anchorId} className="scroll-mt-[50vh] overflow-hidden rounded-2xl border border-white/20 bg-[#080d18] text-white shadow-[0_18px_55px_-28px_rgba(0,0,0,.9)]" aria-label={`Premium ${timeframe} market chart`}>
@@ -315,8 +359,8 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
 
           {levelsToDraw.map((level) => <g key={level.label}>
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(level.value)} y2={y(level.value)} stroke={level.color} strokeWidth={level.width} strokeDasharray={level.dash} strokeOpacity="0.92" />
-            <rect x={PAD.left + 8} y={Math.max(PAD.top + 3, y(level.value) - 19)} width={level.label.length * 7 + 18} height="18" rx="4" fill="#0b1220" fillOpacity="0.82" stroke={level.color} strokeOpacity="0.7" />
-            <text x={PAD.left + 16} y={Math.max(PAD.top + 16, y(level.value) - 6)} fill={level.color} fontSize="10" fontWeight="700" letterSpacing="0.6">{level.label}</text>
+            <rect x={PAD.left + 8} y={(levelLabelY.get(level.label) ?? y(level.value)) - 13} width={level.label.length * 7.4 + 22} height="21" rx="5" fill="#07111f" fillOpacity="0.96" stroke={level.color} strokeWidth="1.2" />
+            <text x={PAD.left + 17} y={(levelLabelY.get(level.label) ?? y(level.value)) + 1} fill={level.color} fontSize="11" fontWeight="800" letterSpacing="0.45">{level.label}</text>
           </g>)}
 
           {data.map((candle, index) => {
