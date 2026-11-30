@@ -162,15 +162,28 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
-  let previousDirection: Direction | null = null;
+  // A signal is valid only on a genuine close-through of SMA20.
+  // Compare each confirmed candle with its own SMA20 and enter at that crossover candle.
+  // Remember the side even when risk levels cannot be formed, so later candles on the
+  // same side are never mislabelled as a fresh crossover.
+  let previousDifference: number | null = null;
   for (let i = SMA_PERIOD - 1; i < confirmed.length; i += 1) {
     const current = stats[i];
     if (current.mean == null || current.deviation == null) continue;
 
     const close = confirmed[i].close;
-    const direction: Direction | null = close > current.mean ? 'BUY' : close < current.mean ? 'SELL' : null;
+    const difference = close - current.mean;
+    const direction: Direction | null = previousDifference == null
+      ? null
+      : previousDifference <= 0 && difference > 0
+        ? 'BUY'
+        : previousDifference >= 0 && difference < 0
+          ? 'SELL'
+          : null;
+
+    // Update on every eligible candle, including equality and invalid-level crosses.
+    previousDifference = difference;
     if (!direction) continue;
-    if (direction === previousDirection) continue;
 
     const levels = buildLevels(direction, current.mean, current.deviation, close);
     if (!levels) continue;
@@ -181,7 +194,6 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });
-    previousDirection = direction;
   }
 
   const lastIndex = confirmed.length - 1;
