@@ -37,16 +37,44 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
         const image = new Image();
         image.decoding = 'async';
         await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Chart image could not be prepared.')); image.src = svgUrl; });
+        const HEADER_HEIGHT = 176;
         const canvas = document.createElement('canvas');
-        canvas.width = W; canvas.height = H;
+        canvas.width = W; canvas.height = H + HEADER_HEIGHT;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Image export is unavailable on this device.');
-        context.fillStyle = '#080e19'; context.fillRect(0, 0, W, H); context.drawImage(image, 0, 0, W, H);
+        context.fillStyle = '#080e19';
+        context.fillRect(0, 0, W, H + HEADER_HEIGHT);
+        context.drawImage(image, 0, HEADER_HEIGHT, W, H);
+        const logo = new Image();
+        logo.decoding = 'async';
+        logo.src = new URL('/supertechai-logo.png', window.location.origin).toString();
+        await new Promise<void>((resolve, reject) => { logo.onload = () => resolve(); logo.onerror = () => reject(new Error('Official SuperTech AI logo could not be loaded.')); });
+        const logoScale = Math.min(92 / logo.naturalWidth, 92 / logo.naturalHeight);
+        context.drawImage(logo, 28, 18, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
+        context.fillStyle = '#f8fafc'; context.font = '800 29px Arial, sans-serif';
+        context.fillText('SUPERTECH AI', 142, 48);
+        context.fillStyle = '#93c5fd'; context.font = '14px Arial, sans-serif';
+        context.fillText('Be part of the AI revolution.', 144, 74);
+        const details = [
+          { label: 'ASSET', value: `${setup.assetName} (${setup.symbol})`, x: 28, y: 112 },
+          { label: 'TIMEFRAME', value: setup.timeframe, x: 390, y: 112 },
+          { label: 'DIRECTION', value: setup.direction, x: 650, y: 112 },
+          { label: 'SIGNAL TIME', value: formatDateTime(setup.confirmationEpoch), x: 900, y: 112 },
+          { label: 'ENTRY', value: fmt(setup.entry), x: 28, y: 158 },
+          { label: 'TARGET', value: fmt(setup.target), x: 390, y: 158 },
+          { label: 'STOP LOSS', value: fmt(setup.stopLoss), x: 760, y: 158 },
+        ];
+        for (const item of details) {
+          context.fillStyle = '#94a3b8'; context.font = '700 11px Arial, sans-serif';
+          context.fillText(item.label, item.x, item.y - 17);
+          context.fillStyle = '#f8fafc'; context.font = '700 17px Arial, sans-serif';
+          context.fillText(item.value, item.x, item.y);
+        }
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create chart image.')), 'image/png'));
         const safeSymbol = setup.symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${setup.timeframe}-BreakRetest.png`, { type: 'image/png' });
         if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · Entry ${fmt(setup.entry)} · Stop ${fmt(setup.stopLoss)} · Target ${fmt(setup.target)}`, files: [file] });
+          await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)} · Stop ${fmt(setup.stopLoss)}`, files: [file] });
         } else {
           const url = URL.createObjectURL(png); const link = document.createElement('a');
           link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
