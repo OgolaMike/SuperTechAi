@@ -29,7 +29,9 @@ Deno.test("returns the most recent confirmed BUY/SELL cross from candle history"
   assert(result.signals.length === 2, "both confirmed direction changes should be retained");
   assert(result.signals[0].direction === "SELL", "first transition should be SELL");
   assert(result.signals[1].direction === "BUY", "latest transition should be BUY");
-  assert(result.signals[1].signalEpoch === 21 * 60, "latest cross should point to its confirming candle");
+  assert(Number.isInteger(result.signals[1].signalEpoch), "signal timestamp must be whole seconds for bigint storage");
+  assert(result.signals[1].signalEpoch >= 20 * 60 && result.signals[1].signalEpoch < 21 * 60, "latest cross timestamp must remain inside the actual crossover interval");
+  assert(Math.abs(result.signals[1].levels.entry - 99.9) < 1e-9, "entry must remain at the interpolated price/SMA intersection");
 });
 
 Deno.test("ignores a forming candle when selecting the latest crossover", () => {
