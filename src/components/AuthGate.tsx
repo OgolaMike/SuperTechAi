@@ -16,12 +16,14 @@ export function AuthGate() {
     if (!referralCode) return;
     let active = true;
     void getMemberReferralProfile()
-      .then(profile => {
-        if (!active || profile.assigned) return;
-        return activateMemberReferral(referralCode);
-      })
-      .then(result => {
-        if (active && result?.assigned) window.localStorage.removeItem('supertech-referral-code');
+      .then(async profile => {
+        if (!active) return;
+        if (profile.assigned) {
+          window.localStorage.removeItem('supertech-referral-code');
+          return;
+        }
+        const activated = await activateMemberReferral(referralCode);
+        if (active && activated.assigned) window.localStorage.removeItem('supertech-referral-code');
       })
       .catch(error => {
         // Referral activation is retried on the next sign-in; it must not block the member's account.
