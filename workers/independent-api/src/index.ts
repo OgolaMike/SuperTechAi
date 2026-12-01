@@ -1,4 +1,12 @@
+import { handleCompanyOwnerRequest, handleReferralRequest } from "./referrals";
+import { handleBusinessFinanceRequest } from "./business-finance";
+
 export interface Env {
+  MEMBER_NETWORK_TABLE_ID?: string;
+  GENESIS_ACCOUNT_ID?: string;
+  GENESIS_ADMIN_TOKEN?: string;
+  FINANCIAL_LEDGER_TABLE_ID?: string;
+  COMMISSION_EVENTS_TABLE_ID?: string;
   APPWRITE_ENDPOINT: string;
   APPWRITE_PROJECT_ID: string;
   APPWRITE_DATABASE_ID: string;
@@ -1151,6 +1159,23 @@ export default {
         executionEnabled: false,
         note: "Provider execution remains disabled until each provider's account, risk, order, and reconciliation tables pass security checks.",
       }, 200, cors);
+    }
+
+    const companyOwnerResponse = await handleCompanyOwnerRequest(request, env);
+    if (companyOwnerResponse) return withCors(companyOwnerResponse, cors);
+
+    if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions") {
+      const account = await authenticate(request, env);
+      if (!account) return json({ error: "unauthorized" }, 401, cors);
+      const response = await handleBusinessFinanceRequest(request, env, account.$id);
+      if (response) return withCors(response, cors);
+    }
+
+    if (url.pathname.startsWith("/api/referrals/")) {
+      const account = await authenticate(request, env);
+      if (!account) return json({ error: "unauthorized" }, 401, cors);
+      const response = await handleReferralRequest(request, env, account);
+      if (response) return withCors(response, cors);
     }
 
     return json({ error: "not_found" }, 404, cors);
