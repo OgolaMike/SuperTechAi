@@ -12,3 +12,6 @@ MEMBER_NETWORK_TABLE_ID = "member_network"
 APPWRITE_ADMIN_EMAILS = "supertechai.254@gmail.com"
 DERIV_CLIENT_ID = "354lArYQUnmF00jAhkCu3"
 DERIV_REDIRECT_URI = "https://supertechai-independent-api.mikedavid45.workers.dev/api/brokers/deriv/callback"
+
+FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
+COMMISSION_RECORDS_TABLE_ID = "commission_records"
