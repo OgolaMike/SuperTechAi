@@ -275,6 +275,23 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     !level.label.startsWith('TAKE PROFIT') ||
     all.findIndex((candidate) => candidate.label.startsWith('TAKE PROFIT') && candidate.value === level.value) === index
   ) : [];
+
+  // Mark the first candle that actually trades through each TP price after the signal.
+  // The marker is part of the SVG, so it appears both on-screen and in downloaded/shared images.
+  const targetTouchMarkers = direction && levels ? [
+    { label: 'TP1', value: levels.tp1 },
+    { label: 'TP2', value: levels.tp2 },
+    { label: 'TP3', value: levels.tp3 },
+  ].filter((target, index, all) =>
+    Number.isFinite(target.value) &&
+    all.findIndex((candidate) => candidate.value === target.value) === index
+  ).flatMap((target) => {
+    const hitIndex = data.findIndex((candle) =>
+      (signalEpoch == null || candle.epoch >= signalEpoch) &&
+      (direction === 'BUY' ? candle.high >= target.value : candle.low <= target.value)
+    );
+    return hitIndex < 0 ? [] : [{ ...target, hitIndex }];
+  }) : [];
   // Keep nearby price-level tags readable without moving their actual price lines.
   const levelLabelY = new Map<string, number>();
   const sortedLevelLabels = levelsToDraw.map((level) => ({ label: level.label, target: y(level.value) })).sort((a, b) => a.target - b.target);
@@ -363,6 +380,12 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
               <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth="0.8" />
             </g>;
           })}
+
+          {targetTouchMarkers.map((target) => <g key={target.label} pointerEvents="none" aria-label={`${target.label} touched`}>
+            <circle cx={x(target.hitIndex)} cy={y(target.value)} r="13" fill="#facc15" fillOpacity="0.96" stroke="#fff7cc" strokeWidth="2" />
+            <text x={x(target.hitIndex)} y={y(target.value) + 5} textAnchor="middle" fill="#422006" fontSize="17" fontWeight="900">★</text>
+            <text x={x(target.hitIndex)} y={y(target.value) - 19} textAnchor="middle" fill="#fde68a" stroke="#111827" strokeWidth="3" paintOrder="stroke" fontSize="12" fontWeight="900">{target.label} HIT</text>
+          </g>)}
 
           {signalIndex >= 0 && direction && <g>
             <line x1={transitionX} x2={transitionX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={direction === 'BUY' ? '#93c5fd' : '#fda4af'} strokeWidth="2" strokeDasharray="5 6" />
