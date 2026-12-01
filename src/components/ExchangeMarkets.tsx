@@ -6,6 +6,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import type { View } from '@/components/ViewNav';
 import type { Asset, Timeframe, TfState } from '@/lib/sma';
 import { TIMEFRAMES, formatPrice } from '@/lib/sma';
+import { getLatestPriceActionZone } from '@/lib/priceActionZones';
 
 type Props = { aiModel: SignalLearningModel; onNavigate: (view: View) => void };
 type LoadState = { rows: ExchangeTicker[]; loading: boolean; error: string | null };
@@ -74,6 +75,7 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
   const state = selected ? states[timeframe.granularity] : null;
   const candles = state?.chartCandles ?? state?.candles ?? [];
   const visible = candles.slice(-Math.min(visibleCount, candles.length));
+  const latestZone = useMemo(() => getLatestPriceActionZone(candles, timeframe.granularity), [candles, timeframe.granularity]);
   const asset: Asset | null = selected ? { symbol: selected.symbol, name: selected.base, fullName: selected.symbol, digits: selected.price >= 100 ? 2 : selected.price >= 1 ? 4 : 8 } : null;
 
   const chart = useMemo(() => {
@@ -88,13 +90,14 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
     };
     const stats = visible.map((_, index) => mean(index));
     const values = visible.flatMap((candle, index) => [candle.high, candle.low, ...(stats[index] && showBands ? [stats[index]!.upper, stats[index]!.lower] : []), ...(stats[index] && showSma ? [stats[index]!.average] : [])]);
+    if (latestZone) values.push(latestZone.low, latestZone.high);
     const min = Math.min(...values), max = Math.max(...values), range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
     const width = Math.max(720, visible.length * spacing + 100), height = 280;
     const x = (index: number) => 18 + index * spacing;
     const y = (value: number) => 16 + ((max - value) / range) * (height - 42);
     const path = (key: 'average' | 'upper' | 'lower') => stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '').filter(Boolean).join(' ');
     return { width, height, min, max, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
-  }, [visible, candles, spacing, showSma, showBands]);
+  }, [visible, candles, spacing, showSma, showBands, latestZone]);
 
   return (
     <section className="mt-8 flex flex-col gap-6">
@@ -154,7 +157,7 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
           <label className="mb-3 flex items-center gap-3 text-xs text-ink-2"><span className="shrink-0">Candle spacing</span><input type="range" min="5" max="24" value={spacing} onChange={(event) => setSpacing(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" /><span className="w-8 text-right tabular-nums text-ink-3">{spacing}px</span></label>
           {chart ? <div className="w-full overflow-x-auto overscroll-x-contain"><svg viewBox={`0 0 ${chart.width} ${chart.height}`} role="img" aria-label={`${selected.base} ${timeframe.label} chart on ${exchange}`} style={{ width: `${chart.width}px`, maxWidth: 'none', height: 'auto' }} className="block">
             {[0, 1, 2, 3].map((step) => { const y = 16 + ((chart.height - 42) * step) / 3; const value = chart.max - ((chart.max - chart.min) * step) / 3; return <g key={step}><line x1="18" x2={chart.width - 10} y1={y} y2={y} stroke="currentColor" opacity="0.12" strokeDasharray="3 5" /><text x={chart.width - 6} y={y - 4} textAnchor="end" fill="currentColor" opacity="0.6" fontSize="11">{value.toPrecision(6)}</text></g>; })}
-            {showBands && <><path d={chart.path('upper')} fill="none" stroke="#ef7777" strokeWidth="2" /><path d={chart.path('lower')} fill="none" stroke="#60a5fa" strokeWidth="2" /></>}{showSma && <path d={chart.path('average')} fill="none" stroke="#eab308" strokeWidth="2" />}
+            {latestZone && (() => { const index = visible.findIndex((candle) => candle.epoch >= latestZone.epoch); const startX = index < 0 ? 18 : chart.x(index); const top = chart.y(latestZone.high); const bottom = chart.y(latestZone.low); const color = latestZone.kind === 'SUPPORT' ? '#22c55e' : '#f59e0b'; return <g pointerEvents="none"><rect x={startX} y={top} width={Math.max(8, chart.width - 10 - startX)} height={Math.max(3, bottom - top)} rx="4" fill={color} fillOpacity="0.12" stroke={color} strokeWidth="2" strokeDasharray="6 4" /><text x={Math.min(chart.width - 145, startX + 7)} y={Math.max(28, top - 5)} fill={color} fontSize="10" fontWeight="800">LATEST {latestZone.kind} ZONE</text></g>; })()}{showBands && <><path d={chart.path('upper')} fill="none" stroke="#ef7777" strokeWidth="2" /><path d={chart.path('lower')} fill="none" stroke="#60a5fa" strokeWidth="2" /></>}{showSma && <path d={chart.path('average')} fill="none" stroke="#eab308" strokeWidth="2" />}
             {visible.map((candle, index) => { const up = candle.close >= candle.open, color = up ? '#22c55e' : '#f43f5e', top = chart.y(Math.max(candle.open, candle.close)), bottom = chart.y(Math.min(candle.open, candle.close)); return <g key={candle.epoch}><line x1={chart.x(index)} x2={chart.x(index)} y1={chart.y(candle.high)} y2={chart.y(candle.low)} stroke={color} strokeWidth="1.5" /><rect x={chart.x(index) - chart.bodyWidth / 2} y={top} width={chart.bodyWidth} height={Math.max(1.5, bottom - top)} fill={color} rx="1" /></g>; })}
           </svg></div> : <p className="py-8 text-center text-xs text-ink-3">{chartLoading ? 'Loading live chart candles…' : chartError ?? 'Waiting for chart history.'}</p>}
         </div>

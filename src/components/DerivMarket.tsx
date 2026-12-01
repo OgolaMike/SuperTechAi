@@ -5,6 +5,7 @@ import { SignalCard } from '@/components/SignalCard';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import type { Asset, TfState, Timeframe } from '@/lib/sma';
 import { TIMEFRAMES, formatPrice } from '@/lib/sma';
+import { getLatestPriceActionZone } from '@/lib/priceActionZones';
 
 export type DerivMarketProps = {
   assets: Asset[];
@@ -76,6 +77,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
   const hourlyMove = active ? movers.find((item) => item.asset.symbol === active.symbol) : null;
   const candles = activeState?.chartCandles ?? activeState?.candles ?? [];
   const visible = candles.slice(-Math.min(visibleCount, candles.length));
+  const latestZone = useMemo(() => getLatestPriceActionZone(candles, timeframe.granularity), [candles, timeframe.granularity]);
 
   const chart = useMemo(() => {
     if (visible.length < 2) return null;
@@ -92,6 +94,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
       candle.high, candle.low,
       ...(showBands && stats[index] ? [stats[index]!.upper, stats[index]!.lower] : []),
       ...(showSma && stats[index] ? [stats[index]!.mean] : []),
+      ...(latestZone ? [latestZone.low, latestZone.high] : []),
     ]);
     const min = Math.min(...values);
     const max = Math.max(...values);
@@ -104,7 +107,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
       item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '',
     ).filter(Boolean).join(' ');
     return { width, height, min, max, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
-  }, [visible, candles, spacing, showSma, showBands]);
+  }, [visible, candles, spacing, showSma, showBands, latestZone]);
 
   const rocText = (value: number | null) => value == null ? 'Building data' : `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 
@@ -232,6 +235,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
                     const value = chart.max - ((chart.max - chart.min) * step) / 3;
                     return <g key={step}><line x1="18" x2={chart.width - 10} y1={y} y2={y} stroke="currentColor" opacity="0.12" strokeDasharray="3 5" /><text x={chart.width - 6} y={y - 4} textAnchor="end" fill="currentColor" opacity="0.6" fontSize="11">{value.toPrecision(6)}</text></g>;
                   })}
+                  {latestZone && (() => { const index = visible.findIndex((candle) => candle.epoch >= latestZone.epoch); const startX = index < 0 ? 18 : chart.x(index); const top = chart.y(latestZone.high); const bottom = chart.y(latestZone.low); const color = latestZone.kind === 'SUPPORT' ? '#22c55e' : '#f59e0b'; return <g pointerEvents="none"><rect x={startX} y={top} width={Math.max(8, chart.width - 10 - startX)} height={Math.max(3, bottom - top)} rx="4" fill={color} fillOpacity="0.12" stroke={color} strokeWidth="2" strokeDasharray="6 4" /><text x={Math.min(chart.width - 145, startX + 7)} y={Math.max(28, top - 5)} fill={color} fontSize="10" fontWeight="800">LATEST {latestZone.kind} ZONE</text></g>; })()}
                   {showBands && <><path d={chart.path('upper')} fill="none" stroke="#ef7777" strokeWidth="2" /><path d={chart.path('lower')} fill="none" stroke="#60a5fa" strokeWidth="2" /></>}
                   {showSma && <path d={chart.path('mean')} fill="none" stroke="#eab308" strokeWidth="2" />}
                   {visible.map((candle, index) => {
