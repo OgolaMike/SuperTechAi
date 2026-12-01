@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import { formatPrice } from '@/lib/sma';
-import { getLatestPriceActionZone } from '@/lib/priceActionZones';
+import { getLatestSupportResistance } from '@/lib/priceActionZones';
 
 type Props = {
   candles: Candle[]; entry: number; stopLoss: number; takeProfit: number;
@@ -48,9 +48,10 @@ export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, curren
   const maxStart = Math.max(0, history.length - count);
   const start = Math.round(scrollPosition / 100 * maxStart);
   const data = history.slice(start, start + count);
-  const latestZone = getLatestPriceActionZone(history, granularity);
+  const latestLevels = getLatestSupportResistance(history, granularity);
   const values = data.flatMap(c => [c.high, c.low]).concat([entry, stopLoss, takeProfit, currentPrice, zone.low, zone.high]);
-  if (latestZone) values.push(latestZone.low, latestZone.high);
+  if (latestLevels.support) values.push(latestLevels.support.low, latestLevels.support.high);
+  if (latestLevels.resistance) values.push(latestLevels.resistance.low, latestLevels.resistance.high);
   const min = Math.min(...values), max = Math.max(...values);
   const range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
   const width = Math.max(320, containerWidth);
@@ -65,10 +66,10 @@ export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, curren
   const zoneY = y(zone.high);
   const zoneH = Math.max(3, y(zone.low) - zoneY);
   const zoneColor = direction === 'BUY' ? '#22c55e' : '#f43f5e';
-  const latestZoneIndex = latestZone ? data.findIndex(c => c.epoch >= latestZone.epoch) : -1;
-  const latestZoneX = latestZone ? (latestZoneIndex < 0 ? PAD.left : x(latestZoneIndex)) : PAD.left;
-  const latestZoneY = latestZone ? y(latestZone.high) : 0;
-  const latestZoneHeight = latestZone ? Math.max(3, y(latestZone.low) - latestZoneY) : 0;
+  const supportY = latestLevels.support ? y(latestLevels.support.high) : 0;
+  const supportHeight = latestLevels.support ? Math.max(3, y(latestLevels.support.low) - supportY) : 0;
+  const resistanceY = latestLevels.resistance ? y(latestLevels.resistance.high) : 0;
+  const resistanceHeight = latestLevels.resistance ? Math.max(3, y(latestLevels.resistance.low) - resistanceY) : 0;
   const lines = [
     { label: 'ENTRY', value: entry, color: '#60a5fa' },
     { label: 'STOP LOSS', value: stopLoss, color: '#fb7185' },
@@ -105,7 +106,8 @@ export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, curren
             return <g key={step}><line x1={PAD.left} x2={width-PAD.right} y1={gy} y2={gy} stroke="#94a3b8" strokeOpacity=".14" strokeDasharray="3 5" /><text x={width-PAD.right+7} y={gy+3} fill="#94a3b8" fontSize="9">{formatPrice(price,digits)}</text></g>;
           })}
           {[0,1,2,3,4,5].map(step => { const gx = PAD.left + plotW * step / 5; return <line key={step} x1={gx} x2={gx} y1={PAD.top} y2={HEIGHT-PAD.bottom} stroke="#94a3b8" strokeOpacity=".07" />; })}
-          {latestZone && <g pointerEvents="none"><rect x={latestZoneX} y={latestZoneY} width={Math.max(8,width-PAD.right-latestZoneX)} height={latestZoneHeight} rx="4" fill={latestZone.kind === 'SUPPORT' ? '#22c55e' : '#f59e0b'} fillOpacity=".12" stroke={latestZone.kind === 'SUPPORT' ? '#4ade80' : '#fbbf24'} strokeWidth="2" strokeDasharray="6 4"/><text x={Math.min(width-PAD.right-145,latestZoneX+6)} y={Math.max(PAD.top+12,latestZoneY-5)} fill={latestZone.kind === 'SUPPORT' ? '#86efac' : '#fcd34d'} fontSize="9" fontWeight="800">LATEST {latestZone.kind} ZONE</text></g>}
+          {latestLevels.resistance && <g pointerEvents="none"><rect x={PAD.left} y={resistanceY} width={Math.max(8,width-PAD.right-PAD.left)} height={resistanceHeight} rx="4" fill="#f59e0b" fillOpacity=".12" stroke="#fbbf24" strokeWidth="2"/><text x={PAD.left+6} y={Math.max(PAD.top+12,resistanceY-5)} fill="#fcd34d" fontSize="9" fontWeight="800">LATEST RESISTANCE · {formatPrice(latestLevels.resistance.price,digits)}</text></g>}
+          {latestLevels.support && <g pointerEvents="none"><rect x={PAD.left} y={supportY} width={Math.max(8,width-PAD.right-PAD.left)} height={supportHeight} rx="4" fill="#22c55e" fillOpacity=".12" stroke="#4ade80" strokeWidth="2"/><text x={PAD.left+6} y={Math.max(PAD.top+12,supportY-5)} fill="#86efac" fontSize="9" fontWeight="800">LATEST SUPPORT · {formatPrice(latestLevels.support.price,digits)}</text></g>}
           <rect x={zoneX} y={zoneY} width={Math.max(bodyW*2,width-PAD.right-zoneX)} height={zoneH} fill={zoneColor} fillOpacity=".10" stroke={zoneColor} strokeOpacity=".75" strokeDasharray="4 4" rx="3" />
           <text x={Math.min(zoneX+6,width-PAD.right-8)} y={Math.max(PAD.top+12,zoneY-5)} fill={zoneColor} fontSize="9" fontWeight="800">{direction} TEST ZONE</text>
           {data.map((c,i) => {
