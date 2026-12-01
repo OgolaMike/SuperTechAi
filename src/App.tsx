@@ -6,8 +6,8 @@ const MarketingStudio = lazy(() => import('@/components/MarketingStudio').then((
 const SuperTechAcademy = lazy(() => import('@/components/SuperTechAcademy').then((module) => ({ default: module.SuperTechAcademy })));
 const AdminPanel = lazy(() => import('@/components/AdminPanel').then((module) => ({ default: module.AdminPanel })));
 const GovernancePanel = lazy(() => import('@/components/GovernancePanel').then((module) => ({ default: module.GovernancePanel })));
-const FinancePanel = lazy(() => import('@/components/FinancePanel').then((module) => ({ default: module.FinancePanel })));
-const NetworkPanel = lazy(() => import('@/components/NetworkPanel').then((module) => ({ default: module.NetworkPanel })));
+const IndependentFinancePanel = lazy(() => import('@/components/IndependentFinancePanel').then((module) => ({ default: module.IndependentFinancePanel })));
+const AppwriteNetworkPanel = lazy(() => import('@/components/AppwriteNetworkPanel').then((module) => ({ default: module.AppwriteNetworkPanel })));
 const AccountHub = lazy(() => import('@/components/AccountHub').then((module) => ({ default: module.AccountHub })));
 const SmartCommunity = lazy(() => import('@/components/SmartCommunity').then((module) => ({ default: module.SmartCommunity })));
 import { AssetSelector } from '@/components/AssetSelector';
@@ -311,10 +311,10 @@ function App() {
         </section>
 
         {view === 'smart-community' && <SmartCommunity />}
-        {view === 'network' && <NetworkPanel />}
+        {view === 'network' && <AppwriteNetworkPanel />}
         {view === 'referrals' && <AccountHub />}
-        {view === 'earnings' && <FinancePanel initialTab="wallet" />}
-        {view === 'finance' && isAdmin && <FinancePanel initialTab="admin" />}
+        {view === 'earnings' && <IndependentFinancePanel />}
+        {view === 'finance' && isAdmin && <IndependentFinancePanel />}
         {view === 'admin' && isAdmin && <AdminPanel />}
         {view === 'marketing' && isAdmin && <MarketingStudio />}
         {view === 'governance' && isAdmin && <GovernancePanel />}
