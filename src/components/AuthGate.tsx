@@ -5,9 +5,30 @@ import { PendingApproval } from '@/components/PendingApproval';
 import { IndependentTradingTerminal } from '@/components/IndependentTradingTerminal';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { signOut } from '@/lib/auth';
+import { activateMemberReferral, getMemberReferralProfile } from '@/lib/independentApi';
 
 export function AuthGate() {
   const { ready, session, isAdmin, isApproved, accessError, accessErrorMessage, isPasswordRecovery, isEmailConfirmed } = useAuthSession();
+
+  useEffect(() => {
+    if (!session || !isApproved) return;
+    const referralCode = window.localStorage.getItem('supertech-referral-code');
+    if (!referralCode) return;
+    let active = true;
+    void getMemberReferralProfile()
+      .then(profile => {
+        if (!active || profile.assigned) return;
+        return activateMemberReferral(referralCode);
+      })
+      .then(result => {
+        if (active && result?.assigned) window.localStorage.removeItem('supertech-referral-code');
+      })
+      .catch(error => {
+        // Referral activation is retried on the next sign-in; it must not block the member's account.
+        console.warn('Referral attribution is awaiting the Appwrite network service:', error);
+      });
+    return () => { active = false; };
+  }, [session?.user.id, isApproved]);
 
   useEffect(() => {
     const handler = () => { void signOut(); };
