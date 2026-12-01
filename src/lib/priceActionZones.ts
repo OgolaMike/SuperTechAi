@@ -1,31 +1,42 @@
 import type { Candle } from './deriv';
 
-export type LatestPriceActionZone = {
+export type PriceActionLevel = {
   epoch: number;
+  price: number;
   low: number;
   high: number;
-  kind: 'SUPPORT' | 'RESISTANCE';
+};
+
+export type LatestSupportResistance = {
+  support: PriceActionLevel | null;
+  resistance: PriceActionLevel | null;
 };
 
 /**
- * Finds the newest confirmed swing level in the available candle history.
- * The live, still-forming candle is excluded. Two candles on each side must
- * confirm a pivot; the rectangle width is based on recent average candle range.
- * This is display-only context and does not generate or alter trade signals.
+ * Finds the most recently confirmed support AND resistance independently.
+ * A level is a confirmed two-candle swing pivot, using closed candles only.
+ * The pivot epoch records when the price level formed; chart rectangles are
+ * drawn across the chart at the level's price, not at the pivot's x-position.
+ * Display-only: it never changes signal, entry, stop, or target calculations.
  */
-export function getLatestPriceActionZone(
+export function getLatestSupportResistance(
   candles: Candle[],
   granularity: number,
-): LatestPriceActionZone | null {
+): LatestSupportResistance {
   const now = Math.floor(Date.now() / 1000);
   const closed = candles.filter((candle) => candle.epoch + granularity <= now);
-  if (closed.length < 5) return null;
+  if (closed.length < 5) return { support: null, resistance: null };
 
   const recent = closed.slice(-20);
-  const averageRange = recent.reduce((sum, candle) => sum + Math.max(0, candle.high - candle.low), 0) / recent.length;
+  const averageRange = recent.reduce(
+    (sum, candle) => sum + Math.max(0, candle.high - candle.low), 0,
+  ) / recent.length;
   const latestClose = closed[closed.length - 1].close;
   const halfWidth = Math.max(averageRange * 0.18, Math.abs(latestClose) * 0.00015);
-  let newest: { index: number; kind: 'SUPPORT' | 'RESISTANCE'; price: number } | null = null;
+  if (!Number.isFinite(halfWidth) || halfWidth <= 0) return { support: null, resistance: null };
+
+  let support: PriceActionLevel | null = null;
+  let resistance: PriceActionLevel | null = null;
 
   for (let index = 2; index < closed.length - 2; index += 1) {
     const candle = closed[index];
@@ -38,19 +49,23 @@ export function getLatestPriceActionZone(
       && closed[index + 1].low > candle.low
       && closed[index + 2].low > candle.low;
 
-    if (isResistance && (!newest || index > newest.index)) {
-      newest = { index, kind: 'RESISTANCE', price: candle.high };
+    if (isSupport) {
+      support = {
+        epoch: candle.epoch,
+        price: candle.low,
+        low: candle.low - halfWidth,
+        high: candle.low + halfWidth,
+      };
     }
-    if (isSupport && (!newest || index > newest.index)) {
-      newest = { index, kind: 'SUPPORT', price: candle.low };
+    if (isResistance) {
+      resistance = {
+        epoch: candle.epoch,
+        price: candle.high,
+        low: candle.high - halfWidth,
+        high: candle.high + halfWidth,
+      };
     }
   }
 
-  if (!newest || !Number.isFinite(newest.price) || halfWidth <= 0) return null;
-  return {
-    epoch: closed[newest.index].epoch,
-    low: newest.price - halfWidth,
-    high: newest.price + halfWidth,
-    kind: newest.kind,
-  };
+  return { support, resistance };
 }
