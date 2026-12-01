@@ -229,3 +229,13 @@ export function activateMemberReferral(referralCode: string): Promise<MemberRefe
 export function getMemberNetwork(): Promise<MemberNetwork> {
   return authenticatedRequest('/api/referrals/network');
 }
+
+
+export type IndependentLedgerEntry = { type: string; amount: number; currency: string; referenceId: string; status: string; createdAt: string };
+export function getIndependentFinancialLedger(): Promise<{ entries: IndependentLedgerEntry[] }> {
+  return authenticatedRequest('/api/finance/ledger');
+}
+export type IndependentCommission = { id: string; type: string; level: number | null; amount: number; currency: string; status: string; sourceUserId: string; referenceId: string; createdAt: string };
+export function getIndependentCommissions(): Promise<{ commissions: IndependentCommission[] }> {
+  return authenticatedRequest('/api/finance/commissions');
+}
