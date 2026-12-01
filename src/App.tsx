@@ -4,7 +4,7 @@ const PersonalAIExperience = lazy(() => import('@/components/PersonalAIExperienc
 const AnalysisPanel = lazy(() => import('@/components/AnalysisPanel').then((module) => ({ default: module.AnalysisPanel })));
 const MarketingStudio = lazy(() => import('@/components/MarketingStudio').then((module) => ({ default: module.MarketingStudio })));
 const SuperTechAcademy = lazy(() => import('@/components/SuperTechAcademy').then((module) => ({ default: module.SuperTechAcademy })));
-const AdminPanel = lazy(() => import('@/components/AdminPanel').then((module) => ({ default: module.AdminPanel })));
+const AppwriteMembershipAdmin = lazy(() => import('@/components/AppwriteMembershipAdmin').then((module) => ({ default: module.AppwriteMembershipAdmin })));
 const GovernancePanel = lazy(() => import('@/components/GovernancePanel').then((module) => ({ default: module.GovernancePanel })));
 const IndependentFinancePanel = lazy(() => import('@/components/IndependentFinancePanel').then((module) => ({ default: module.IndependentFinancePanel })));
 const AppwriteNetworkPanel = lazy(() => import('@/components/AppwriteNetworkPanel').then((module) => ({ default: module.AppwriteNetworkPanel })));
@@ -315,7 +315,7 @@ function App() {
         {view === 'referrals' && <AccountHub />}
         {view === 'earnings' && <IndependentFinancePanel />}
         {view === 'finance' && isAdmin && <IndependentFinancePanel />}
-        {view === 'admin' && isAdmin && <AdminPanel />}
+        {view === 'admin' && isAdmin && <AppwriteMembershipAdmin />}
         {view === 'marketing' && isAdmin && <MarketingStudio />}
         {view === 'governance' && isAdmin && <GovernancePanel />}
         </div>
