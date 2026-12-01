@@ -262,16 +262,22 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const latestStats = stats[stats.length - 1];
   const gridPrices = Array.from({ length: 6 }, (_, index) => max - (range * index) / 5);
 
-  const targetReached = (target: number) => signalEpoch != null && history.some((candle) =>
-    candle.epoch >= signalEpoch && (direction === 'BUY' ? candle.high >= target : direction === 'SELL' ? candle.low <= target : false)
-  );
+  // Evaluate target hits from candle history only when exporting. This keeps the
+  // saved image a fixed record of what had happened by the moment it was created.
+  const targetReached = (target: number) => {
+    if (signalEpoch == null || !Number.isFinite(target) || !direction) return false;
+    return history.some((candle) => {
+      if (candle.epoch < signalEpoch) return false;
+      return direction === 'BUY' ? candle.high >= target : candle.low <= target;
+    });
+  };
 
   const levelsToDraw = levels ? [
     { label: 'ENTRY', value: levels.entry, color: '#f8fafc', dash: '7 5', width: 1.8 },
     { label: 'STOP LOSS', value: levels.stopLoss, color: '#fb7185', dash: '5 5', width: 1.5 },
-    { label: `TAKE PROFIT 1${targetReached(levels.tp1) ? ' ✓' : ''}`, value: levels.tp1, color: '#4ade80', dash: '5 5', width: 1.4 },
-    { label: `TAKE PROFIT 2${targetReached(levels.tp2) ? ' ✓' : ''}`, value: levels.tp2, color: '#22c55e', dash: '5 5', width: 1.4 },
-    { label: `TAKE PROFIT 3${targetReached(levels.tp3) ? ' ✓' : ''}`, value: levels.tp3, color: '#16a34a', dash: '5 5', width: 1.4 },
+    { label: 'TAKE PROFIT 1', value: levels.tp1, color: '#4ade80', dash: '5 5', width: 1.4 },
+    { label: 'TAKE PROFIT 2', value: levels.tp2, color: '#22c55e', dash: '5 5', width: 1.4 },
+    { label: 'TAKE PROFIT 3', value: levels.tp3, color: '#16a34a', dash: '5 5', width: 1.4 },
   ].filter((level, index, all) =>
     !level.label.startsWith('TAKE PROFIT') ||
     all.findIndex((candidate) => candidate.label.startsWith('TAKE PROFIT') && candidate.value === level.value) === index
