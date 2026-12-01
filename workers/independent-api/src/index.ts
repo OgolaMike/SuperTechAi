@@ -6,7 +6,7 @@ export interface Env {
   GENESIS_ACCOUNT_ID?: string;
   GENESIS_ADMIN_TOKEN?: string;
   FINANCIAL_LEDGER_TABLE_ID?: string;
-  COMMISSION_RECORDS_TABLE_ID?: string;
+  COMMISSION_EVENTS_TABLE_ID?: string;
   APPWRITE_ENDPOINT: string;
   APPWRITE_PROJECT_ID: string;
   APPWRITE_DATABASE_ID: string;
