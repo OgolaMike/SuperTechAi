@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getMemberNetwork, type MemberNetwork } from '@/lib/independentApi';
 import { RefreshCw, Users, Network } from 'lucide-react';
 
@@ -7,13 +7,13 @@ export function AppwriteNetworkPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true); setError('');
     try { setNetwork(await getMemberNetwork()); }
     catch (e) { setError(e instanceof Error ? e.message : 'Your network could not be loaded.'); }
     finally { setLoading(false); }
-  };
-  useEffect(() => { void load(); }, []);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const levels = useMemo(() => {
     const rows = network?.members ?? [];
