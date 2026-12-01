@@ -29,6 +29,10 @@ jobs:
       - name: Check out Appwrite release branch
         uses: actions/checkout@v4
 
+      - name: Guard Appwrite release branch
+        run: |
+          test "$GITHUB_REF_NAME" = "appwrite-membership-approval" || { echo "::error::Refusing to deploy a non-Appwrite branch"; exit 1; }
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -77,4 +81,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler pages deploy dist --project-name supertechai --branch main
 
-# Appwrite release target: branch main in Pages project supertechai.
+      - name: Verify published Appwrite application
+        run: |
+          set -euo pipefail
+          URL="https://main.supertechai.pages.dev/"
+          for attempt in $(seq 1 12); do
+            if curl -fsS "$URL" -o /tmp/appwrite-pages.html; then break; fi
+            sleep 5
+          done
+          grep -q 'id="root"' /tmp/appwrite-pages.html
+          grep -q '/assets/' /tmp/appwrite-pages.html
+          echo "Appwrite edition published and application shell verified at $URL"
+
+# Appwrite release target: branch appwrite-membership-approval -> Pages project supertechai -> main.supertechai.pages.dev.
