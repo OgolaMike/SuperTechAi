@@ -21,7 +21,8 @@ type Props = {
 const WIDTH = 1440;
 const HEIGHT = 620;
 const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
-const PERIOD = 60;
+const SMA_PERIOD = 20;
+const VISIBLE_CANDLES = 60;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
@@ -29,10 +30,10 @@ const ZOOM_STEP = 0.5;
 const RIGHT_CANDLE_SPACE = 7;
 
 function rolling(values: number[], index: number) {
-  if (index < PERIOD - 1) return null;
-  const window = values.slice(index - PERIOD + 1, index + 1);
-  const mean = window.reduce((sum, value) => sum + value, 0) / PERIOD;
-  const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / PERIOD;
+  if (index < SMA_PERIOD - 1) return null;
+  const window = values.slice(index - VISIBLE_CANDLES + 1, index + 1);
+  const mean = window.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
+  const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / SMA_PERIOD;
   const deviation = Math.sqrt(variance);
   return { mean, upper: mean + deviation * 2.5, lower: mean - deviation * 2.5 };
 }
@@ -58,7 +59,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
       : candle)
     : candles;
   const historyCloses = history.map((item) => item.close);
-  const visibleStart = Math.max(0, history.length - PERIOD);
+  const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
@@ -152,7 +153,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 60 · BB ±2.5σ</span>
+          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
