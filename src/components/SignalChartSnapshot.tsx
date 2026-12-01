@@ -3,7 +3,7 @@ import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
 import { Download, Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
-import { getLatestPriceActionZone } from '@/lib/priceActionZones';
+import { getLatestSupportResistance } from '@/lib/priceActionZones';
 type ChartSignalLevels = Pick<SignalLevels, 'entry' | 'stopLoss' | 'tp1' | 'tp2' | 'tp3'> & Partial<Pick<SignalLevels, 'mean' | 'deviation'>>;
 
 type Props = {
@@ -176,7 +176,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const historyCloses = history.map((item) => item.close);
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
-  const latestZone = getLatestPriceActionZone(history, granularity);
+  const latestLevels = getLatestSupportResistance(history, granularity);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
 
@@ -205,7 +205,8 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     stats[index]?.lower ?? candle.low,
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
-  if (latestZone) values.push(latestZone.low, latestZone.high);
+  if (latestLevels.support) values.push(latestLevels.support.low, latestLevels.support.high);
+  if (latestLevels.resistance) values.push(latestLevels.resistance.low, latestLevels.resistance.high);
 
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -218,10 +219,10 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
-  const zoneIndex = latestZone ? data.findIndex((candle) => candle.epoch >= latestZone.epoch) : -1;
-  const zoneX = latestZone ? (zoneIndex < 0 ? PAD.left : x(zoneIndex)) : PAD.left;
-  const zoneY = latestZone ? y(latestZone.high) : 0;
-  const zoneHeight = latestZone ? Math.max(3, y(latestZone.low) - zoneY) : 0;
+  const supportY = latestLevels.support ? y(latestLevels.support.high) : 0;
+  const supportHeight = latestLevels.support ? Math.max(3, y(latestLevels.support.low) - supportY) : 0;
+  const resistanceY = latestLevels.resistance ? y(latestLevels.resistance.high) : 0;
+  const resistanceHeight = latestLevels.resistance ? Math.max(3, y(latestLevels.resistance.low) - resistanceY) : 0;
 
   const linePath = (key: 'mean' | 'upper' | 'lower') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
@@ -334,7 +335,8 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             </g>;
           })}
 
-          {latestZone && <g pointerEvents="none"><rect x={zoneX} y={zoneY} width={Math.max(8, svgWidth - PAD.right - zoneX)} height={zoneHeight} rx="4" fill={latestZone.kind === 'SUPPORT' ? '#22c55e' : '#f59e0b'} fillOpacity="0.13" stroke={latestZone.kind === 'SUPPORT' ? '#4ade80' : '#fbbf24'} strokeWidth="2" strokeDasharray="7 5" /><text x={Math.min(svgWidth - PAD.right - 150, zoneX + 8)} y={Math.max(PAD.top + 13, zoneY - 6)} fill={latestZone.kind === 'SUPPORT' ? '#86efac' : '#fcd34d'} fontSize="12" fontWeight="800">LATEST {latestZone.kind} ZONE</text></g>}
+          {latestLevels.resistance && <g pointerEvents="none"><rect x={PAD.left} y={resistanceY} width={Math.max(8, svgWidth - PAD.right - PAD.left)} height={resistanceHeight} rx="4" fill="#f59e0b" fillOpacity="0.13" stroke="#fbbf24" strokeWidth="2" /><text x={PAD.left + 8} y={Math.max(PAD.top + 13, resistanceY - 6)} fill="#fcd34d" fontSize="12" fontWeight="800">LATEST RESISTANCE · {latestLevels.resistance.price.toFixed(digits)}</text></g>}
+          {latestLevels.support && <g pointerEvents="none"><rect x={PAD.left} y={supportY} width={Math.max(8, svgWidth - PAD.right - PAD.left)} height={supportHeight} rx="4" fill="#22c55e" fillOpacity="0.13" stroke="#4ade80" strokeWidth="2" /><text x={PAD.left + 8} y={Math.max(PAD.top + 13, supportY - 6)} fill="#86efac" fontSize="12" fontWeight="800">LATEST SUPPORT · {latestLevels.support.price.toFixed(digits)}</text></g>}
 
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
