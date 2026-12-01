@@ -125,3 +125,34 @@ export function buildBreakRetestSetups(
   }
   return setups.sort((a, b) => b.confirmationEpoch - a.confirmationEpoch);
 }
+
+export type ConfirmedBreakRetestZone = {
+  direction: 'BUY' | 'SELL';
+  zoneLow: number;
+  zoneHigh: number;
+  breakEpoch: number;
+  retestEpoch: number;
+  confirmationEpoch: number;
+};
+
+/** Uses the exact same closed-candle break, retest, rejection and confirmation
+ * rules as the Break & Retest section. Intended for chart-only zone overlays. */
+export function getLatestBreakRetestZones(
+  candles: Candle[],
+  granularity: number,
+): ConfirmedBreakRetestZone[] {
+  return (['BUY', 'SELL'] as const)
+    .map((direction) => {
+      const setup = findSetup(candles, direction, granularity);
+      return setup ? {
+        direction,
+        zoneLow: setup.zoneLow,
+        zoneHigh: setup.zoneHigh,
+        breakEpoch: setup.breakEpoch,
+        retestEpoch: setup.retestEpoch,
+        confirmationEpoch: setup.confirmationEpoch,
+      } : null;
+    })
+    .filter((zone): zone is ConfirmedBreakRetestZone => zone !== null)
+    .sort((a, b) => b.confirmationEpoch - a.confirmationEpoch);
+}
