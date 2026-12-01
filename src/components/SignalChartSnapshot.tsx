@@ -3,7 +3,7 @@ import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
 import { Download, Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
-import { getLatestSupportResistance } from '@/lib/priceActionZones';
+import { getLatestBreakRetestZones } from '@/lib/breakRetest';
 type ChartSignalLevels = Pick<SignalLevels, 'entry' | 'stopLoss' | 'tp1' | 'tp2' | 'tp3'> & Partial<Pick<SignalLevels, 'mean' | 'deviation'>>;
 
 type Props = {
@@ -176,7 +176,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const historyCloses = history.map((item) => item.close);
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
-  const latestLevels = getLatestSupportResistance(history, granularity);
+  const breakRetestZones = getLatestBreakRetestZones(history, granularity);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
 
@@ -205,8 +205,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     stats[index]?.lower ?? candle.low,
   ]);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
-  if (latestLevels.support) values.push(latestLevels.support.low, latestLevels.support.high);
-  if (latestLevels.resistance) values.push(latestLevels.resistance.low, latestLevels.resistance.high);
+  breakRetestZones.forEach((zone) => values.push(zone.zoneLow, zone.zoneHigh));
 
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -219,10 +218,13 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
-  const supportY = latestLevels.support ? y(latestLevels.support.high) : 0;
-  const supportHeight = latestLevels.support ? Math.max(3, y(latestLevels.support.low) - supportY) : 0;
-  const resistanceY = latestLevels.resistance ? y(latestLevels.resistance.high) : 0;
-  const resistanceHeight = latestLevels.resistance ? Math.max(3, y(latestLevels.resistance.low) - resistanceY) : 0;
+  const zoneRects = breakRetestZones.map((zone) => {
+    const breakIndex = data.findIndex((candle) => candle.epoch >= zone.breakEpoch);
+    const startX = breakIndex < 0 ? PAD.left : x(breakIndex);
+    const top = y(zone.zoneHigh);
+    const bottom = y(zone.zoneLow);
+    return { ...zone, startX, top, height: Math.max(3, bottom - top), color: zone.direction === 'BUY' ? '#22c55e' : '#f59e0b' };
+  });
 
   const linePath = (key: 'mean' | 'upper' | 'lower') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
@@ -335,8 +337,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             </g>;
           })}
 
-          {latestLevels.resistance && <g pointerEvents="none"><rect x={PAD.left} y={resistanceY} width={Math.max(8, svgWidth - PAD.right - PAD.left)} height={resistanceHeight} rx="4" fill="#f59e0b" fillOpacity="0.13" stroke="#fbbf24" strokeWidth="2" /><text x={PAD.left + 8} y={Math.max(PAD.top + 13, resistanceY - 6)} fill="#fcd34d" fontSize="12" fontWeight="800">LATEST RESISTANCE · {latestLevels.resistance.price.toFixed(digits)}</text></g>}
-          {latestLevels.support && <g pointerEvents="none"><rect x={PAD.left} y={supportY} width={Math.max(8, svgWidth - PAD.right - PAD.left)} height={supportHeight} rx="4" fill="#22c55e" fillOpacity="0.13" stroke="#4ade80" strokeWidth="2" /><text x={PAD.left + 8} y={Math.max(PAD.top + 13, supportY - 6)} fill="#86efac" fontSize="12" fontWeight="800">LATEST SUPPORT · {latestLevels.support.price.toFixed(digits)}</text></g>}
+          {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none"><rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height} rx="3" fill={zone.color} fillOpacity="0.14" stroke={zone.color} strokeWidth="2" /><text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 8)} y={Math.max(PAD.top + 15, zone.top - 7)} fill={zone.direction === 'BUY' ? '#86efac' : '#fcd34d'} fontSize="12" fontWeight="800">{zone.direction === 'BUY' ? 'BROKEN RESISTANCE → SUPPORT' : 'BROKEN SUPPORT → RESISTANCE'} · {((zone.zoneLow + zone.zoneHigh) / 2).toFixed(digits)}</text></g>)}
 
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
