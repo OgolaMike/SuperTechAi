@@ -138,16 +138,12 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const latestStats = stats[stats.length - 1];
   const gridPrices = Array.from({ length: 6 }, (_, index) => max - (range * index) / 5);
 
-  // Snapshot target status from candles at render/save time, using only price action after the signal.
-  const targetReached = (target: number) => signalEpoch != null && history.some((candle) =>
-    candle.epoch >= signalEpoch && (direction === 'BUY' ? candle.high >= target : direction === 'SELL' ? candle.low <= target : false)
-  );
   const levelsToDraw = levels ? [
     { label: 'ENTRY', value: levels.entry, color: '#f8fafc', dash: '7 5', width: 1.8 },
     { label: 'STOP LOSS', value: levels.stopLoss, color: '#fb7185', dash: '5 5', width: 1.5 },
-    { label: `TAKE PROFIT 1${targetReached(levels.tp1) ? ' ✓' : ''}`, value: levels.tp1, color: '#4ade80', dash: '5 5', width: 1.4 },
-    { label: `TAKE PROFIT 2${targetReached(levels.tp2) ? ' ✓' : ''}`, value: levels.tp2, color: '#22c55e', dash: '5 5', width: 1.4 },
-    { label: `TAKE PROFIT 3${targetReached(levels.tp3) ? ' ✓' : ''}`, value: levels.tp3, color: '#16a34a', dash: '5 5', width: 1.4 },
+    { label: 'TAKE PROFIT 1', value: levels.tp1, color: '#4ade80', dash: '5 5', width: 1.4 },
+    { label: 'TAKE PROFIT 2', value: levels.tp2, color: '#22c55e', dash: '5 5', width: 1.4 },
+    { label: 'TAKE PROFIT 3', value: levels.tp3, color: '#16a34a', dash: '5 5', width: 1.4 },
   ] : [];
 
   return (
@@ -261,9 +257,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
           { label: 'Direction', value: direction ?? '—' },
           { label: 'Signal time', value: signalEpoch == null ? '—' : new Date(signalEpoch * 1000).toLocaleString() },
           { label: 'Entry', value: levels?.entry?.toFixed(digits) ?? '—' },
-          { label: `TP1${levels && targetReached(levels.tp1) ? ' ✓' : ''}`, value: levels?.tp1?.toFixed(digits) ?? '—' },
-          { label: `TP2${levels && targetReached(levels.tp2) ? ' ✓' : ''}`, value: levels?.tp2?.toFixed(digits) ?? '—' },
-          { label: `TP3${levels && targetReached(levels.tp3) ? ' ✓' : ''}`, value: levels?.tp3?.toFixed(digits) ?? '—' },
+          { label: 'TP1', value: levels?.tp1?.toFixed(digits) ?? '—' },
+          { label: 'TP2', value: levels?.tp2?.toFixed(digits) ?? '—' },
+          { label: 'TP3', value: levels?.tp3?.toFixed(digits) ?? '—' },
           { label: 'Stop loss', value: levels?.stopLoss?.toFixed(digits) ?? '—' },
         ]}
       />
