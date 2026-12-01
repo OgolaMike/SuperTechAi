@@ -14,4 +14,7 @@ DERIV_CLIENT_ID = "354lArYQUnmF00jAhkCu3"
 DERIV_REDIRECT_URI = "https://supertechai-independent-api.mikedavid45.workers.dev/api/brokers/deriv/callback"
 
 FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
-COMMISSION_RECORDS_TABLE_ID = "commission_records"
+COMMISSION_EVENTS_TABLE_ID = "commission_events"
+MEMBERSHIP_ORDERS_TABLE_ID = "membership_orders"
+PAYMENT_RECEIPTS_TABLE_ID = "payment_receipts"
+WITHDRAWAL_REQUESTS_TABLE_ID = "withdrawal_requests"
