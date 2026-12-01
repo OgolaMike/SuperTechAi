@@ -13,8 +13,15 @@ export function MemberReferralsPanel({ userId, email }: Props) {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getMemberReferralProfile(), getMemberNetwork()])
-      .then(([member, team]) => { if (active) { setProfile(member); setNetwork(team); } })
+    void getMemberReferralProfile()
+      .then(async member => {
+        if (!active) return;
+        setProfile(member);
+        if (member.assigned) {
+          try { const team = await getMemberNetwork(); if (active) setNetwork(team); }
+          catch (error) { if (active) setMessage(error instanceof Error ? error.message : 'Member network is unavailable.'); }
+        }
+      })
       .catch(error => { if (active) setMessage(error instanceof Error ? error.message : 'Member network is unavailable.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
