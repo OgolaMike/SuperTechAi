@@ -231,7 +231,7 @@ export function getMemberNetwork(): Promise<MemberNetwork> {
 }
 
 
-export type IndependentLedgerEntry = { type: string; amount: number; currency: string; referenceId: string; status: string; createdAt: string };
+export type IndependentLedgerEntry = { id: string; type: string; direction: 'debit' | 'credit'; amount: number; currency: string; referenceId: string; createdAt: string };
 export function getIndependentFinancialLedger(): Promise<{ entries: IndependentLedgerEntry[] }> {
   return authenticatedRequest('/api/finance/ledger');
 }
