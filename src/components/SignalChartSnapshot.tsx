@@ -198,12 +198,14 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     );
   }
 
+  const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
   const values = data.flatMap((candle, index) => [
     candle.high,
     candle.low,
     stats[index]?.upper ?? candle.high,
     stats[index]?.lower ?? candle.low,
   ]);
+  values.push(chartLivePrice);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
   breakRetestZones.forEach((zone) => values.push(zone.zoneLow, zone.zoneHigh));
 
@@ -253,7 +255,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const leftRegime = direction === 'BUY' ? '#ef4444' : '#2563eb';
   const rightRegime = direction === 'BUY' ? '#2563eb' : '#ef4444';
   const latest = data[data.length - 1];
-  const currentPrice = livePrice ?? latest.close;
+  const currentPrice = chartLivePrice;
   const secondsRemaining = Math.max(0, latest.epoch + granularity - clockEpoch);
   const days = Math.floor(secondsRemaining / 86400);
   const hours = Math.floor((secondsRemaining % 86400) / 3600);
@@ -378,8 +380,10 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
             <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.lower) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower.toFixed(digits)}</text>
           </>}
 
-          <rect x={svgWidth - PAD.right + 5} y={Math.min(HEIGHT - PAD.bottom - 25, Math.max(PAD.top, y(currentPrice) - 12))} width="104" height="24" rx="4" fill="#f8fafc" />
-          <text x={svgWidth - PAD.right + 57} y={Math.min(HEIGHT - PAD.bottom - 8, Math.max(PAD.top + 16, y(currentPrice) + 5))} textAnchor="middle" fill="#0f172a" fontSize="12" fontWeight="800">{currentPrice.toFixed(digits)}</text>
+          <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(currentPrice)} y2={y(currentPrice)} stroke="#22d3ee" strokeWidth="2.2" strokeDasharray="8 5" strokeOpacity="0.98" />
+          <circle cx={x(data.length - 1)} cy={y(currentPrice)} r="4.5" fill="#22d3ee" stroke="#ecfeff" strokeWidth="1.5" />
+          <rect x={svgWidth - PAD.right + 5} y={Math.min(HEIGHT - PAD.bottom - 25, Math.max(PAD.top, y(currentPrice) - 12))} width="104" height="24" rx="4" fill="#0891b2" stroke="#67e8f9" strokeWidth="1" />
+          <text x={svgWidth - PAD.right + 57} y={Math.min(HEIGHT - PAD.bottom - 8, Math.max(PAD.top + 16, y(currentPrice) + 5))} textAnchor="middle" fill="#ecfeff" fontSize="12" fontWeight="800">{currentPrice.toFixed(digits)}</text>
 
           {[0, 1, 2, 3, 4].map((step) => {
             const index = Math.round((data.length - 1) * step / 4);
