@@ -8,6 +8,7 @@ type ChartSignalLevels = Pick<SignalLevels, 'entry' | 'stopLoss' | 'tp1' | 'tp2'
 
 type Props = {
   candles: Candle[];
+  breakRetestCandles?: Candle[];
   levels?: ChartSignalLevels;
   signalEpoch?: number;
   direction?: 'BUY' | 'SELL';
@@ -47,7 +48,7 @@ function timeLabel(epoch: number, granularity: number) {
     : formatLocalTime(date);
 }
 
-export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice }: Props) {
+export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
@@ -176,7 +177,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const historyCloses = history.map((item) => item.close);
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
-  const breakRetestZones = getLatestBreakRetestZones(history, granularity);
+  // Match Break & Retest detection exactly: use the original timeframe candles,
+  // not chart-adjusted candles with a projected live price.
+  const breakRetestZones = getLatestBreakRetestZones(breakRetestCandles?.length ? breakRetestCandles : history, granularity);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
 
