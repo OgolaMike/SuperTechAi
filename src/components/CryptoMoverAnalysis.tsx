@@ -6,6 +6,7 @@ import { BinanceStream, fetchBinanceCandles } from '@/lib/binance';
 import type { Candle } from '@/lib/deriv';
 import { computeTfState, mergeCandle, TIMEFRAMES, type TfState, type Timeframe } from '@/lib/sma';
 import { formatPrice } from '@/lib/sma';
+import { getLatestPriceActionZone } from '@/lib/priceActionZones';
 
 type Props = {
   symbol: string;
@@ -115,6 +116,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
     return { one: calculate(1), three: calculate(3), six: calculate(6), twelve: calculate(12) };
   }, [state.candles]);
   const data = useMemo(() => state.candles.slice(-Math.min(visibleCount, state.candles.length)), [state.candles, visibleCount]);
+  const latestZone = useMemo(() => getLatestPriceActionZone(state.candles, timeframe.granularity), [state.candles, timeframe.granularity]);
   const stats = useMemo(() => {
     const closes = state.candles.map((item) => item.close);
     return state.candles.map((_, index) => {
@@ -134,6 +136,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
       candle.high, candle.low,
       ...(showBands && visibleStats[index] ? [visibleStats[index]!.upper, visibleStats[index]!.lower] : []),
       ...(showSma && visibleStats[index] ? [visibleStats[index]!.mean] : []),
+      ...(latestZone ? [latestZone.low, latestZone.high] : []),
     ]);
     const min = Math.min(...values);
     const max = Math.max(...values);
@@ -146,7 +149,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
       .map((item, index) => item ? `${index === 0 || !visibleStats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
       .filter(Boolean).join(' ');
     return { min, max, x, y, path, width: PADDING.left + plotWidth + PADDING.right, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
-  }, [data, visibleStats, showBands, showSma, spacing]);
+  }, [data, visibleStats, showBands, showSma, spacing, latestZone]);
 
   return (
     <section className="mt-5 overflow-hidden rounded-2xl border border-line/10 bg-surface/[0.03]">
@@ -245,6 +248,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
                     const value = chart.max - ((chart.max - chart.min) * step) / 3;
                     return <g key={step}><line x1={PADDING.left} x2={chart.width - PADDING.right} y1={y} y2={y} stroke="currentColor" opacity="0.12" strokeDasharray="3 5" /><text x={chart.width - 6} y={y - 4} textAnchor="end" fill="currentColor" opacity="0.6" fontSize="11">{value.toPrecision(6)}</text></g>;
                   })}
+                  {latestZone && (() => { const index = data.findIndex((candle) => candle.epoch >= latestZone.epoch); const startX = index < 0 ? PADDING.left : chart.x(index); const top = chart.y(latestZone.high); const bottom = chart.y(latestZone.low); const color = latestZone.kind === 'SUPPORT' ? '#22c55e' : '#f59e0b'; return <g pointerEvents="none"><rect x={startX} y={top} width={Math.max(8, chart.width - PADDING.right - startX)} height={Math.max(3, bottom - top)} rx="4" fill={color} fillOpacity="0.12" stroke={color} strokeWidth="2" strokeDasharray="6 4" /><text x={Math.min(chart.width - PADDING.right - 130, startX + 7)} y={Math.max(PADDING.top + 12, top - 5)} fill={color} fontSize="10" fontWeight="800">LATEST {latestZone.kind} ZONE</text></g>; })()}
                   {showBands && <><path d={chart.path('upper')} fill="none" stroke="#ef7777" strokeWidth="2" /><path d={chart.path('lower')} fill="none" stroke="#60a5fa" strokeWidth="2" /></>}
                   {showSma && <path d={chart.path('mean')} fill="none" stroke="#eab308" strokeWidth="2" />}
                   {data.map((candle, index) => {
