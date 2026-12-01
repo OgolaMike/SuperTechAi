@@ -20,6 +20,10 @@ jobs:
       - name: Check out Supabase edition
         uses: actions/checkout@v4
 
+      - name: Guard Supabase release branch
+        run: |
+          test "$GITHUB_REF_NAME" = "supabase-bolt" || { echo "::error::Refusing to deploy a non-Supabase branch"; exit 1; }
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -84,3 +88,4 @@ jobs:
           grep -q 'id="root"' /tmp/supabase-pages.html
           grep -q '/assets/' /tmp/supabase-pages.html
           echo "Supabase edition published and application shell verified at $URL"
+          test "$URL" = "https://supertechai-supabase.pages.dev/"
