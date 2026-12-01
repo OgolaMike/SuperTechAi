@@ -59,7 +59,13 @@ export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
 export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, count: number): Promise<Candle[]> {
   const interval = INTERVALS[timeframe.granularity];
   if (!interval) throw new Error(`Unsupported Binance timeframe: ${timeframe.label}`);
-  const response = await fetch(`${REST_BASE}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`);
+  const upstreamUrl = `${REST_BASE}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`;
+  // Route browser candle history through the same-origin Pages Function used by Crypto Movers.
+  // This avoids browser CORS/network failures against Binance's public REST hosts.
+  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  });
   if (!response.ok) throw new Error(`Binance candle request failed for ${symbol} ${timeframe.label}: ${response.status}`);
   const rows: unknown = await response.json();
   if (!Array.isArray(rows)) throw new Error(`Binance returned invalid candles for ${symbol}`);
