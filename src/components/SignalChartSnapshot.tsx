@@ -18,6 +18,7 @@ type Props = {
   symbol: string;
   anchorId: string;
   livePrice?: number;
+  outcomeHits?: { tp1?: number | null; tp2?: number | null; tp3?: number | null; stopLoss?: number | null };
 };
 
 const WIDTH = 1440;
@@ -47,7 +48,7 @@ function timeLabel(epoch: number, granularity: number) {
     : formatLocalTime(date);
 }
 
-export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice }: Props) {
+export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, outcomeHits }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
@@ -130,16 +131,16 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         drawMeta('SIGNAL TIME', signalTimeText, 1051, 20, 361, 72, '#f8fafc', 17);
 
         const priceCards = [
-          { label: 'ENTRY PRICE', value: levels?.entry?.toFixed(digits) ?? '—', color: '#bfdbfe' },
-          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80' },
-          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e' },
-          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a' },
-          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185' },
+          { label: 'ENTRY PRICE', value: levels?.entry?.toFixed(digits) ?? '—', color: '#bfdbfe', reached: false },
+          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80', reached: outcomeHits?.tp1 != null },
+          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e', reached: outcomeHits?.tp2 != null },
+          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a', reached: outcomeHits?.tp3 != null },
+          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185', reached: outcomeHits?.stopLoss != null },
         ];
         const cardGap = 12;
         const cardWidth = (WIDTH - 56 - cardGap * 4) / 5;
         priceCards.forEach((card, index) => {
-          drawMeta(card.label, card.value, 28 + index * (cardWidth + cardGap), 108, cardWidth, 82, card.color, 25);
+          drawMeta(`${card.label}${card.reached ? '  ✓ REACHED' : ''}`, card.value, 28 + index * (cardWidth + cardGap), 108, cardWidth, 82, card.reached ? '#4ade80' : card.color, 25);
         });
 
         context.fillStyle = '#1c2d45';
@@ -264,11 +265,11 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const gridPrices = Array.from({ length: 6 }, (_, index) => max - (range * index) / 5);
 
   const levelsToDraw = levels ? [
-    { label: 'ENTRY', value: levels.entry, color: '#f8fafc', dash: '7 5', width: 1.8 },
-    { label: 'STOP LOSS', value: levels.stopLoss, color: '#fb7185', dash: '5 5', width: 1.5 },
-    { label: 'TAKE PROFIT 1', value: levels.tp1, color: '#4ade80', dash: '5 5', width: 1.4 },
-    { label: 'TAKE PROFIT 2', value: levels.tp2, color: '#22c55e', dash: '5 5', width: 1.4 },
-    { label: 'TAKE PROFIT 3', value: levels.tp3, color: '#16a34a', dash: '5 5', width: 1.4 },
+    { label: 'ENTRY', value: levels.entry, color: '#f8fafc', dash: '7 5', width: 1.8, hit: false },
+    { label: 'STOP LOSS', value: levels.stopLoss, color: '#fb7185', dash: '5 5', width: 1.5, hit: outcomeHits?.stopLoss != null },
+    { label: 'TAKE PROFIT 1', value: levels.tp1, color: '#4ade80', dash: '5 5', width: 1.4, hit: outcomeHits?.tp1 != null },
+    { label: 'TAKE PROFIT 2', value: levels.tp2, color: '#22c55e', dash: '5 5', width: 1.4, hit: outcomeHits?.tp2 != null },
+    { label: 'TAKE PROFIT 3', value: levels.tp3, color: '#16a34a', dash: '5 5', width: 1.4, hit: outcomeHits?.tp3 != null },
   ].filter((level, index, all) =>
     !level.label.startsWith('TAKE PROFIT') ||
     all.findIndex((candidate) => candidate.label.startsWith('TAKE PROFIT') && candidate.value === level.value) === index
@@ -346,8 +347,8 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
 
           {levelsToDraw.map((level) => <g key={level.label}>
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(level.value)} y2={y(level.value)} stroke={level.color} strokeWidth={level.width} strokeDasharray={level.dash} strokeOpacity="0.92" />
-            <rect x={PAD.left + 8} y={(levelLabelY.get(level.label) ?? y(level.value)) - 13} width={level.label.length * 7.4 + 22} height="21" rx="5" fill="#07111f" fillOpacity="0.96" stroke={level.color} strokeWidth="1.2" />
-            <text x={PAD.left + 17} y={(levelLabelY.get(level.label) ?? y(level.value)) + 1} fill={level.color} fontSize="11" fontWeight="800" letterSpacing="0.45">{level.label}</text>
+            <rect x={PAD.left + 8} y={(levelLabelY.get(level.label) ?? y(level.value)) - 13} width={level.label.length * 7.4 + (level.hit ? 78 : 22)} height="21" rx="5" fill="#07111f" fillOpacity="0.96" stroke={level.color} strokeWidth="1.2" />
+            <text x={PAD.left + 17} y={(levelLabelY.get(level.label) ?? y(level.value)) + 1} fill={level.color} fontSize="11" fontWeight="800" letterSpacing="0.45">{level.label}{level.hit ? '  ✓ REACHED' : ''}</text>
           </g>)}
 
           {data.map((candle, index) => {
