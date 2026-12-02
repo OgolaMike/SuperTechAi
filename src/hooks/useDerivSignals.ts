@@ -15,7 +15,7 @@ import {
 } from '@/lib/sma';
 
 const NATIVE_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
-const SYNTHETIC_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => !NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
+const SYNTHETIC_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => timeframe.granularity >= 7200 && !NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
 const M30_GRANULARITY = 1800;
 const HOURLY_GRANULARITY = 3600;
 const DAILY_GRANULARITY = 86400;
