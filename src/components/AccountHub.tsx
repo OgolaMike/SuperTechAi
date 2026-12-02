@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { Network, Users, Wallet } from 'lucide-react';
+import { CreditCard, Network, Users, Wallet } from 'lucide-react';
+import { CompanyPaymentAddressView } from '@/components/CompanyPaymentAddressView';
 import { FinancePanel } from '@/components/FinancePanel';
 import { NetworkPanel } from '@/components/NetworkPanel';
 
-type AccountTab = 'referrals' | 'network' | 'earnings';
+type AccountTab = 'referrals' | 'network' | 'earnings' | 'payments';
 
 const tabs: { id: AccountTab; label: string; icon: typeof Users }[] = [
   { id: 'referrals', label: 'Referrals', icon: Users },
   { id: 'network', label: 'My Network', icon: Network },
   { id: 'earnings', label: 'Earnings', icon: Wallet },
+  { id: 'payments', label: 'Payments', icon: CreditCard },
 ];
 
 export function AccountHub() {
@@ -32,6 +34,7 @@ export function AccountHub() {
       {tab === 'referrals' && <FinancePanel initialTab="referrals" />}
       {tab === 'network' && <NetworkPanel />}
       {tab === 'earnings' && <FinancePanel initialTab="wallet" />}
+      {tab === 'payments' && <CompanyPaymentAddressView />}
     </section>
   );
 }
