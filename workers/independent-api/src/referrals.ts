@@ -66,14 +66,16 @@ function safeMember(row: NetworkRow) {
 }
 
 
-export async function handleCompanyOwnerRequest(request: Request, env: Env): Promise<Response | null> {
+export async function handleCompanyOwnerRequest(request: Request, env: Env, account?: Account | null): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/company/owners" || request.method !== "POST") return null;
-  if (!env.APPWRITE_API_KEY || !env.MEMBER_NETWORK_TABLE_ID || !env.GENESIS_ADMIN_TOKEN || !env.GENESIS_ACCOUNT_ID) {
+  if (!env.APPWRITE_API_KEY || !env.MEMBER_NETWORK_TABLE_ID || !env.GENESIS_ACCOUNT_ID) {
     return json({ error: "company_owner_onboarding_not_configured" }, 503);
   }
   const supplied = request.headers.get("x-genesis-token") || "";
-  if (supplied.length !== env.GENESIS_ADMIN_TOKEN.length || supplied !== env.GENESIS_ADMIN_TOKEN) {
+  const tokenAuthorized = Boolean(env.GENESIS_ADMIN_TOKEN && supplied.length === env.GENESIS_ADMIN_TOKEN.length && supplied === env.GENESIS_ADMIN_TOKEN);
+  const accountAuthorized = account?.$id === env.GENESIS_ACCOUNT_ID;
+  if (!tokenAuthorized && !accountAuthorized) {
     return json({ error: "company_authorization_required" }, 403);
   }
   try {
