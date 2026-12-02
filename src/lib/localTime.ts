@@ -38,3 +38,13 @@ export function formatLocalTime(value: string | number | Date | null | undefined
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: getLocalTimeZone(),
   }).format(date);
 }
+
+export function formatLocalTimeWithSeconds(value: string | number | Date | null | undefined): string {
+  if (value == null || value === '') return '—';
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    timeZone: getLocalTimeZone(),
+  }).format(date);
+}
