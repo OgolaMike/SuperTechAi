@@ -178,7 +178,13 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
   // Detect zones from the original timeframe feed, not chart-adjusted candles.
-  const breakRetestZones = getLatestBreakRetestZones(breakRetestCandles?.length ? breakRetestCandles : candles, granularity).slice(0, 1);
+  // A dashboard chart must only show the break/retest zone that agrees with its active signal.
+  // Never let a newer opposite-direction setup override the displayed BUY or SELL.
+  const breakRetestZones = direction
+    ? getLatestBreakRetestZones(breakRetestCandles?.length ? breakRetestCandles : candles, granularity)
+        .filter((zone) => zone.direction === direction)
+        .slice(0, 1)
+    : [];
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
 
