@@ -1,6 +1,12 @@
 // Deriv public market-data WebSocket client.
 // Read-only: retrieves live prices and historical candles. No trading, no auth.
 
+export type MarketTick = {
+  symbol: string;
+  epoch: number;
+  price: number;
+};
+
 export type Candle = {
   epoch: number;
   open: number;
@@ -25,6 +31,7 @@ export type OhlcUpdate = {
 };
 
 type OhlcHandler = (update: OhlcUpdate) => void;
+type TickHandler = (tick: MarketTick) => void;
 type StatusHandler = (status: ConnectionStatus, detail?: string) => void;
 type OpenHandler = (resubscribe: () => void) => void;
 
@@ -59,6 +66,7 @@ export class DerivClient {
   private reqId: ReqId = 0;
   private pending = new Map<ReqId, Pending>();
   private ohlcHandlers = new Set<OhlcHandler>();
+  private tickHandlers = new Set<TickHandler>();
   private statusHandlers = new Set<StatusHandler>();
   private openHandlers = new Set<OpenHandler>();
   private status: ConnectionStatus = 'closed';
@@ -67,6 +75,11 @@ export class DerivClient {
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectAttempts = 0;
   private subToGranularity = new Map<string, number>();
+
+  onTick(handler: TickHandler) {
+    this.tickHandlers.add(handler);
+    return () => this.tickHandlers.delete(handler);
+  }
 
   onOhlc(handler: OhlcHandler) {
     this.ohlcHandlers.add(handler);
@@ -238,6 +251,17 @@ export class DerivClient {
       }
     }
 
+    if (data.msg_type === 'tick' && isRecord(data.tick)) {
+      const tick = data.tick;
+      const symbol = typeof tick.symbol === 'string' ? tick.symbol : '';
+      const epoch = Number(tick.epoch);
+      const price = Number(tick.quote);
+      if (symbol && Number.isFinite(epoch) && Number.isFinite(price)) {
+        for (const handler of this.tickHandlers) handler({ symbol, epoch, price });
+      }
+      return;
+    }
+
     if (data.msg_type !== 'ohlc' || !isRecord(data.ohlc)) return;
     const ohlc = data.ohlc;
     const subId = typeof ohlc.id === 'string' ? ohlc.id : undefined;
@@ -295,6 +319,25 @@ export class DerivClient {
             digits,
           };
         });
+    });
+  }
+
+  subscribeTicks(symbol: string, count = 5000): Promise<MarketTick[]> {
+    return this.send({
+      ticks_history: symbol,
+      count,
+      end: 'latest',
+      style: 'ticks',
+      subscribe: 1,
+    }).then((data) => {
+      if (!isRecord(data.history) || !Array.isArray(data.history.times) || !Array.isArray(data.history.prices)) return [];
+      const times = data.history.times;
+      const prices = data.history.prices;
+      return times.flatMap((time, index) => {
+        const epoch = Number(time);
+        const price = Number(prices[index]);
+        return Number.isFinite(epoch) && Number.isFinite(price) ? [{ symbol, epoch, price }] : [];
+      });
     });
   }
 
