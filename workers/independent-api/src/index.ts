@@ -1,3 +1,7 @@
+import { handleCompanyPaymentAddress } from "./company-payment-address";
+import { handleCompanyOwnerRequest, handleReferralRequest } from "./referrals";
+import { handleBusinessFinanceRequest } from "./business-finance";
+
 export interface Env {
   APPWRITE_ENDPOINT: string;
   APPWRITE_PROJECT_ID: string;
@@ -10,6 +14,12 @@ export interface Env {
   APPWRITE_API_KEY?: string;
   APPWRITE_ADMIN_USER_IDS?: string;
   APPWRITE_ADMIN_EMAILS?: string;
+  COMPANY_SETTINGS_TABLE_ID?: string;
+  MEMBER_NETWORK_TABLE_ID?: string;
+  GENESIS_ACCOUNT_ID?: string;
+  GENESIS_ADMIN_TOKEN?: string;
+  FINANCIAL_LEDGER_TABLE_ID?: string;
+  COMMISSION_EVENTS_TABLE_ID?: string;
 }
 
 type AppwriteAccount = {
@@ -466,6 +476,8 @@ export default {
     }
 
     const url = new URL(request.url);
+    const companyPaymentAddressResponse = await handleCompanyPaymentAddress(request, env, cors);
+    if (companyPaymentAddressResponse) return companyPaymentAddressResponse;
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({
         ok: true,
@@ -1169,6 +1181,31 @@ export default {
         executionEnabled: false,
         note: "Provider execution remains disabled until each provider's account, risk, order, and reconciliation tables pass security checks.",
       }, 200, cors);
+    }
+
+    if (url.pathname === "/api/company/owners") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, cors);
+      try {
+        const ownerAccount = request.headers.has("authorization") ? await authenticate(request, env) : null;
+        const companyOwnerResponse = await handleCompanyOwnerRequest(request, env, ownerAccount);
+        if (companyOwnerResponse) return withCors(companyOwnerResponse, cors);
+      } catch {
+        return json({ error: "company_owner_authorization_failed" }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions") {
+      const account = await authenticate(request, env);
+      if (!account) return json({ error: "unauthorized" }, 401, cors);
+      const response = await handleBusinessFinanceRequest(request, env, account.$id);
+      if (response) return withCors(response, cors);
+    }
+
+    if (url.pathname.startsWith("/api/referrals/")) {
+      const account = await authenticate(request, env);
+      if (!account) return json({ error: "unauthorized" }, 401, cors);
+      const response = await handleReferralRequest(request, env, account);
+      if (response) return withCors(response, cors);
     }
 
     return json({ error: "not_found" }, 404, cors);

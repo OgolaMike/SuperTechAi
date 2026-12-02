@@ -83,7 +83,12 @@ export function useAuthSession(): AuthState {
 
     try {
       const user = await appwriteAccount.get();
-      if (!user.emailVerification) {
+      if (!user || typeof user !== 'object' || !user.$id) {
+        await appwriteAccount.signOut().catch(() => undefined);
+        setState({ ...emptyState, ready: true });
+        return;
+      }
+      if (user.emailVerification !== true) {
         await appwriteAccount.signOut().catch(() => undefined);
         setState({ ...emptyState, ready: true });
         return;

@@ -5,8 +5,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workerPath = path.join(root, 'workers/independent-api/src/index.ts');
 const configPath = path.join(root, 'workers/independent-api/wrangler.toml');
+const companySettingsPath = path.join(root, 'workers/independent-api/src/company-payment-address.ts');
+const referralsPath = path.join(root, 'workers/independent-api/src/referrals.ts');
+const financePath = path.join(root, 'workers/independent-api/src/business-finance.ts');
 const worker = fs.readFileSync(workerPath, 'utf8');
 const config = fs.readFileSync(configPath, 'utf8');
+const companySettings = fs.readFileSync(companySettingsPath, 'utf8');
+const referrals = fs.readFileSync(referralsPath, 'utf8');
+const businessFinance = fs.readFileSync(financePath, 'utf8');
 const failures = [];
 
 for (const [label, condition] of [
@@ -79,6 +85,27 @@ for (const [label, condition] of [
   ['preflight requests accept every configured origin', worker.includes('if (!originAllowed) return new Response(null, { status: 403 })')],
   ['API key is not hard-coded in Wrangler vars', !/^APPWRITE_API_KEY\\s*=/m.test(config)],
   ['legacy Worker is not targeted', config.includes('name = "supertechai-independent-api"') && !config.includes('name = "supertechai-api"')],
+  ['company payment address route is wired into the independent Worker', worker.includes('handleCompanyPaymentAddress') && worker.includes('if (companyPaymentAddressResponse) return companyPaymentAddressResponse;')],
+  ['company settings table binding exists in Worker environment and Wrangler config', worker.includes('COMPANY_SETTINGS_TABLE_ID?: string;') && config.includes('COMPANY_SETTINGS_TABLE_ID = "company_settings"')],
+  ['company payment address endpoint requires an Appwrite JWT', companySettings.includes('X-Appwrite-JWT') && companySettings.includes('/^Bearer\\s+(.+)$/i')],
+  ['company payment address reads require verified active accounts', companySettings.includes('account.emailVerification && account.status')],
+  ['only allowlisted company admins can update the receiving address', companySettings.includes('if (!isCompanyAdmin(account, env)) return response({ error: "company_admin_required" }, 403, cors)')],
+  ['company settings rows remain inaccessible to client SDKs', companySettings.includes('permissions: []')],
+  ['TRON receiving address uses Base58Check validation', companySettings.includes('async function isValidTronAddress') && companySettings.includes('crypto.subtle.digest("SHA-256"')],
+  ['member endpoint returns only the public receiving address', companySettings.includes('receivingAddress: typeof existing?.receiving_address')],
+  ['member referral routes are connected to the authenticated Worker', worker.includes('handleReferralRequest') && worker.includes('if (url.pathname.startsWith("/api/referrals/"))')],
+  ['company owner provisioning is restricted to Genesis JWT or private token', referrals.includes('x-genesis-token') && referrals.includes('GENESIS_ADMIN_TOKEN') && referrals.includes('account?.$id === env.GENESIS_ACCOUNT_ID')],
+  ['Company Account owner provisioning validates the signed Appwrite identity', worker.includes('request.headers.has("authorization") ? await authenticate(request, env) : null')],
+  ['member referral attribution is resolved from an existing referral code', referrals.includes('findByCode(env, referralCode)') && referrals.includes('sponsor_user_id: sponsor.user_id') && referrals.includes('team_owner_id: sponsor.team_owner_id')],
+  ['member network creation is idempotent on concurrent requests', referrals.includes('response.status === 409') && referrals.includes('getRow(env, rowId)')],
+  ['member network results are paginated', referrals.includes('method: "limit", values: [100]') && referrals.includes('method: "offset", values: [offset]')],
+  ['member network table binding is configured', config.includes('MEMBER_NETWORK_TABLE_ID = "member_network"')],
+  ['financial ledger and commission routes require Appwrite identity', worker.includes('handleBusinessFinanceRequest') && worker.includes('const account = await authenticate(request, env)')],
+  ['member financial endpoints remain read-only', businessFinance.includes('request.method !== "GET"') && !businessFinance.includes('method: "POST"')],
+  ['Genesis secrets are not committed to Wrangler vars', !/^GENESIS_(ACCOUNT_ID|ADMIN_TOKEN)\\s*=/m.test(config)],
+
+  ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],
+
 ]) {
   if (!condition) failures.push(label);
 }
