@@ -1,4 +1,4 @@
-import type { Asset, TfState } from './sma';
+import { TIMEFRAMES, type Asset, type TfState } from './sma';
 import type { Candle } from './deriv';
 
 export type BreakRetestSetup = {
@@ -110,6 +110,9 @@ export function buildBreakRetestSetups(
     const asset = bySymbol.get(symbol);
     if (!asset) continue;
     for (const state of Object.values(byTimeframe)) {
+      // Fast 10s/15s/30s charts are display-only and must never enter the
+      // independent Break & Retest strategy, alerts or member signal records.
+      if (!TIMEFRAMES.some((timeframe) => timeframe.granularity === state.granularity && timeframe.label === state.label)) continue;
       const candles = state.candles;
       for (const direction of ['BUY', 'SELL'] as const) {
         const setup = findSetup(candles, direction, state.granularity);
