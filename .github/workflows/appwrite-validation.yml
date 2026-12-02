@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, appwrite-membership-approval]
   pull_request:
-    branches: [main]
+    branches: [main, appwrite-membership-approval]
   workflow_dispatch:
 
 permissions:
