@@ -169,8 +169,8 @@ function evaluateSymbol(
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
     `H4 generated the primary ${direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
-    `${agreeing} of 13 timeframes confirm H4; no timeframe is pointing against the direction; neutral readings are not counted as confirmations.`,
-    `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${agreeing}/13 confluence score (${gradePercent}%).`,
+    `${agreeing} of ${INTELLIGENCE_TIMEFRAMES.length} timeframes confirm H4; no timeframe is pointing against the direction; neutral readings are not counted as confirmations.`,
+    `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${agreeing}/${INTELLIGENCE_TIMEFRAMES.length} confluence score (${gradePercent}%).`,
   ].join(' ');
 
   return {
