@@ -1,4 +1,4 @@
-import { isStale, OFFICIAL_OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
+import { isStale, OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
 import type { Direction, SignalLevels } from './signals';
 
 export type Bias = 'Bullish' | 'Bearish' | 'Neutral' | 'No data';
