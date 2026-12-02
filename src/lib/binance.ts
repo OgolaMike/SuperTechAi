@@ -80,6 +80,55 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
     [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite));
 }
 
+export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Promise<Array<{ epoch: number; price: number }>> {
+  const upstreamUrl = `${REST_BASE}/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=${Math.min(1000, Math.max(100, limit))}`;
+  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Binance recent trades unavailable for ${symbol}: ${response.status}`);
+  const rows: unknown = await response.json();
+  if (!Array.isArray(rows)) throw new Error(`Binance returned invalid recent trades for ${symbol}`);
+  return rows.flatMap((row: unknown) => {
+    if (typeof row !== 'object' || row === null) return [];
+    const trade = row as Record<string, unknown>;
+    const epoch = Math.floor(Number(trade.T) / 1000);
+    const price = Number(trade.p);
+    return Number.isFinite(epoch) && Number.isFinite(price) ? [{ epoch, price }] : [];
+  });
+}
+
+export class BinanceTradeStream {
+  private socket: WebSocket | null = null;
+
+  start(symbols: string[], onTrade: (symbol: string, epoch: number, price: number) => void): void {
+    this.stop();
+    if (symbols.length === 0) return;
+    const streams = symbols.map((symbol) => `${symbol.toLowerCase()}@aggTrade`);
+    this.socket = new WebSocket(STREAM_BASE + streams.join('/'));
+    this.socket.onmessage = (event) => {
+      try {
+        const message = JSON.parse(String(event.data));
+        const trade = message?.data;
+        if (trade?.e !== 'aggTrade' || typeof trade.s !== 'string') return;
+        const epoch = Math.floor(Number(trade.T) / 1000);
+        const price = Number(trade.p);
+        if (Number.isFinite(epoch) && Number.isFinite(price)) onTrade(trade.s, epoch, price);
+      } catch {
+        // Ignore malformed public trade messages.
+      }
+    };
+  }
+
+  stop(): void {
+    if (this.socket) {
+      this.socket.onmessage = null;
+      this.socket.close();
+      this.socket = null;
+    }
+  }
+}
+
 export class BinanceStream {
   private socket: WebSocket | null = null;
 

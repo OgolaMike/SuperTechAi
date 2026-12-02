@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol } from '@/lib/deriv';
-import { BinanceStream, fetchBinanceCandles, loadBinanceAssets } from '@/lib/binance';
+import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol, type PriceTick } from '@/lib/deriv';
+import { BinanceStream, BinanceTradeStream, fetchBinanceCandles, fetchBinanceRecentTrades, loadBinanceAssets } from '@/lib/binance';
 import {
   TIMEFRAMES,
+  CHART_ONLY_TIMEFRAMES,
   NATIVE_TIMEFRAME_GRANULARITIES,
   aggregateHourlyCandles,
   aggregateDailyCandles,
@@ -40,7 +41,7 @@ export type DashboardData = {
 
 function emptyTimeframes(): TimeframeStates {
   return Object.fromEntries(
-    TIMEFRAMES.map((timeframe) => [timeframe.granularity, emptyTfState(timeframe)]),
+    [...TIMEFRAMES, ...CHART_ONLY_TIMEFRAMES].map((timeframe) => [timeframe.granularity, emptyTfState(timeframe)]),
   ) as TimeframeStates;
 }
 
@@ -56,7 +57,7 @@ function toAsset(symbol: DerivSymbol): Asset {
 }
 
 function timeframeFor(granularity: number): Timeframe | undefined {
-  return TIMEFRAMES.find((timeframe) => timeframe.granularity === granularity);
+  return [...TIMEFRAMES, ...CHART_ONLY_TIMEFRAMES].find((timeframe) => timeframe.granularity === granularity);
 }
 
 function latestConfirmedEpoch(candles: Candle[], granularity: number, nowEpoch: number): number | null {
@@ -64,6 +65,18 @@ function latestConfirmedEpoch(candles: Candle[], granularity: number, nowEpoch: 
     if (candles[index].epoch + granularity <= nowEpoch) return candles[index].epoch;
   }
   return null;
+}
+
+function aggregatePriceTicks(ticks: PriceTick[], granularity: number, symbol: string): Candle[] {
+  const buckets = new Map<number, Candle>();
+  for (const tick of [...ticks].sort((a, b) => a.epoch - b.epoch)) {
+    const epoch = Math.floor(tick.epoch / granularity) * granularity;
+    const existing = buckets.get(epoch);
+    buckets.set(epoch, existing
+      ? { ...existing, high: Math.max(existing.high, tick.price), low: Math.min(existing.low, tick.price), close: tick.price }
+      : { epoch, open: tick.price, high: tick.price, low: tick.price, close: tick.price, symbol });
+  }
+  return [...buckets.values()].slice(-1500);
 }
 
 async function runTasksInBatches(tasks: Array<() => Promise<void>>, batchSize = 8): Promise<void> {
@@ -85,6 +98,8 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   const pendingLastTickRef = useRef<number | null>(null);
   const priceFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chartFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const secondChartFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSecondChartUpdatesRef = useRef<Record<string, Record<number, Candle[]>>>({});
   const pendingChartUpdatesRef = useRef<Record<string, Record<number, Candle[]>>>({});
   const activeSymbolsKey = selectedSymbols.join('|');
   const selectedRef = useRef(selectedSymbols);
@@ -109,6 +124,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   useEffect(() => {
     const client = new DerivClient();
     const binanceStream = new BinanceStream();
+    const binanceTradeStream = new BinanceTradeStream();
     let derivAssets: Asset[] = [];
     let binanceAssets: Asset[] = [];
     let derivLoaded = false;
@@ -122,8 +138,11 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     pendingLastTickRef.current = null;
     if (priceFlushTimerRef.current) clearTimeout(priceFlushTimerRef.current);
     if (chartFlushTimerRef.current) clearTimeout(chartFlushTimerRef.current);
+    if (secondChartFlushTimerRef.current) clearTimeout(secondChartFlushTimerRef.current);
     priceFlushTimerRef.current = null;
     chartFlushTimerRef.current = null;
+    secondChartFlushTimerRef.current = null;
+    pendingSecondChartUpdatesRef.current = {};
     pendingChartUpdatesRef.current = {};
     setStates({});
     setPrices({});
@@ -227,6 +246,81 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       }
     };
 
+    const publishSecondChartHistory = (symbol: string, ticks: PriceTick[]) => {
+      if (!symbol || ticks.length === 0) return;
+      queueLatestPrice(symbol, [{ epoch: ticks[ticks.length - 1].epoch, open: ticks[ticks.length - 1].price, high: ticks[ticks.length - 1].price, low: ticks[ticks.length - 1].price, close: ticks[ticks.length - 1].price }]);
+      candlesRef.current[symbol] ??= {};
+      const updates: Record<number, Candle[]> = {};
+      for (const timeframe of CHART_ONLY_TIMEFRAMES) {
+        const candles = aggregatePriceTicks(ticks, timeframe.granularity, symbol);
+        candlesRef.current[symbol][timeframe.granularity] = candles;
+        updates[timeframe.granularity] = candles;
+      }
+      setStates((previous) => {
+        const current = previous[symbol] ?? emptyTimeframes();
+        const next = { ...current };
+        for (const timeframe of CHART_ONLY_TIMEFRAMES) {
+          const candles = updates[timeframe.granularity];
+          next[timeframe.granularity] = {
+            ...(next[timeframe.granularity] ?? emptyTfState(timeframe)),
+            candles,
+            chartCandles: candles,
+            updatedEpoch: candles[candles.length - 1]?.epoch ?? null,
+          };
+        }
+        return { ...previous, [symbol]: next };
+      });
+    };
+
+    const applyTick = (symbol: string, epoch: number, price: number) => {
+      if (!symbol || !watchedRef.current.has(symbol) || !Number.isFinite(epoch) || !Number.isFinite(price)) return;
+      queueLatestPrice(symbol, [{ epoch, open: price, high: price, low: price, close: price }]);
+      candlesRef.current[symbol] ??= {};
+      for (const timeframe of CHART_ONLY_TIMEFRAMES) {
+        const granularity = timeframe.granularity;
+        const bucketEpoch = Math.floor(epoch / granularity) * granularity;
+        const current = candlesRef.current[symbol][granularity] ?? [];
+        const last = current[current.length - 1];
+        let next: Candle[];
+        if (last?.epoch === bucketEpoch) {
+          next = [...current.slice(0, -1), {
+            ...last, high: Math.max(last.high, price), low: Math.min(last.low, price), close: price,
+          }];
+        } else {
+          next = [...current, { epoch: bucketEpoch, open: price, high: price, low: price, close: price, symbol }].slice(-1500);
+        }
+        candlesRef.current[symbol][granularity] = next;
+        pendingSecondChartUpdatesRef.current[symbol] ??= {};
+        pendingSecondChartUpdatesRef.current[symbol][granularity] = next;
+      }
+      if (!secondChartFlushTimerRef.current) {
+        secondChartFlushTimerRef.current = setTimeout(() => {
+          const updates = pendingSecondChartUpdatesRef.current;
+          pendingSecondChartUpdatesRef.current = {};
+          secondChartFlushTimerRef.current = null;
+          setStates((previous) => {
+            const next = { ...previous };
+            for (const [assetSymbol, timeframeUpdates] of Object.entries(updates)) {
+              const current = next[assetSymbol] ?? emptyTimeframes();
+              const updated = { ...current };
+              for (const timeframe of CHART_ONLY_TIMEFRAMES) {
+                const candles = timeframeUpdates[timeframe.granularity];
+                if (!candles) continue;
+                updated[timeframe.granularity] = {
+                  ...(updated[timeframe.granularity] ?? emptyTfState(timeframe)),
+                  candles,
+                  chartCandles: candles,
+                  updatedEpoch: candles[candles.length - 1]?.epoch ?? null,
+                };
+              }
+              next[assetSymbol] = updated;
+            }
+            return next;
+          });
+        }, 250);
+      }
+    };
+
     const applyCandle = (symbol: string, granularity: number, candle: Candle) => {
       if (!symbol || !watchedRef.current.has(symbol)) return;
       queueLatestPrice(symbol, [candle]);
@@ -280,6 +374,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     const unsubOpen = client.onOpen(() => {
       setLoaded(false);
       derivLoaded = false;
+      void client.forgetAllTicks();
       client.forgetAllCandles().finally(() => {
         client
           .loadActiveSymbols()
@@ -303,6 +398,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
                   if (confirmedEpoch !== null) computedConfirmedRef.current[`${symbol}:${M30_GRANULARITY}`] = confirmedEpoch;
                   recompute(symbol, M30_GRANULARITY);
                 }),
+            );
+            const selectedTickTasks = currentAssets.map((symbol) => () =>
+              client.subscribeTicks(symbol, 2500).then((ticks) => publishSecondChartHistory(symbol, ticks)),
             );
             const selectedHigherTimeframeTasks = currentAssets.flatMap((symbol) =>
               NATIVE_TIMEFRAMES.filter((timeframe) => timeframe.granularity !== M30_GRANULARITY).map((timeframe) => () =>
@@ -347,6 +445,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             return client.staggerSubscriptions([
               ...selectedM30Tasks,
               ...selectedHigherTimeframeTasks,
+              ...selectedTickTasks,
             ]).then(() => {
               derivLoaded = true;
               markLoaded();
@@ -364,6 +463,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     const unsubOhlc = client.onOhlc(({ granularity, candle }) => {
       applyCandle(candle.symbol ?? '', granularity, candle);
     });
+    const unsubTick = client.onTick(({ symbol, epoch, price }) => applyTick(symbol, epoch, price));
 
     // Binance spot is an additional public market-data source. Its assets use
     // the same 13 timeframe calculations and state model as Deriv assets.
@@ -396,6 +496,15 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       // Load selected Binance assets first so the rest of the dashboard becomes usable quickly.
       await runTasksInBatches(loadMarketTasks(selectedMarkets), 8);
       if (stopped) return;
+      if (selectedMarkets.length > 0) {
+        const recentTrades = await Promise.all(selectedMarkets.map(async (asset) => ({
+          asset,
+          trades: await fetchBinanceRecentTrades(asset.symbol).catch(() => []),
+        })));
+        if (stopped) return;
+        for (const item of recentTrades) publishSecondChartHistory(item.asset.symbol, item.trades.map((trade) => ({ symbol: item.asset.symbol, ...trade })));
+        binanceTradeStream.start(selectedMarkets.map((asset) => asset.symbol), (symbol, epoch, price) => applyTick(symbol, epoch, price));
+      }
       binanceStream.start(allMarkets.map((asset) => asset.symbol), NATIVE_TIMEFRAMES, (granularity, candle) => applyCandle(candle.symbol ?? '', granularity, candle));
       binanceLoaded = true;
       markLoaded();
@@ -412,13 +521,18 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     return () => {
       stopped = true;
       binanceStream.stop();
+      binanceTradeStream.stop();
       unsubStatus();
       unsubOpen();
       unsubOhlc();
+      unsubTick();
       if (priceFlushTimerRef.current) clearTimeout(priceFlushTimerRef.current);
       if (chartFlushTimerRef.current) clearTimeout(chartFlushTimerRef.current);
+      if (secondChartFlushTimerRef.current) clearTimeout(secondChartFlushTimerRef.current);
       priceFlushTimerRef.current = null;
       chartFlushTimerRef.current = null;
+      secondChartFlushTimerRef.current = null;
+      pendingSecondChartUpdatesRef.current = {};
       pendingChartUpdatesRef.current = {};
       client.stop();
     };

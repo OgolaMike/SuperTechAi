@@ -178,7 +178,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
   // Detect zones from the original timeframe feed, not chart-adjusted candles.
-  const breakRetestZones = getLatestBreakRetestZones(breakRetestCandles?.length ? breakRetestCandles : candles, granularity).slice(0, 1);
+  // A dashboard chart must only show the break/retest zone that agrees with its active signal.
+  // Never let a newer opposite-direction setup override the displayed BUY or SELL.
+  const breakRetestZones = getLatestBreakRetestZones(
+    breakRetestCandles?.length ? breakRetestCandles : candles,
+    granularity,
+  ).filter((zone) => !direction || zone.direction === direction).slice(0, 1);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
 
@@ -297,7 +302,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
-          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
+          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
           <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -341,8 +346,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none"><rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height} rx="3" fill={zone.color} fillOpacity="0.14" stroke={zone.color} strokeWidth="2" /><text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 8)} y={Math.max(PAD.top + 15, zone.top - 7)} fill={zone.color} fontSize="12" fontWeight="800">{zone.direction === 'BUY' ? 'BROKEN RESISTANCE → SUPPORT' : 'BROKEN SUPPORT → RESISTANCE'} · {((zone.zoneLow + zone.zoneHigh) / 2).toFixed(digits)}</text></g>)}
-
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
           {lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
@@ -365,6 +368,19 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth="0.8" />
             </g>;
           })}
+
+          {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
+            <rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height}
+              rx="3" fill={zone.color} fillOpacity="0.24" stroke={zone.color} strokeWidth="3" strokeDasharray="9 3" />
+            <rect x={zone.startX + 5} y={Math.max(PAD.top + 4, zone.top + 4)} width="118" height="22" rx="4" fill={zone.color} fillOpacity="0.95" />
+            <text x={zone.startX + 12} y={Math.max(PAD.top + 19, zone.top + 19)} fill="#07111f" fontSize="12" fontWeight="900">
+              {zone.direction} · BREAK / RETEST
+            </text>
+            <text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 132)} y={Math.max(PAD.top + 19, zone.top + 19)}
+              fill={zone.color} fontSize="12" fontWeight="900">
+              {((zone.zoneLow + zone.zoneHigh) / 2).toFixed(digits)}
+            </text>
+          </g>)}
 
           {signalIndex >= 0 && direction && <g>
             <line x1={transitionX} x2={transitionX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={direction === 'BUY' ? '#93c5fd' : '#fda4af'} strokeWidth="2" strokeDasharray="5 6" />

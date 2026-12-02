@@ -25,6 +25,8 @@ export type OhlcUpdate = {
 };
 
 type OhlcHandler = (update: OhlcUpdate) => void;
+export type PriceTick = { symbol: string; epoch: number; price: number };
+type TickHandler = (tick: PriceTick) => void;
 type StatusHandler = (status: ConnectionStatus, detail?: string) => void;
 type OpenHandler = (resubscribe: () => void) => void;
 
@@ -59,6 +61,7 @@ export class DerivClient {
   private reqId: ReqId = 0;
   private pending = new Map<ReqId, Pending>();
   private ohlcHandlers = new Set<OhlcHandler>();
+  private tickHandlers = new Set<TickHandler>();
   private statusHandlers = new Set<StatusHandler>();
   private openHandlers = new Set<OpenHandler>();
   private status: ConnectionStatus = 'closed';
@@ -71,6 +74,11 @@ export class DerivClient {
   onOhlc(handler: OhlcHandler) {
     this.ohlcHandlers.add(handler);
     return () => this.ohlcHandlers.delete(handler);
+  }
+
+  onTick(handler: TickHandler) {
+    this.tickHandlers.add(handler);
+    return () => this.tickHandlers.delete(handler);
   }
 
   onStatus(handler: StatusHandler) {
@@ -238,6 +246,19 @@ export class DerivClient {
       }
     }
 
+    if (data.msg_type === 'tick' && isRecord(data.tick)) {
+      const tick = data.tick;
+      const update: PriceTick = {
+        symbol: typeof tick.symbol === 'string' ? tick.symbol : '',
+        epoch: Number(tick.epoch),
+        price: Number(tick.quote),
+      };
+      if (update.symbol && Number.isFinite(update.epoch) && Number.isFinite(update.price)) {
+        for (const handler of this.tickHandlers) handler(update);
+      }
+      return;
+    }
+
     if (data.msg_type !== 'ohlc' || !isRecord(data.ohlc)) return;
     const ohlc = data.ohlc;
     const subId = typeof ohlc.id === 'string' ? ohlc.id : undefined;
@@ -322,6 +343,31 @@ export class DerivClient {
           close: Number(candle.close),
         }));
     });
+  }
+
+  subscribeTicks(symbol: string, count = 1000): Promise<PriceTick[]> {
+    return this.send({
+      ticks_history: symbol,
+      count: Math.min(5000, Math.max(100, count)),
+      end: 'latest',
+      style: 'ticks',
+      subscribe: 1,
+    }).then((data) => {
+      const history = isRecord(data.history) ? data.history : null;
+      if (!history || !Array.isArray(history.times) || !Array.isArray(history.prices)) return [];
+      const length = Math.min(history.times.length, history.prices.length);
+      const ticks: PriceTick[] = [];
+      for (let index = 0; index < length; index += 1) {
+        const epoch = Number(history.times[index]);
+        const price = Number(history.prices[index]);
+        if (Number.isFinite(epoch) && Number.isFinite(price)) ticks.push({ symbol, epoch, price });
+      }
+      return ticks;
+    });
+  }
+
+  forgetAllTicks(): Promise<void> {
+    return this.send({ forget_all: 'ticks' }).then(() => undefined).catch(() => undefined);
   }
 
   staggerSubscriptions(tasks: Array<() => Promise<void>>): Promise<void[]> {

@@ -27,6 +27,12 @@ export const TIMEFRAMES: Timeframe[] = [
   { granularity: 604800, label: 'W1', role: 'Highest timeframe · weekly bias', candleCount: CHART_HISTORY_CANDLES },
 ];
 
+export const CHART_ONLY_TIMEFRAMES: Timeframe[] = [
+  { granularity: 10, label: '10s', role: 'Fast chart · display only', candleCount: 1500 },
+  { granularity: 15, label: '15s', role: 'Fast chart · display only', candleCount: 1500 },
+  { granularity: 30, label: '30s', role: 'Fast chart · display only', candleCount: 1500 },
+];
+
 
 export const NATIVE_TIMEFRAME_GRANULARITIES = new Set([60, 300, 900, 1800, 3600, 14400, 28800, 86400]);
 
