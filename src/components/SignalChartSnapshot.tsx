@@ -219,19 +219,22 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const candleSlots = Math.max(data.length - 1, 1) + RIGHT_CANDLE_SPACE;
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
-  // Mark the first visible candle that actually reaches each target after the
-  // crossover. The star is anchored to the target price on that candle's wick.
+  // Mark the actual first candle that reaches each target after the crossover,
+  // but only when that touch is inside the visible chart window.
   const targetTouchMarkers = levels && signalEpoch != null && direction
     ? ([
         { label: 'TP1', value: levels.tp1, color: '#4ade80' },
         { label: 'TP2', value: levels.tp2, color: '#22c55e' },
         { label: 'TP3', value: levels.tp3, color: '#16a34a' },
       ] as const).flatMap((target) => {
-        const index = data.findIndex((candle) =>
+        const historyIndex = history.findIndex((candle) =>
           candle.epoch >= signalEpoch &&
           (direction === 'BUY' ? candle.high >= target.value : candle.low <= target.value),
         );
-        return index >= 0 ? [{ ...target, index }] : [];
+        const visibleIndex = historyIndex - visibleStart;
+        return visibleIndex >= 0 && visibleIndex < data.length
+          ? [{ ...target, index: visibleIndex }]
+          : [];
       })
     : [];
   const candleSpacing = plotW / candleSlots;
