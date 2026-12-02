@@ -3,10 +3,10 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive,
+  UserRoundPlus, X, Archive, Newspaper,
 } from 'lucide-react';
 
-export type View = 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
+export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
 
 type NavItem = { id: View; label: string; mobileLabel?: string; icon: typeof LayoutDashboard; adminOnly?: boolean };
 
@@ -28,6 +28,7 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { id: 'connections', label: 'Connect Deriv Account', icon: Cable },
   ] },
   { title: 'Markets & analysis', items: [
+    { id: 'news', label: 'News Intelligence', icon: Newspaper },
     { id: 'exchange-markets', label: 'Exchange Markets', icon: BarChart3 },
   ] },
   { title: 'Trading intelligence', items: [
