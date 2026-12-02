@@ -1,35 +1,58 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, WifiOff } from 'lucide-react';
 import { AuthScreen } from '@/components/AuthScreen';
 import { PendingApproval } from '@/components/PendingApproval';
+import { UplineRequired } from '@/components/UplineRequired';
 import { IndependentTradingTerminal } from '@/components/IndependentTradingTerminal';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { signOut } from '@/lib/auth';
 import { activateMemberReferral, getMemberReferralProfile } from '@/lib/independentApi';
 
+type NetworkState = 'checking' | 'assigned' | 'required' | 'error';
+
 export function AuthGate() {
   const { ready, session, isAdmin, isApproved, accessError, accessErrorMessage, isPasswordRecovery, isEmailConfirmed } = useAuthSession();
+  const [networkState, setNetworkState] = useState<NetworkState>('checking');
+  const [networkError, setNetworkError] = useState('');
+  const [networkRetry, setNetworkRetry] = useState(0);
 
   useEffect(() => {
-    if (!session || !isApproved || isAdmin) return;
-    const referralCode = window.localStorage.getItem('supertech-referral-code');
-    if (!referralCode) return;
+    if (!session || !isApproved || isAdmin) {
+      setNetworkState('assigned');
+      return;
+    }
     let active = true;
+    setNetworkState('checking');
+    setNetworkError('');
+    const referralCode = window.localStorage.getItem('supertech-referral-code');
     void getMemberReferralProfile()
       .then(async profile => {
         if (!active) return;
         if (profile.assigned) {
           window.localStorage.removeItem('supertech-referral-code');
+          setNetworkState('assigned');
+          return;
+        }
+        if (!referralCode) {
+          setNetworkState('required');
           return;
         }
         const activated = await activateMemberReferral(referralCode);
-        if (active && activated.assigned) window.localStorage.removeItem('supertech-referral-code');
+        if (!active) return;
+        if (activated.assigned) {
+          window.localStorage.removeItem('supertech-referral-code');
+          setNetworkState('assigned');
+        } else {
+          setNetworkState('required');
+        }
       })
       .catch(error => {
-        console.warn('Referral attribution is awaiting the Appwrite network service:', error);
+        if (!active) return;
+        setNetworkError(error instanceof Error ? error.message : 'The member network service is unavailable.');
+        setNetworkState('error');
       });
     return () => { active = false; };
-  }, [session?.user.id, isApproved, isAdmin]);
+  }, [session?.user.id, isApproved, isAdmin, networkRetry]);
 
   useEffect(() => {
     const handler = () => { void signOut(); };
@@ -43,5 +66,8 @@ export function AuthGate() {
   if (accessError) return <div className="flex min-h-screen items-center justify-center bg-[#070b13] px-4 text-slate-100"><div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0c1420] p-6 text-center shadow-2xl"><WifiOff className="mx-auto mb-3 h-8 w-8 text-amber-300" /><h1 className="text-xl font-semibold">We couldn't verify your account</h1><p className="mt-2 text-sm leading-6 text-slate-400">{accessErrorMessage || 'Check your connection and confirm that this website is registered as a Web platform in Appwrite. Your account has not been changed.'}</p><button onClick={() => window.location.reload()} className="mt-5 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950">Retry</button></div></div>;
   if (!session) return <AuthScreen />;
   if (!isApproved) return <PendingApproval />;
+  if (!isAdmin && networkState === 'checking') return <div className="flex min-h-screen items-center justify-center bg-canvas text-ink"><div className="flex items-center gap-3 text-sm text-ink-2"><Loader2 className="h-5 w-5 animate-spin text-accent" /> Verifying your member network…</div></div>;
+  if (!isAdmin && networkState === 'error') return <div className="flex min-h-screen items-center justify-center bg-canvas px-4 text-ink"><div className="w-full max-w-md rounded-2xl border border-line/15 bg-surface/[.04] p-6 text-center"><WifiOff className="mx-auto mb-3 h-8 w-8 text-amber-400" /><h1 className="text-xl font-semibold">We couldn't verify your team</h1><p className="mt-2 text-sm leading-6 text-ink-2">{networkError}</p><button onClick={() => setNetworkRetry(value => value + 1)} className="mt-5 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-canvas">Try again</button></div></div>;
+  if (!isAdmin && networkState === 'required') return <UplineRequired onActivated={() => setNetworkState('assigned')} />;
   return <IndependentTradingTerminal email={session.user.email} userId={session.user.id} isAdmin={isAdmin} />;
 }
