@@ -89,9 +89,11 @@ export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Pr
   if (!response.ok) throw new Error(`Binance recent trades unavailable for ${symbol}: ${response.status}`);
   const rows: unknown = await response.json();
   if (!Array.isArray(rows)) throw new Error(`Binance returned invalid recent trades for ${symbol}`);
-  return rows.flatMap((row: any) => {
-    const epoch = Math.floor(Number(row.T) / 1000);
-    const price = Number(row.p);
+  return rows.flatMap((row: unknown) => {
+    if (typeof row !== 'object' || row === null) return [];
+    const trade = row as Record<string, unknown>;
+    const epoch = Math.floor(Number(trade.T) / 1000);
+    const price = Number(trade.p);
     return Number.isFinite(epoch) && Number.isFinite(price) ? [{ epoch, price }] : [];
   });
 }
