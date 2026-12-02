@@ -200,3 +200,19 @@ export function getAdminMembers(): Promise<{ members: AdminMember[] }> {
 export function setAdminMemberStatus(userId: string, status: "approved" | "pending" | "suspended"): Promise<{ updated: boolean; userId: string; status: string }> {
   return authenticatedRequest('/api/admin/members', { method: 'PATCH', body: JSON.stringify({ userId, status }) });
 }
+
+
+export type CompanyPaymentAddress = {
+  configured: boolean;
+  receivingAddress: string | null;
+  updatedAt: string | null;
+};
+export function getCompanyPaymentAddress(): Promise<CompanyPaymentAddress> {
+  return authenticatedRequest<CompanyPaymentAddress>('/api/company/payment-address');
+}
+export function saveCompanyPaymentAddress(receivingAddress: string): Promise<{ saved: boolean; configured: boolean; receivingAddress: string; updatedAt: string }> {
+  return authenticatedRequest('/api/company/payment-address', {
+    method: 'PUT',
+    body: JSON.stringify({ receivingAddress }),
+  });
+}
