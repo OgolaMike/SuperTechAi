@@ -14,7 +14,8 @@ const TOPICS: Record<string, string> = {
 function json(data: unknown, status = 200, cache = 'private, no-store') {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache, 'x-content-type-options': 'nosniff' } });
 }
-async function explainWithAI(items: NewsItem[], apiKey: string, model: string) {
+type NewsAnalysis = { marketSummary: string; articles: Array<{ id: string; explanation: string; impact: string; confidence: string; affectedAssets: string[]; tradingBias: string; catalysts: string[]; riskNote: string }> };
+async function explainWithAI(items: NewsItem[], apiKey: string, model: string): Promise<NewsAnalysis> {
   const input = items.slice(0, 12).map((item) => ({ id: item.id, headline: item.title, source: item.source, publishedAt: item.publishedAt }));
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -33,7 +34,14 @@ async function explainWithAI(items: NewsItem[], apiKey: string, model: string) {
   const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   const content = payload.choices?.[0]?.message?.content;
   if (!content) throw new Error('AI analysis returned no explanation.');
-  return JSON.parse(content) as { marketSummary?: string; articles?: Array<{ id: string; explanation: string; impact: string; confidence: string; affectedAssets: string[]; tradingBias: string; catalysts: string[]; riskNote: string }> };
+  const parsed = JSON.parse(content) as Partial<NewsAnalysis>;
+  if (typeof parsed.marketSummary !== 'string' || !Array.isArray(parsed.articles)) throw new Error('AI analysis returned an incomplete response.');
+  return { marketSummary: parsed.marketSummary.slice(0, 1200), articles: parsed.articles.filter((entry) => entry && typeof entry.id === 'string').map((entry) => ({
+    id: entry.id, explanation: String(entry.explanation || '').slice(0, 900), impact: String(entry.impact || 'neutral'),
+    confidence: String(entry.confidence || 'low'), affectedAssets: Array.isArray(entry.affectedAssets) ? entry.affectedAssets.slice(0, 6).map(String) : [],
+    tradingBias: String(entry.tradingBias || 'WAIT'), catalysts: Array.isArray(entry.catalysts) ? entry.catalysts.slice(0, 4).map(String) : [],
+    riskNote: String(entry.riskNote || 'Headline-based analysis; confirm the full source and live market response.').slice(0, 400),
+  })) };
 }
 function fallbackExplanation(items: NewsItem[]) {
   const articles = items.map((item) => ({
@@ -43,7 +51,7 @@ function fallbackExplanation(items: NewsItem[]) {
     catalysts: ['Verify the full report', 'Check price reaction and market liquidity'],
     riskNote: 'Headline-only assessment. No directional edge is established.',
   }));
-  return { marketSummary: 'News is collected from public reporting. AI analysis is not configured, so the feed is showing a cautious headline-only assessment. Configure OPENAI_API_KEY on the Pages Function to enable AI explanations.', articles };
+  return { marketSummary: 'News is collected from public reporting. AI analysis is not configured, so the feed is showing a cautious headline-only assessment. Configure OPENAI_API_KEY on the Pages Function to enable AI explanations.', articles } as NewsAnalysis;
 }
 export const onRequestGet: PagesFunction<NewsEnv> = async ({ request, env }) => {
   const url = new URL(request.url);
@@ -127,7 +135,7 @@ export const onRequestGet: PagesFunction<NewsEnv> = async ({ request, env }) => 
     return [{ id: crypto.randomUUID(), title: article.title.slice(0, 320), url: parsed.href, publishedAt: date, source: (article.domain || parsed.hostname).slice(0, 120), country: (article.sourcecountry || '').slice(0, 80), image: article.socialimage?.startsWith('https://') ? article.socialimage : null, category: topic }];
   }).slice(0, 25);
 
-  let analysis = fallbackExplanation(items);
+  let analysis: NewsAnalysis = fallbackExplanation(items);
   let aiAvailable = false;
   if (env.OPENAI_API_KEY && items.length) {
     try {
