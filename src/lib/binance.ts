@@ -80,6 +80,22 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
     [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite));
 }
 
+export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Promise<Array<{ epoch: number; price: number }>> {
+  const upstreamUrl = `${REST_BASE}/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=${Math.min(1000, Math.max(100, limit))}`;
+  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Binance recent trades unavailable for ${symbol}: ${response.status}`);
+  const rows: unknown = await response.json();
+  if (!Array.isArray(rows)) throw new Error(`Binance returned invalid recent trades for ${symbol}`);
+  return rows.flatMap((row: any) => {
+    const epoch = Math.floor(Number(row.T) / 1000);
+    const price = Number(row.p);
+    return Number.isFinite(epoch) && Number.isFinite(price) ? [{ epoch, price }] : [];
+  });
+}
+
 export class BinanceTradeStream {
   private socket: WebSocket | null = null;
 
