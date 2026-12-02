@@ -720,7 +720,7 @@ export default {
         if (!response.ok) return json({ error: "membership_status_unavailable" }, 503, cors);
         const profile = await response.json() as { user_id?: string; onboarding_status?: string };
         if (profile.user_id !== account.$id) return json({ error: "membership_profile_ownership_mismatch" }, 403, cors);
-        const isAdmin = (env.APPWRITE_ADMIN_USER_IDS || "").split(",").map(v => v.trim()).includes(account.$id);
+        const isAdmin = isConfiguredAdmin(account, env);
         const status = isAdmin ? "approved" : (["approved", "suspended"].includes(profile.onboarding_status || "") ? profile.onboarding_status! : "pending");
         return json({ status, approved: status === "approved", isAdmin }, 200, cors);
       } catch { return json({ error: "membership_status_unavailable" }, 503, cors); }
@@ -761,10 +761,25 @@ export default {
           }
           return json({ updated: true, userId, status, approvedBy: actor.$id }, 200, cors);
         }
-        const usersResponse = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/users?limit=100`, { headers });
-        if (!usersResponse.ok) return json({ error: "member_directory_unavailable" }, 503, cors);
-        const payload = await usersResponse.json() as { users?: Array<{ $id: string; email: string; name?: string; emailVerification: boolean; registration: string; accessedAt?: string }> };
-        const members = await Promise.all((payload.users || []).map(async user => {
+        const users: Array<{ $id: string; email: string; name?: string; emailVerification: boolean; registration: string; accessedAt?: string }> = [];
+        let cursorAfter = "";
+        let pageCount = 0;
+        while (pageCount < 100) {
+          const query = new URLSearchParams({ limit: "100" });
+          if (cursorAfter) query.set("cursorAfter", cursorAfter);
+          const usersResponse = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/users?${query.toString()}`, { headers });
+          if (!usersResponse.ok) return json({ error: "member_directory_unavailable" }, 503, cors);
+          const payload = await usersResponse.json() as { users?: Array<{ $id: string; email: string; name?: string; emailVerification: boolean; registration: string; accessedAt?: string }> };
+          const page = payload.users || [];
+          users.push(...page);
+          if (page.length < 100) break;
+          const nextCursor = page[page.length - 1]?.$id;
+          if (!nextCursor || nextCursor === cursorAfter) return json({ error: "member_directory_pagination_failed" }, 503, cors);
+          cursorAfter = nextCursor;
+          pageCount++;
+        }
+        if (pageCount === 100) return json({ error: "member_directory_limit_reached" }, 503, cors);
+        const members = await Promise.all(users.map(async user => {
           const response = await fetch(`${root}/${encodeURIComponent(user.$id)}`, { headers });
           let status = "pending";
           if (response.ok) {
