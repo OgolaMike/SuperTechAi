@@ -1,4 +1,4 @@
-import { isStale, OFFICIAL_OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
+import { isStale, OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
 import { getAiPatternScore, type SignalLearningModel } from './aiLearning';
 import type { Direction, SignalLevels } from './signals';
 
