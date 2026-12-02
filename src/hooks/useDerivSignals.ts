@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol } from '@/lib/deriv';
-import { BinanceStream, fetchBinanceCandles, loadBinanceAssets } from '@/lib/binance';
+import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol, type MarketTick } from '@/lib/deriv';
+import { BinanceStream, fetchBinanceCandles, fetchBinanceTrades, loadBinanceAssets } from '@/lib/binance';
+import { aggregateTicksToCandles, SecondsCandleAggregator } from '@/lib/secondsCandles';
 import {
   TIMEFRAMES,
   NATIVE_TIMEFRAME_GRANULARITIES,
@@ -109,6 +110,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   useEffect(() => {
     const client = new DerivClient();
     const binanceStream = new BinanceStream();
+    const secondAggregator = new SecondsCandleAggregator();
     let derivAssets: Asset[] = [];
     let binanceAssets: Asset[] = [];
     let derivLoaded = false;
@@ -273,6 +275,31 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       }
     };
 
+    const hydrateSecondsHistory = (symbol: string, ticks: MarketTick[]) => {
+      for (const granularity of [10, 15, 30]) {
+        const candles = aggregateTicksToCandles(ticks, granularity);
+        candlesRef.current[symbol] ??= {};
+        candlesRef.current[symbol][granularity] = candles;
+        pendingChartUpdatesRef.current[symbol] ??= {};
+        pendingChartUpdatesRef.current[symbol][granularity] = candles;
+        const confirmedEpoch = latestConfirmedEpoch(candles, granularity, Math.floor(Date.now() / 1000));
+        if (confirmedEpoch !== null) computedConfirmedRef.current[`${symbol}:${granularity}`] = confirmedEpoch;
+        recompute(symbol, granularity);
+      }
+      if (ticks.length > 0) {
+        const latestTick = ticks[ticks.length - 1];
+        pendingPricesRef.current[symbol] = latestTick.price;
+        pendingLastTickRef.current = latestTick.epoch;
+      }
+    };
+
+    const applyTick = (tick: MarketTick) => {
+      if (!tick.symbol || !watchedRef.current.has(tick.symbol)) return;
+      for (const update of secondAggregator.ingest(tick)) {
+        applyCandle(tick.symbol, update.granularity, update.candle);
+      }
+    };
+
     const unsubStatus = client.onStatus((nextStatus, detail) => {
       setStatus({ status: nextStatus, detail });
     });
@@ -303,6 +330,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
                   if (confirmedEpoch !== null) computedConfirmedRef.current[`${symbol}:${M30_GRANULARITY}`] = confirmedEpoch;
                   recompute(symbol, M30_GRANULARITY);
                 }),
+            );
+            const selectedSecondTimeframeTasks = currentAssets.map((symbol) => () =>
+              client.subscribeTicks(symbol, 5000).then((ticks) => hydrateSecondsHistory(symbol, ticks)),
             );
             const selectedHigherTimeframeTasks = currentAssets.flatMap((symbol) =>
               NATIVE_TIMEFRAMES.filter((timeframe) => timeframe.granularity !== M30_GRANULARITY).map((timeframe) => () =>
@@ -347,6 +377,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             return client.staggerSubscriptions([
               ...selectedM30Tasks,
               ...selectedHigherTimeframeTasks,
+              ...selectedSecondTimeframeTasks,
             ]).then(() => {
               derivLoaded = true;
               markLoaded();
@@ -364,6 +395,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     const unsubOhlc = client.onOhlc(({ granularity, candle }) => {
       applyCandle(candle.symbol ?? '', granularity, candle);
     });
+    const unsubTick = client.onTick(applyTick);
 
     // Binance spot is an additional public market-data source. Its assets use
     // the same 13 timeframe calculations and state model as Deriv assets.
@@ -396,7 +428,18 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       // Load selected Binance assets first so the rest of the dashboard becomes usable quickly.
       await runTasksInBatches(loadMarketTasks(selectedMarkets), 8);
       if (stopped) return;
-      binanceStream.start(allMarkets.map((asset) => asset.symbol), NATIVE_TIMEFRAMES, (granularity, candle) => applyCandle(candle.symbol ?? '', granularity, candle));
+      await runTasksInBatches(selectedMarkets.map((asset) => async () => {
+        const ticks = await fetchBinanceTrades(asset.symbol, 1000);
+        if (!stopped) hydrateSecondsHistory(asset.symbol, ticks);
+      }), 8);
+      if (stopped) return;
+      binanceStream.start(
+        allMarkets.map((asset) => asset.symbol),
+        NATIVE_TIMEFRAMES,
+        (granularity, candle) => applyCandle(candle.symbol ?? '', granularity, candle),
+        selectedMarkets.map((asset) => asset.symbol),
+        applyTick,
+      );
       binanceLoaded = true;
       markLoaded();
       // Continue filling the all-market Super Signal scan without blocking the dashboard.
@@ -415,6 +458,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       unsubStatus();
       unsubOpen();
       unsubOhlc();
+      unsubTick();
       if (priceFlushTimerRef.current) clearTimeout(priceFlushTimerRef.current);
       if (chartFlushTimerRef.current) clearTimeout(chartFlushTimerRef.current);
       priceFlushTimerRef.current = null;
