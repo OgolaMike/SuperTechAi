@@ -141,7 +141,7 @@ export async function handleReferralRequest(request: Request, env: Env, account:
       queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "team_owner_id", values: [current.team_owner_id] }));
       const directUrl = new URL(endpoint(env));
       directUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "sponsor_user_id", values: [account.$id] }));
-      directUrl.searchParams.set("limit", "1");
+      directUrl.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [1] }));
       const [directResponse, allMembers] = await Promise.all([
         fetch(directUrl, { headers: headers(env) }),
         (async () => {
@@ -149,8 +149,8 @@ export async function handleReferralRequest(request: Request, env: Env, account:
           let total = 0;
           for (let offset = 0; offset < 5000; offset += 100) {
             const page = new URL(queryUrl);
-            page.searchParams.set("limit", "100");
-            page.searchParams.set("offset", String(offset));
+            page.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [100] }));
+            page.searchParams.append("queries[]", JSON.stringify({ method: "offset", values: [offset] }));
             const response = await fetch(page, { headers: headers(env) });
             if (!response.ok) throw new Error("network_read_failed");
             const result = await response.json() as { rows?: NetworkRow[]; total?: number };
