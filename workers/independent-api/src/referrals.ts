@@ -47,6 +47,10 @@ async function createRow(env: Env, rowId: string, data: Omit<NetworkRow, "$id">)
     method: "POST", headers: headers(env),
     body: JSON.stringify({ rowId, data, permissions: [] }),
   });
+  if (response.status === 409) {
+    const existing = await getRow(env, rowId);
+    if (existing) return existing;
+  }
   if (!response.ok) throw new Error("network_member_create_failed");
   return await response.json() as NetworkRow;
 }
@@ -84,7 +88,7 @@ export async function handleCompanyOwnerRequest(request: Request, env: Env): Pro
     });
     if (!userResponse.ok) return json({ error: "owner_account_not_found" }, 404);
     const user = await userResponse.json() as { $id: string; email: string; emailVerification?: boolean; status?: boolean };
-    if (user.$id !== userId || !user.emailVerification || user.status === false) {
+    if (user.$id !== userId || user.emailVerification !== true || user.status !== true) {
       return json({ error: "owner_account_must_be_verified_and_active" }, 400);
     }
     const row = await createRow(env, userId, {
@@ -137,20 +141,34 @@ export async function handleReferralRequest(request: Request, env: Env, account:
       queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "team_owner_id", values: [current.team_owner_id] }));
       const directUrl = new URL(endpoint(env));
       directUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "sponsor_user_id", values: [account.$id] }));
-      const [response, directResponse] = await Promise.all([
-        fetch(queryUrl, { headers: headers(env) }),
+      directUrl.searchParams.set("limit", "1");
+      const [directResponse, allMembers] = await Promise.all([
         fetch(directUrl, { headers: headers(env) }),
+        (async () => {
+          const collected: NetworkRow[] = [];
+          let total = 0;
+          for (let offset = 0; offset < 5000; offset += 100) {
+            const page = new URL(queryUrl);
+            page.searchParams.set("limit", "100");
+            page.searchParams.set("offset", String(offset));
+            const response = await fetch(page, { headers: headers(env) });
+            if (!response.ok) throw new Error("network_read_failed");
+            const result = await response.json() as { rows?: NetworkRow[]; total?: number };
+            const rows = (result.rows || []).filter(row => row.team_owner_id === current.team_owner_id);
+            collected.push(...rows);
+            total = result.total ?? collected.length;
+            if (!rows.length || collected.length >= total) break;
+          }
+          return { rows: collected, total };
+        })(),
       ]);
-      if (!response.ok || !directResponse.ok) return json({ error: "network_read_failed" }, 503);
-      const [result, directResult] = await Promise.all([
-        response.json() as Promise<{ rows?: NetworkRow[]; total?: number }>,
-        directResponse.json() as Promise<{ total?: number }>,
-      ]);
-      const members = (result.rows || []).filter((row) => row.team_owner_id === current.team_owner_id);
+      if (!directResponse.ok) return json({ error: "network_read_failed" }, 503);
+      const directResult = await directResponse.json() as { total?: number };
+      const members = allMembers.rows;
       return json({
         teamOwnerId: current.team_owner_id,
         directCount: directResult.total ?? 0,
-        teamCount: result.total ?? members.length,
+        teamCount: Math.max(0, allMembers.total - (members.some(row => row.role === "owner") ? 1 : 0)),
         members: members.map((row) => ({
           memberId: row.user_id,
           sponsorId: row.sponsor_user_id,
