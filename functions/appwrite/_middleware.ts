@@ -10,7 +10,7 @@ const APPWRITE_PROJECT = '6b06de46003dde834eb6';
 export async function onRequest({ request }: PagesContext): Promise<Response> {
   const incoming = new URL(request.url);
   const upstream = new URL(APPWRITE_ORIGIN);
-  upstream.pathname = '/v1' + incoming.pathname.replace(/^\\/appwrite(?=\\/|$)/, '');
+  upstream.pathname = '/v1' + incoming.pathname.replace(/^\/appwrite(?=\/|$)/, '');
   upstream.search = incoming.search;
 
   const headers = new Headers(request.headers);
