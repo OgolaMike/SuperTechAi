@@ -254,3 +254,10 @@ export type IndependentCommission = { id: string; type: string; level: number | 
 export function getIndependentCommissions(): Promise<{ commissions: IndependentCommission[] }> {
   return authenticatedRequest('/api/finance/commissions');
 }
+
+export function provisionCompanyOwner(userId: string): Promise<{ ownerCreated: boolean; teamOwnerId: string; referralCode: string }> {
+  return authenticatedRequest('/api/company/owners', {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+}
