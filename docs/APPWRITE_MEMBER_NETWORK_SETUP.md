@@ -80,9 +80,9 @@ curl -X POST "https://supertechai-independent-api.mikedavid45.workers.dev/api/co
   -d '{"userId":"VERIFIED_OWNER_APPWRITE_USER_ID"}'
 ```
 
-The endpoint checks the company token, confirms the Appwrite account exists and is email-verified, then creates the owner root row. The response contains the new owner's opaque referral code. The owner signs in and can share their generated referral link from Account.
+The browser Company Account action uses the signed-in Genesis Appwrite identity; the terminal fallback checks the company token. Both paths confirm the Appwrite account exists, is email-verified and active, then create the owner root row. The response contains the new owner's opaque referral code. The owner signs in and can share their generated referral link from Account.
 
-Never call this endpoint from the browser. Never expose the Genesis token to an owner or ordinary member.
+Never expose the Genesis token to a browser, owner or ordinary member. The browser Company Account action uses the signed-in Genesis Appwrite JWT instead.
 
 ## 4. Member onboarding
 
