@@ -180,11 +180,10 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   // Detect zones from the original timeframe feed, not chart-adjusted candles.
   // A dashboard chart must only show the break/retest zone that agrees with its active signal.
   // Never let a newer opposite-direction setup override the displayed BUY or SELL.
-  const breakRetestZones = direction
-    ? getLatestBreakRetestZones(breakRetestCandles?.length ? breakRetestCandles : candles, granularity)
-        .filter((zone) => zone.direction === direction)
-        .slice(0, 1)
-    : [];
+  const breakRetestZones = getLatestBreakRetestZones(
+    breakRetestCandles?.length ? breakRetestCandles : candles,
+    granularity,
+  ).filter((zone) => !direction || zone.direction === direction).slice(0, 1);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
 
@@ -347,8 +346,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none"><rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height} rx="3" fill={zone.color} fillOpacity="0.14" stroke={zone.color} strokeWidth="2" /><text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 8)} y={Math.max(PAD.top + 15, zone.top - 7)} fill={zone.color} fontSize="12" fontWeight="800">{zone.direction === 'BUY' ? 'BROKEN RESISTANCE → SUPPORT' : 'BROKEN SUPPORT → RESISTANCE'} · {((zone.zoneLow + zone.zoneHigh) / 2).toFixed(digits)}</text></g>)}
-
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
           {lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
@@ -371,6 +368,19 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth="0.8" />
             </g>;
           })}
+
+          {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
+            <rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height}
+              rx="3" fill={zone.color} fillOpacity="0.24" stroke={zone.color} strokeWidth="3" strokeDasharray="9 3" />
+            <rect x={zone.startX + 5} y={Math.max(PAD.top + 4, zone.top + 4)} width="118" height="22" rx="4" fill={zone.color} fillOpacity="0.95" />
+            <text x={zone.startX + 12} y={Math.max(PAD.top + 19, zone.top + 19)} fill="#07111f" fontSize="12" fontWeight="900">
+              {zone.direction} · BREAK / RETEST
+            </text>
+            <text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 132)} y={Math.max(PAD.top + 19, zone.top + 19)}
+              fill={zone.color} fontSize="12" fontWeight="900">
+              {((zone.zoneLow + zone.zoneHigh) / 2).toFixed(digits)}
+            </text>
+          </g>)}
 
           {signalIndex >= 0 && direction && <g>
             <line x1={transitionX} x2={transitionX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={direction === 'BUY' ? '#93c5fd' : '#fda4af'} strokeWidth="2" strokeDasharray="5 6" />
