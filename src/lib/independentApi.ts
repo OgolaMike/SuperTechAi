@@ -216,3 +216,41 @@ export function saveCompanyPaymentAddress(receivingAddress: string): Promise<{ s
     body: JSON.stringify({ receivingAddress }),
   });
 }
+
+
+export type MemberReferralProfile = {
+  assigned: boolean;
+  referralCode?: string;
+  sponsorUserId?: string;
+  teamOwnerId?: string;
+  role?: 'member' | 'owner';
+  status?: string;
+  reason?: string;
+};
+export type MemberNetwork = {
+  teamOwnerId: string;
+  directCount: number;
+  teamCount: number;
+  members: Array<{ memberId: string; sponsorId: string; role: string; joinedAt: string }>;
+};
+export function getMemberReferralProfile(): Promise<MemberReferralProfile> {
+  return authenticatedRequest('/api/referrals/me');
+}
+export function activateMemberReferral(referralCode: string): Promise<MemberReferralProfile> {
+  return authenticatedRequest('/api/referrals/activate', {
+    method: 'POST',
+    body: JSON.stringify({ referralCode }),
+  });
+}
+export function getMemberNetwork(): Promise<MemberNetwork> {
+  return authenticatedRequest('/api/referrals/network');
+}
+
+export type IndependentLedgerEntry = { id: string; type: string; direction: 'debit' | 'credit'; amount: number; currency: string; referenceId: string; createdAt: string };
+export function getIndependentFinancialLedger(): Promise<{ entries: IndependentLedgerEntry[] }> {
+  return authenticatedRequest('/api/finance/ledger');
+}
+export type IndependentCommission = { id: string; type: string; level: number | null; amount: number; currency: string; status: string; sourceUserId: string; referenceId: string; createdAt: string };
+export function getIndependentCommissions(): Promise<{ commissions: IndependentCommission[] }> {
+  return authenticatedRequest('/api/finance/commissions');
+}
