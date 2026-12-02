@@ -56,7 +56,7 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { id: 'governance', label: 'Owners Centre', icon: Gavel, adminOnly: true },
     { id: 'marketing', label: 'Marketing Studio', icon: Megaphone, adminOnly: true },
     { id: 'finance', label: 'Finance Admin', icon: Landmark, adminOnly: true },
-    { id: 'admin', label: 'Members', icon: Users, adminOnly: true },
+    { id: 'admin', label: 'Member approvals', icon: Users, adminOnly: true },
   ] },
 ];
 
