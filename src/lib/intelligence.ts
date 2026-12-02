@@ -1,4 +1,4 @@
-import { isStale, TIMEFRAMES, type Asset, type TfState } from './sma';
+import { isStale, OFFICIAL_OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
 import type { Direction, SignalLevels } from './signals';
 
 export type Bias = 'Bullish' | 'Bearish' | 'Neutral' | 'No data';
@@ -34,7 +34,7 @@ export type SuperSignal = {
 };
 
 const PRIMARY_LABEL = 'H4';
-const INTELLIGENCE_TIMEFRAMES = TIMEFRAMES;
+const INTELLIGENCE_OFFICIAL_TIMEFRAMES = OFFICIAL_TIMEFRAMES;
 const FRESH_PRIMARY_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
 const SMA_PERIOD = 20;
@@ -122,13 +122,13 @@ function evaluateSymbol(
   states: Record<number, TfState>,
   nowEpoch: number,
 ): SuperSignal | null {
-  const readings = INTELLIGENCE_TIMEFRAMES.map((timeframe) => {
+  const readings = INTELLIGENCE_OFFICIAL_TIMEFRAMES.map((timeframe) => {
     const state = states[timeframe.granularity];
     const bias = state && !isStale(state, nowEpoch) ? biasOf(state) : ('No data' as Bias);
     return { label: timeframe.label, valid: bias !== 'No data', bias };
   });
 
-  const primaryState = states[INTELLIGENCE_TIMEFRAMES.find((tf) => tf.label === PRIMARY_LABEL)!.granularity];
+  const primaryState = states[INTELLIGENCE_OFFICIAL_TIMEFRAMES.find((tf) => tf.label === PRIMARY_LABEL)!.granularity];
   const signal = primaryState?.latestSignal;
   if (!signal || signal.outcome.closed) return null;
   if (nowEpoch - signal.signalEpoch > FRESH_PRIMARY_CANDLES * primaryState.granularity) return null;
@@ -142,7 +142,7 @@ function evaluateSymbol(
   // Keep H4 authoritative. Entry requires at least eight of twelve supporting frames and no opposing timeframe read.
   if (supportingReads.length !== 12 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
 
-  const confirmations = INTELLIGENCE_TIMEFRAMES.map((timeframe) => {
+  const confirmations = INTELLIGENCE_OFFICIAL_TIMEFRAMES.map((timeframe) => {
     const state = states[timeframe.granularity];
     return {
       label: timeframe.label,
@@ -180,7 +180,7 @@ function evaluateSymbol(
     levels,
     dailyBias,
     agreeing: supportingAligned + 1,
-    validReads: INTELLIGENCE_TIMEFRAMES.length,
+    validReads: INTELLIGENCE_OFFICIAL_TIMEFRAMES.length,
     reads: readings.map((reading) => ({
       label: reading.label,
       bias: reading.bias,
