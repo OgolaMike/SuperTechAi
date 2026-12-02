@@ -80,6 +80,37 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
     [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite));
 }
 
+export class BinanceTradeStream {
+  private socket: WebSocket | null = null;
+
+  start(symbols: string[], onTrade: (symbol: string, epoch: number, price: number) => void): void {
+    this.stop();
+    if (symbols.length === 0) return;
+    const streams = symbols.map((symbol) => `${symbol.toLowerCase()}@aggTrade`);
+    this.socket = new WebSocket(STREAM_BASE + streams.join('/'));
+    this.socket.onmessage = (event) => {
+      try {
+        const message = JSON.parse(String(event.data));
+        const trade = message?.data;
+        if (trade?.e !== 'aggTrade' || typeof trade.s !== 'string') return;
+        const epoch = Math.floor(Number(trade.T) / 1000);
+        const price = Number(trade.p);
+        if (Number.isFinite(epoch) && Number.isFinite(price)) onTrade(trade.s, epoch, price);
+      } catch {
+        // Ignore malformed public trade messages.
+      }
+    };
+  }
+
+  stop(): void {
+    if (this.socket) {
+      this.socket.onmessage = null;
+      this.socket.close();
+      this.socket = null;
+    }
+  }
+}
+
 export class BinanceStream {
   private socket: WebSocket | null = null;
 
