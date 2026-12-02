@@ -280,6 +280,8 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         const candles = aggregateTicksToCandles(ticks, granularity);
         candlesRef.current[symbol] ??= {};
         candlesRef.current[symbol][granularity] = candles;
+        const latestCandle = candles[candles.length - 1];
+        if (latestCandle) secondAggregator.seed(symbol, granularity, latestCandle);
         pendingChartUpdatesRef.current[symbol] ??= {};
         pendingChartUpdatesRef.current[symbol][granularity] = candles;
         const confirmedEpoch = latestConfirmedEpoch(candles, granularity, Math.floor(Date.now() / 1000));
