@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol, type MarketTick } from '@/lib/deriv';
 import { BinanceStream, fetchBinanceCandles, fetchBinanceTrades, loadBinanceAssets } from '@/lib/binance';
-import { aggregateTicksToCandles, SecondsCandleAggregator } from '@/lib/secondsCandles';
+import { aggregateTicksToCandles, SECOND_TIMEFRAME_GRANULARITIES, SecondsCandleAggregator } from '@/lib/secondsCandles';
 import {
   TIMEFRAMES,
   NATIVE_TIMEFRAME_GRANULARITIES,
@@ -276,7 +276,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     };
 
     const hydrateSecondsHistory = (symbol: string, ticks: MarketTick[]) => {
-      for (const granularity of [10, 15, 30]) {
+      for (const granularity of SECOND_TIMEFRAME_GRANULARITIES) {
         const candles = aggregateTicksToCandles(ticks, granularity);
         candlesRef.current[symbol] ??= {};
         candlesRef.current[symbol][granularity] = candles;
