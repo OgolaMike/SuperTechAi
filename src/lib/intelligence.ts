@@ -40,7 +40,7 @@ const NEUTRAL_BAND = 0.1;
 const SMA_PERIOD = 20;
 
 // H4 owns the signal. Supporting frames contribute confirmation, never a competing direction.
-const MIN_SUPPORTING_ALIGNMENT = 8;
+const MIN_SUPPORTING_ALIGNMENT = Math.ceil((INTELLIGENCE_TIMEFRAMES.length - 1) * (2 / 3));
 const CLASSIFICATION_RANK: Record<Classification, number> = {
   'Strong alignment': 0,
   'Moderate alignment': 1,
@@ -139,8 +139,8 @@ function evaluateSymbol(
   const supportingAligned = supportingReads.filter((reading) => reading.valid && reading.bias === expected).length;
   const anyTimeframeOpposes = supportingReads.some((reading) => reading.valid && reading.bias !== 'Neutral' && reading.bias !== expected);
 
-  // Keep H4 authoritative. Entry requires at least eight of twelve supporting frames and no opposing timeframe read.
-  if (supportingReads.length !== 12 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
+  // Keep H4 authoritative. At least two-thirds of supporting frames must align, with no opposing read.
+  if (supportingReads.length !== INTELLIGENCE_TIMEFRAMES.length - 1 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
 
   const confirmations = INTELLIGENCE_TIMEFRAMES.map((timeframe) => {
     const state = states[timeframe.granularity];
@@ -165,7 +165,7 @@ function evaluateSymbol(
   const agreeing = supportingAligned + primaryAligned;
   const gradePercent = Math.round((agreeing / INTELLIGENCE_TIMEFRAMES.length) * 100);
 
-  const classification: Classification = supportingAligned >= 10 ? 'Strong alignment' : 'Moderate alignment';
+  const classification: Classification = supportingAligned >= Math.ceil(supportingReads.length * 0.8) ? 'Strong alignment' : 'Moderate alignment';
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
     `H4 generated the primary ${direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
