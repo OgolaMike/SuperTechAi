@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertTriangle, Clock3, ExternalLink, Newspaper, RefreshCw, Sparkles } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AlertTriangle, Clock3, ExternalLink, Newspaper, RefreshCw, Sparkles } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 type NewsArticle = {
@@ -123,7 +124,7 @@ export function NewsIntelligence() {
   );
 }
 
-function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return <div className="rounded-xl border border-line/10 bg-surface/[0.03] p-4"><div className="flex items-center gap-2 text-accent">{icon}<span className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{label}</span></div><p className="mt-2 text-xl font-semibold text-ink">{value}</p></div>;
 }
 function formatAge(value: string) {
