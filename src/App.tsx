@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BrainCircuit, ShieldCheck } from 'lucide-react';
 const PersonalAIExperience = lazy(() => import('@/components/PersonalAIExperience').then((module) => ({ default: module.PersonalAIExperience })));
+const NewsIntelligence = lazy(() => import('@/components/NewsIntelligence').then((module) => ({ default: module.NewsIntelligence })));
 const AnalysisPanel = lazy(() => import('@/components/AnalysisPanel').then((module) => ({ default: module.AnalysisPanel })));
 const MarketingStudio = lazy(() => import('@/components/MarketingStudio').then((module) => ({ default: module.MarketingStudio })));
 const SuperTechAcademy = lazy(() => import('@/components/SuperTechAcademy').then((module) => ({ default: module.SuperTechAcademy })));
@@ -209,6 +210,8 @@ function App() {
         {view === 'academy' && <SuperTechAcademy isAdmin={isAdmin} />}
 
         {view === 'analysis' && <AnalysisPanel assets={assets} states={states} prices={prices} superSignals={superSignals} pendingOrderIdeas={pendingOrderIdeas} loaded={loaded} nowEpoch={now} initialSymbol={selectedSymbols[0]} />}
+
+        {view === 'news' && <NewsIntelligence />}
 
         {view === 'personal-ai' && <PersonalAIExperience signalsCount={views.length} monitoredAssets={selectedSymbols} signalContext={views.filter((item) => !item.signal.outcome.closed).slice(0, 12).map((item) => ({ symbol: item.symbol, timeframe: item.timeframe, direction: item.signal.direction, signalEpoch: item.signal.signalEpoch, status: item.signal.outcome.status, entry: item.signal.levels.entry, stopLoss: item.signal.levels.stopLoss, tp1: item.signal.levels.tp1, tp2: item.signal.levels.tp2, tp3: item.signal.levels.tp3 }))} />}
 
