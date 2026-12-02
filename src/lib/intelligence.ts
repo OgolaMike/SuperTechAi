@@ -139,8 +139,8 @@ function evaluateSymbol(
   const supportingAligned = supportingReads.filter((reading) => reading.valid && reading.bias === expected).length;
   const anyTimeframeOpposes = supportingReads.some((reading) => reading.valid && reading.bias !== 'Neutral' && reading.bias !== expected);
 
-  // Keep H4 authoritative. Entry requires at least eight of twelve supporting frames and no opposing timeframe read.
-  if (supportingReads.length !== 12 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
+  // Keep H4 authoritative. Require at least eight of the nine M30-to-W1 supporting frames and no opposing read.
+  if (supportingReads.length !== INTELLIGENCE_TIMEFRAMES.length - 1 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
 
   const confirmations = INTELLIGENCE_TIMEFRAMES.map((timeframe) => {
     const state = states[timeframe.granularity];
@@ -161,16 +161,15 @@ function evaluateSymbol(
   );
   const confirmationTimeframe = latestConfirmation.label;
   const confirmationEpoch = latestConfirmation.epoch;
-  const primaryAligned = readings.find((reading) => reading.label === PRIMARY_LABEL)?.bias === expected ? 1 : 0;
-  const agreeing = supportingAligned + primaryAligned;
+  const agreeing = supportingAligned + 1;
   const gradePercent = Math.round((agreeing / INTELLIGENCE_TIMEFRAMES.length) * 100);
 
-  const classification: Classification = supportingAligned >= 10 ? 'Strong alignment' : 'Moderate alignment';
+  const classification: Classification = supportingAligned >= MIN_SUPPORTING_ALIGNMENT ? 'Strong alignment' : 'Moderate alignment';
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
     `H4 generated the primary ${direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
-    `${agreeing} of 13 timeframes confirm H4; no timeframe is pointing against the direction; neutral readings are not counted as confirmations.`,
-    `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${agreeing}/13 confluence score (${gradePercent}%).`,
+    `${supportingAligned} of ${supportingReads.length} supporting timeframes confirm H4; no timeframe is pointing against the direction; the remaining frames are neutral.`,
+    `${agreeing} of ${INTELLIGENCE_TIMEFRAMES.length} timeframes confirm H4, giving this signal a ${gradePercent}% support grade.`,
   ].join(' ');
 
   return {
