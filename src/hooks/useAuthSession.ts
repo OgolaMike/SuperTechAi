@@ -83,6 +83,7 @@ export function useAuthSession(): AuthState {
 
     try {
       const user = await appwriteAccount.get();
+      // A stale or expired Appwrite session may yield an empty account payload; treat it as signed out.
       if (!user || typeof user !== 'object' || !user.$id) {
         await appwriteAccount.signOut().catch(() => undefined);
         setState({ ...emptyState, ready: true });
