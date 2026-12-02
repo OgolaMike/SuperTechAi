@@ -42,7 +42,8 @@ function withCors(response: Response, cors: HeadersInit): Response {
 }
 
 function corsHeaders(origin: string, allowedOrigin: string): HeadersInit {
-  if (!origin || origin !== allowedOrigin) return {};
+  const allowedOrigins = allowedOrigin.split(",").map(value => value.trim()).filter(Boolean);
+  if (!origin || !allowedOrigins.includes(origin)) return {};
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, PUT, PATCH, OPTIONS",
