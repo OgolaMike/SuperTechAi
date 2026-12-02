@@ -102,7 +102,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
       ) : unifiedOnly ? (
         <div className="space-y-3">
           <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />
-          <p className="text-xs text-ink-3">This timeframe contributes to the single unified decision. It does not issue a separate dashboard trade instruction.</p>
+          <p className="text-xs text-ink-3">{tf.granularity < 60 ? 'Fast live chart only. This interval does not change the 13-timeframe signal calculations.' : 'This timeframe contributes to the single unified decision. It does not issue a separate dashboard trade instruction.'}</p>
         </div>
       ) : tf.granularity === 86400 && marketClosed ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/15 px-4 py-8 text-center"><div className="text-base font-semibold text-ink-2">Market closed</div><div className="text-sm text-ink-3">This market is closed for the weekend. Signals will update when it reopens.</div></div>
