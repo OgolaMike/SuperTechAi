@@ -6,3 +6,8 @@ import { proxyAppwriteRequest } from '../../../_shared/appwriteProxy';
 export async function onRequest({ request }: { request: Request }): Promise<Response> {
   return proxyAppwriteRequest(request);
 }
+
+// Explicit method handler makes POST dispatch unambiguous on Pages.
+export async function onRequestPost({ request }: { request: Request }): Promise<Response> {
+  return proxyAppwriteRequest(request);
+}
