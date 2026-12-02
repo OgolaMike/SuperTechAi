@@ -1,4 +1,4 @@
-import { proxyAppwriteRequest } from '../../../_shared/appwriteProxy';
+import { proxyAppwriteRequest } from '../../_shared/appwriteProxy';
 
 // Explicit route for GET /appwrite/account.
 // This endpoint is used immediately after email/password session creation.
