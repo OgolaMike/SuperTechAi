@@ -47,7 +47,11 @@ export function NewsIntelligence() {
       setError(err instanceof Error ? err.message : 'News Intelligence could not load right now.');
     } finally { setLoading(false); setRefreshing(false); }
   }, [category]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const interval = window.setInterval(() => { void load(true); }, 5 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [load]);
   const visibleArticles = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return feed?.articles ?? [];
