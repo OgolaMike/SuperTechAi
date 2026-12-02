@@ -111,13 +111,21 @@ jobs:
           grep -qi '^x-supertech-worker-runtime: pages-advanced-mode' /tmp/appwrite-worker-health-headers.txt
           test "$HEALTH_CODE" = "200"
 
-          SESSION_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-session-headers.txt -o /tmp/appwrite-session.json -w '%{http_code}' \
+          set +e
+          SESSION_CODE=$(curl -sS --max-time 30 -D /tmp/appwrite-session-headers.txt -o /tmp/appwrite-session.json -w '%{http_code}' \
             -X POST "$BASE/account/sessions/email" \
             -H 'Content-Type: application/json' \
             -H 'X-Appwrite-Project: 6b06de46003dde834eb6' \
             --data '{"email":"route-smoke-test@example.invalid","password":"NotARealPassword123!"}')
+          SESSION_CURL_EXIT=$?
+          set -e
+          echo "Appwrite email-session curl exit: $SESSION_CURL_EXIT; HTTP: ${SESSION_CODE:-none}"
+          echo "Response headers:"
+          cat /tmp/appwrite-session-headers.txt 2>/dev/null || true
+          echo "Response body:"
+          cat /tmp/appwrite-session.json 2>/dev/null || true
+          test "$SESSION_CURL_EXIT" = "0"
           echo "Appwrite email-session route returned HTTP $SESSION_CODE"
-          grep -iE '^(HTTP/|x-supertech-appwrite-|allow:|server:)' /tmp/appwrite-session-headers.txt || true
           grep -qi '^x-supertech-appwrite-proxy: pages-worker' /tmp/appwrite-session-headers.txt
           grep -qi '^x-supertech-appwrite-upstream-status:' /tmp/appwrite-session-headers.txt
           test "$SESSION_CODE" != "405"
