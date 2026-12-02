@@ -179,7 +179,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const data = history.slice(visibleStart);
   // Match Break & Retest detection exactly: use the original timeframe candles,
   // not chart-adjusted candles with a projected live price.
-  const breakRetestZones = getLatestBreakRetestZones(breakRetestCandles?.length ? breakRetestCandles : history, granularity);
+  // Display only the newest confirmed setup for this market/timeframe, using the exact same detector and raw candles as Break & Retest.
+  const breakRetestZones = getLatestBreakRetestZones(breakRetestCandles?.length ? breakRetestCandles : history, granularity).slice(0, 1);
   // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
   const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
 
@@ -226,7 +227,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     const startX = breakIndex < 0 ? PAD.left : x(breakIndex);
     const top = y(zone.zoneHigh);
     const bottom = y(zone.zoneLow);
-    return { ...zone, startX, top, height: Math.max(3, bottom - top), color: zone.direction === 'BUY' ? '#22c55e' : '#f59e0b' };
+    return { ...zone, startX, top, height: Math.max(3, bottom - top), color: zone.direction === 'BUY' ? '#34d399' : '#fb7185' };
   });
 
   const linePath = (key: 'mean' | 'upper' | 'lower') => stats
@@ -340,7 +341,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none"><rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height} rx="3" fill={zone.color} fillOpacity="0.14" stroke={zone.color} strokeWidth="2" /><text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 8)} y={Math.max(PAD.top + 15, zone.top - 7)} fill={zone.direction === 'BUY' ? '#86efac' : '#fcd34d'} fontSize="12" fontWeight="800">{zone.direction === 'BUY' ? 'BROKEN RESISTANCE → SUPPORT' : 'BROKEN SUPPORT → RESISTANCE'} · {((zone.zoneLow + zone.zoneHigh) / 2).toFixed(digits)}</text></g>)}
+          {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none"><rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height} rx="3" fill={zone.color} fillOpacity="0.14" stroke={zone.color} strokeWidth="2" /><text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 8)} y={Math.max(PAD.top + 15, zone.top - 7)} fill={zone.color} fontSize="12" fontWeight="800">{zone.direction === 'BUY' ? 'BROKEN RESISTANCE → SUPPORT' : 'BROKEN SUPPORT → RESISTANCE'} · {((zone.zoneLow + zone.zoneHigh) / 2).toFixed(digits)}</text></g>)}
 
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
