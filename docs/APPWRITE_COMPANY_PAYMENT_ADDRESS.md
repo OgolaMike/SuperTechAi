@@ -10,7 +10,7 @@ The official membership-payment receiving address is owned by the Company accoun
 - The row ID is fixed to `company-payment-address`; permissions are set to an empty array so clients cannot write directly.
 - The address is validated for TRON Base58 address shape. This is input validation, not proof of wallet ownership or proof of a payment.
 
-## Appwrite setup
+## Appwrite setup\n\nProvision the private table from a trusted environment using the server API key:\n\n```sh\nAPPWRITE_API_KEY=<server-key> npm run provision:company-settings\n```\n\nThe provisioner is idempotent and creates the table and required columns only; it does not set a wallet address or modify any member records.
 
 Create a TablesDB table in database `6b06e4d900325c304d98` and set its ID as Worker variable `COMPANY_SETTINGS_TABLE_ID`.
 
