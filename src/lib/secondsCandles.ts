@@ -11,7 +11,8 @@ export type SecondCandleUpdate = {
 export function aggregateTicksToCandles(ticks: MarketTick[], granularity: number): Candle[] {
   if (!Number.isInteger(granularity) || granularity <= 0) return [];
   const buckets = new Map<number, Candle>();
-  for (const tick of ticks) {
+  const orderedTicks = [...ticks].sort((a, b) => a.epoch - b.epoch);
+  for (const tick of orderedTicks) {
     if (!tick.symbol || !Number.isFinite(tick.epoch) || !Number.isFinite(tick.price)) continue;
     const epoch = Math.floor(tick.epoch / granularity) * granularity;
     const previous = buckets.get(epoch);
@@ -37,6 +38,10 @@ export function aggregateTicksToCandles(ticks: MarketTick[], granularity: number
 /** Maintains the current 10s/15s/30s candle for each live symbol. */
 export class SecondsCandleAggregator {
   private current = new Map<string, Candle>();
+
+  seed(symbol: string, granularity: number, candle: Candle): void {
+    this.current.set(`${symbol}:${granularity}`, candle);
+  }
 
   ingest(tick: MarketTick): SecondCandleUpdate[] {
     if (!tick.symbol || !Number.isFinite(tick.epoch) || !Number.isFinite(tick.price)) return [];
