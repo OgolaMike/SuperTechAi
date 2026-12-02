@@ -12,6 +12,9 @@ export type Timeframe = {
 const CHART_HISTORY_CANDLES = 1440;
 
 export const TIMEFRAMES: Timeframe[] = [
+  { granularity: 10, label: '10s', role: 'Ultra-short live price action', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 15, label: '15s', role: 'Ultra-short live price action', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 30, label: '30s', role: 'Ultra-short live price action', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 60, label: 'M1', role: 'Fast independent entry analysis', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 300, label: 'M5', role: 'Short-term independent confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 900, label: 'M15', role: 'Intraday setup and confirmation', candleCount: CHART_HISTORY_CANDLES },
