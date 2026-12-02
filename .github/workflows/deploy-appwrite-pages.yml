@@ -93,4 +93,26 @@ jobs:
           grep -q '/assets/' /tmp/appwrite-pages.html
           echo "Appwrite edition published and application shell verified at $URL"
 
+      - name: Smoke-test Appwrite authentication routes
+        run: |
+          set -euo pipefail
+          BASE="https://main.supertechai.pages.dev/appwrite"
+          SESSION_CODE=$(curl -sS --max-time 20 -o /tmp/appwrite-session.json -w '%{http_code}' \
+            -X POST "$BASE/account/sessions/email" \
+            -H 'Content-Type: application/json' \
+            -H 'X-Appwrite-Project: 6b06de46003dde834eb6' \
+            --data '{"email":"route-smoke-test@example.invalid","password":"NotARealPassword123!"}')
+          echo "Appwrite email-session route returned HTTP $SESSION_CODE"
+          cat /tmp/appwrite-session.json
+          test "$SESSION_CODE" != "405"
+          test "${SESSION_CODE:0:1}" != "5"
+
+          ACCOUNT_CODE=$(curl -sS --max-time 20 -o /tmp/appwrite-account.json -w '%{http_code}' \
+            "$BASE/account" \
+            -H 'X-Appwrite-Project: 6b06de46003dde834eb6')
+          echo "Appwrite account route returned HTTP $ACCOUNT_CODE"
+          cat /tmp/appwrite-account.json
+          test "$ACCOUNT_CODE" != "405"
+          test "${ACCOUNT_CODE:0:1}" != "5"
+
 # Appwrite release target: branch appwrite-membership-approval -> Pages project supertechai -> main.supertechai.pages.dev.
