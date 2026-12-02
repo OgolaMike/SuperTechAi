@@ -17,7 +17,7 @@ This setup applies only to the independent Appwrite deployment. It does not chan
 
 In Appwrite Console, open database `6b06e4d900325c304d98` and create a TablesDB table with ID `member_network`.
 
-Create these columns (all required unless marked optional):
+You can create the table and schema manually as below, or run the idempotent provisioner from a trusted environment with the Appwrite server key:\n\n```sh\nAPPWRITE_API_KEY=\u003cserver-key\u003e npm run provision:member-network\n```\n\nThe script creates only the private table, columns and indexes; it does not create or modify member rows.\n\nCreate these columns (all required unless marked optional):
 
 | Column | Type | Required |
 |---|---|---|
