@@ -59,11 +59,14 @@ jobs:
           VITE_APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
           VITE_INDEPENDENT_API_URL: https://supertechai-independent-api.mikedavid45.workers.dev
 
-      - name: Verify Pages Functions routing configuration
+      - name: Verify Cloudflare Pages Advanced Mode worker
         run: |
           set -euo pipefail
+          test -s dist/_worker.js
           test -f dist/_routes.json
-          node --input-type=module -e "import fs from 'node:fs'; const routes=JSON.parse(fs.readFileSync('dist/_routes.json','utf8')); if (!routes.include?.includes('/appwrite') || !routes.include?.includes('/appwrite/*')) throw new Error('Appwrite routes are not included in dist/_routes.json'); console.log('Verified dist/_routes.json includes Appwrite routes')"
+          grep -q "pages-worker" dist/_worker.js
+          node --check dist/_worker.js
+          node --input-type=module -e "import fs from 'node:fs'; const routes=JSON.parse(fs.readFileSync('dist/_routes.json','utf8')); if (!routes.include?.includes('/appwrite') || !routes.include?.includes('/appwrite/*')) throw new Error('Appwrite routes are not included in dist/_routes.json'); console.log('Verified Advanced Mode worker and Appwrite routes')"
 
       - name: Require Cloudflare deployment credentials
         env:
@@ -110,7 +113,7 @@ jobs:
             --data '{"email":"route-smoke-test@example.invalid","password":"NotARealPassword123!"}')
           echo "Appwrite email-session route returned HTTP $SESSION_CODE"
           grep -iE '^(HTTP/|x-supertech-appwrite-|allow:|server:)' /tmp/appwrite-session-headers.txt || true
-          grep -qi '^x-supertech-appwrite-proxy: pages-function' /tmp/appwrite-session-headers.txt
+          grep -qi '^x-supertech-appwrite-proxy: pages-worker' /tmp/appwrite-session-headers.txt
           grep -qi '^x-supertech-appwrite-upstream-status:' /tmp/appwrite-session-headers.txt
           test "$SESSION_CODE" != "405"
           test "${SESSION_CODE:0:1}" != "5"
@@ -120,7 +123,7 @@ jobs:
             -H 'X-Appwrite-Project: 6b06de46003dde834eb6')
           echo "Appwrite account route returned HTTP $ACCOUNT_CODE"
           grep -iE '^(HTTP/|content-type:|x-supertech-appwrite-|allow:|server:)' /tmp/appwrite-account-headers.txt || true
-          grep -qi '^x-supertech-appwrite-proxy: pages-function' /tmp/appwrite-account-headers.txt
+          grep -qi '^x-supertech-appwrite-proxy: pages-worker' /tmp/appwrite-account-headers.txt
           grep -qi '^content-type: application/json' /tmp/appwrite-account-headers.txt
           test "$ACCOUNT_CODE" != "405"
           test "${ACCOUNT_CODE:0:1}" != "5"
