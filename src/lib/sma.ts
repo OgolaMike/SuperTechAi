@@ -11,7 +11,7 @@ export type Timeframe = {
 
 const CHART_HISTORY_CANDLES = 1440;
 
-export const TIMEFRAMES: Timeframe[] = [
+export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 60, label: 'M1', role: 'Fast independent entry analysis', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 300, label: 'M5', role: 'Short-term independent confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 900, label: 'M15', role: 'Intraday setup and confirmation', candleCount: CHART_HISTORY_CANDLES },
@@ -27,11 +27,16 @@ export const TIMEFRAMES: Timeframe[] = [
   { granularity: 604800, label: 'W1', role: 'Highest timeframe · weekly bias', candleCount: CHART_HISTORY_CANDLES },
 ];
 
-export const CHART_ONLY_TIMEFRAMES: Timeframe[] = [
-  { granularity: 10, label: '10s', role: 'Fast chart · display only', candleCount: 1500 },
-  { granularity: 15, label: '15s', role: 'Fast chart · display only', candleCount: 1500 },
-  { granularity: 30, label: '30s', role: 'Fast chart · display only', candleCount: 1500 },
+export const FAST_TIMEFRAMES: Timeframe[] = [
+  { granularity: 10, label: '10s', role: 'Fast independent signal and entry analysis', candleCount: 1500 },
+  { granularity: 15, label: '15s', role: 'Fast independent signal and confirmation', candleCount: 1500 },
+  { granularity: 30, label: '30s', role: 'Short-term independent signal and confirmation', candleCount: 1500 },
 ];
+
+// All 16 intervals are first-class signal timeframes. The original 13 remain
+// separately available for the established H4-led Super Signal and strategy rules.
+export const TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...OFFICIAL_TIMEFRAMES];
+export const CHART_ONLY_TIMEFRAMES = FAST_TIMEFRAMES;
 
 
 export const NATIVE_TIMEFRAME_GRANULARITIES = new Set([60, 300, 900, 1800, 3600, 14400, 28800, 86400]);
