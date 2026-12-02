@@ -3,7 +3,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
-import { TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
+import { TIMEFRAMES, CHART_ONLY_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
 import type { View } from '@/components/ViewNav';
 import type { SuperSignal } from '@/lib/intelligence';
 import { buildBreakRetestSetups, type BreakRetestSetup } from '@/lib/breakRetest';
@@ -24,6 +24,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   const [selectedTimeframe, setSelectedTimeframe] = useState('H4');
   const [showAllTimeframes, setShowAllTimeframes] = useState(false);
   const unifiedSignal = unifiedSignals.find((signal) => signal.symbol === selectedSymbols[0]) ?? null;
+  const chartTimeframes = [...CHART_ONLY_TIMEFRAMES, ...TIMEFRAMES];
   const totalSignals = unifiedSignal ? 1 : 0;
 
   const shortcuts: { label: string; detail: string; view: View; icon: typeof Compass }[] = [
@@ -102,9 +103,9 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
       {selectedSymbols.map((symbol) => {
         const asset = assetMap.get(symbol) ?? { symbol, name: symbol, fullName: symbol, digits: 4 };
         const assetStates = states[symbol] ?? {};
-        const selectedDefinition = TIMEFRAMES.find((item) => item.label === selectedTimeframe) ?? TIMEFRAMES.find((item) => item.label === 'H4') ?? TIMEFRAMES[0];
+        const selectedDefinition = chartTimeframes.find((item) => item.label === selectedTimeframe) ?? TIMEFRAMES.find((item) => item.label === 'H4') ?? TIMEFRAMES[0];
         const selectedState = assetStates[selectedDefinition.granularity] ?? emptyTfState(selectedDefinition);
-        const otherTimeframes = TIMEFRAMES.filter((item) => item.label !== selectedDefinition.label);
+        const otherTimeframes = chartTimeframes.filter((item) => item.label !== selectedDefinition.label);
         const activeDirection = selectedState.latestSignal?.direction;
         const latestBreakRetest = activeDirection
           ? buildBreakRetestSetups([asset], { [symbol]: { [selectedDefinition.granularity]: selectedState } }).find((setup) => setup.direction === activeDirection) ?? null
@@ -119,10 +120,10 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
             <div className="hud-panel rounded-2xl border border-accent/25 bg-gradient-to-br from-accent/[0.10] via-surface/[0.05] to-surface/[0.02] p-4 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Select timeframe</p><p className="mt-1 text-xs text-ink-3">Choose one view. Every timeframe keeps its own signal levels.</p></div>
-                <span className="rounded-full border border-accent/25 px-3 py-1 text-[10px] font-semibold text-accent">13 timeframes monitored</span>
+                <span className="rounded-full border border-accent/25 px-3 py-1 text-[10px] font-semibold text-accent">13 signal timeframes · 3 fast charts</span>
               </div>
               <div className="mt-4 overflow-hidden rounded-xl border border-[#293244] bg-[#111722] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_8px_24px_rgba(0,0,0,0.18)]"><div className="mb-2 flex items-center justify-between gap-2 px-1"><span className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Chart interval</span><span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-bold text-amber-200">{selectedTimeframe} selected</span></div><div className="flex snap-x gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]" role="group" aria-label={`Select ${asset.fullName} timeframe`}>
-                {TIMEFRAMES.map((timeframe) => (
+                {chartTimeframes.map((timeframe) => (
                   <button key={timeframe.granularity} type="button" onClick={() => setSelectedTimeframe(timeframe.label)} aria-pressed={selectedTimeframe === timeframe.label}
                     className={`magic-selector min-w-10 shrink-0 snap-start rounded-lg border px-3 py-2 text-xs font-bold tracking-wide transition-all duration-300 ease-out hover:-translate-y-0.5 active:scale-95 ${selectedTimeframe === timeframe.label ? 'border-amber-300/70 bg-gradient-to-b from-amber-300 to-yellow-500 text-[#111827] shadow-[0_0_16px_rgba(245,190,65,0.25)]' : 'border-transparent bg-transparent text-slate-300 hover:border-slate-500/60 hover:bg-white/[0.06] hover:text-white'}`}>{timeframe.label}</button>
                 ))}
