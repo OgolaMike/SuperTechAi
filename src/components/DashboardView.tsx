@@ -107,7 +107,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
         const otherTimeframes = TIMEFRAMES.filter((item) => item.label !== selectedDefinition.label);
         const activeDirection = selectedState.latestSignal?.direction;
         const latestBreakRetest = activeDirection
-          ? buildBreakRetestSetups([asset], { [symbol]: assetStates }).find((setup) => setup.direction === activeDirection) ?? null
+          ? buildBreakRetestSetups([asset], { [symbol]: { [selectedDefinition.granularity]: selectedState } }).find((setup) => setup.direction === activeDirection) ?? null
           : null;
         return (
           <section id={`asset-dashboard-${encodeURIComponent(symbol)}`} key={symbol} className="mt-7">
