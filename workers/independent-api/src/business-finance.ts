@@ -21,7 +21,7 @@ export async function handleBusinessFinanceRequest(request: Request, env: Env, u
       method: "equal", attribute: ledger ? "owner_user_id" : "beneficiary_user_id", values: [userId],
     }));
     query.searchParams.append("queries[]", JSON.stringify({ method: "orderDesc", attribute: "created_at" }));
-    query.searchParams.set("limit", "200");
+    query.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [200] }));
     const response = await fetch(query, { headers: headers(env) });
     if (!response.ok) return json({ error: "financial_records_unavailable" }, 503);
     const result = await response.json() as { rows?: Array<LedgerRow | CommissionRow> };
