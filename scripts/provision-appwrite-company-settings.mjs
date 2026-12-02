@@ -16,7 +16,7 @@ const headers = {
 };
 
 async function request(path, method, body) {
-  const result = await fetch(\`\${endpoint}\${path}\`, {
+  const result = await fetch(`${endpoint}${path}`, {
     method,
     headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -24,10 +24,10 @@ async function request(path, method, body) {
   if (result.ok) return result.status === 204 ? null : result.json();
   const details = await result.text();
   if (result.status === 409) return null;
-  throw new Error(\`Appwrite \${method} \${path} failed (\${result.status}): \${details}\`);
+  throw new Error(`Appwrite ${method} ${path} failed (${result.status}): ${details}`);
 }
 
-await request(\`/tablesdb/\${databaseId}/tables\`, "POST", {
+await request(`/tablesdb/${databaseId}/tables`, "POST", {
   tableId,
   name: "Company Settings",
   permissions: [],
@@ -41,9 +41,9 @@ const columns = [
   ["updated_by", 36],
 ];
 for (const [key, size] of columns) {
-  await request(\`/tablesdb/\${databaseId}/tables/\${tableId}/columns/string\`, "POST", {
+  await request(`/tablesdb/${databaseId}/tables/${tableId}/columns/string`, "POST", {
     key, size, required: true,
   });
 }
 
-console.log(\`Company settings table "\${tableId}" is ready. Worker variable COMPANY_SETTINGS_TABLE_ID=\${tableId}.\`);
+console.log(`Company settings table "${tableId}" is ready. Worker variable COMPANY_SETTINGS_TABLE_ID=${tableId}.`);
