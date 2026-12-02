@@ -121,7 +121,7 @@ export function computeSignals(
 
     signals.push({
       direction,
-      signalEpoch: confirmed[i - 1].epoch + granularity * fraction,
+      signalEpoch: Math.floor(confirmed[i - 1].epoch + granularity * fraction),
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });
