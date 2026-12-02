@@ -4,7 +4,6 @@ import type { Asset, TfState } from '@/lib/sma';
 import type { Candle } from '@/lib/deriv';
 import { buildBreakRetestSetups, type BreakRetestSetup } from '@/lib/breakRetest';
 import { formatDateTime, formatPrice } from '@/lib/sma';
-import { getLatestSupportResistance } from '@/lib/priceActionZones';
 
 type Props = {
   assets: Asset[];
@@ -128,7 +127,6 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
     return () => window.clearInterval(timer);
   }, []);
   const data = candles.slice(-60);
-  const latestLevels = getLatestSupportResistance(candles, setup.granularity);
   const latestCandle = data[data.length - 1];
   const candleCloseEpoch = latestCandle ? latestCandle.epoch + setup.granularity : 0;
   const secondsRemaining = Math.max(0, candleCloseEpoch - clockEpoch);
@@ -170,8 +168,6 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   const H = fullscreen ? 650 : 340;
   const P = { top: 28, right: 112, bottom: 34, left: 22 };
   const values = data.flatMap(c => [c.high, c.low]).concat([setup.zoneLow, setup.zoneHigh, setup.stopLoss, setup.target, setup.entry]);
-  if (latestLevels.support) values.push(latestLevels.support.low, latestLevels.support.high);
-  if (latestLevels.resistance) values.push(latestLevels.resistance.low, latestLevels.resistance.high);
   const min = Math.min(...values);
   const max = Math.max(...values);
   const range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
@@ -180,10 +176,6 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   const x = (i: number) => P.left + i / candleSlots * plotWidth;
   const y = (v: number) => P.top + (max - v) / range * (H - P.top - P.bottom);
   const body = Math.max(5, Math.min(18, (W - P.left - P.right) / data.length * 0.62));
-  const supportY = latestLevels.support ? y(latestLevels.support.high) : 0;
-  const supportHeight = latestLevels.support ? Math.max(3, y(latestLevels.support.low) - supportY) : 0;
-  const resistanceY = latestLevels.resistance ? y(latestLevels.resistance.high) : 0;
-  const resistanceHeight = latestLevels.resistance ? Math.max(3, y(latestLevels.resistance.low) - resistanceY) : 0;
   const breakIndex = Math.max(0, data.findIndex(c => c.epoch >= setup.breakEpoch));
   const confirmIndex = Math.max(0, data.findIndex(c => c.epoch >= setup.confirmationEpoch));
   const zoneX = x(breakIndex);
@@ -222,8 +214,6 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
         <linearGradient id={`zone-${setup.key.replace(/[^a-zA-Z0-9]/g,'')}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={accent} stopOpacity=".25"/><stop offset="100%" stopColor={accent} stopOpacity=".07"/></linearGradient>
       </defs>
       {grid.map((v,i)=><g key={i}><line x1={P.left} x2={W-P.right} y1={y(v)} y2={y(v)} stroke="#94a3b8" strokeOpacity=".13" strokeDasharray="3 8"/><text x={W-P.right+9} y={y(v)+4} fill="#94a3b8" fontSize="13">{fmt(v)}</text></g>)}
-      {latestLevels.resistance && <g pointerEvents="none"><rect x={P.left} y={resistanceY} width={Math.max(8,W-P.right-P.left)} height={resistanceHeight} rx="4" fill="#f59e0b" fillOpacity=".12" stroke="#fbbf24" strokeWidth="2"/><text x={P.left+8} y={Math.max(P.top+13,resistanceY-6)} fill="#fcd34d" fontSize="12" fontWeight="800">LATEST RESISTANCE · {fmt(latestLevels.resistance.price)}</text></g>}
-      {latestLevels.support && <g pointerEvents="none"><rect x={P.left} y={supportY} width={Math.max(8,W-P.right-P.left)} height={supportHeight} rx="4" fill="#22c55e" fillOpacity=".12" stroke="#4ade80" strokeWidth="2"/><text x={P.left+8} y={Math.max(P.top+13,supportY-6)} fill="#86efac" fontSize="12" fontWeight="800">LATEST SUPPORT · {fmt(latestLevels.support.price)}</text></g>}
       <rect x={zoneX} y={zoneY} width={Math.max(12,W-P.right-zoneX)} height={zoneH} fill={`url(#zone-${setup.key.replace(/[^a-zA-Z0-9]/g,'')})`} stroke={accent} strokeWidth="2" rx="3"/>
       <text x={Math.min(W-P.right-150,zoneX+8)} y={Math.max(P.top+15,zoneY-8)} fill={accent} fontSize="13" fontWeight="800">{bullish ? 'BROKEN RESISTANCE → SUPPORT' : 'BROKEN SUPPORT → RESISTANCE'}</text>
       <line x1={P.left} x2={W-P.right} y1={y(setup.stopLoss)} y2={y(setup.stopLoss)} stroke="#fb7185" strokeWidth="2" strokeDasharray="8 6"/>
