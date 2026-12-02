@@ -12,6 +12,8 @@ const FEEDS = [
   { source: "CNBC Economy", url: "https://www.cnbc.com/id/100003114/device/rss/rss.html", category: "Forex & macro" },
   { source: "Federal Reserve", url: "https://www.federalreserve.gov/feeds/press_all.xml", category: "Forex & macro" },
   { source: "European Central Bank", url: "https://www.ecb.europa.eu/rss/press.html", category: "Forex & macro" },
+  { source: "US Energy Information Administration", url: "https://www.eia.gov/rss/todayinenergy.xml", category: "Commodities" },
+  { source: "CNBC World", url: "https://www.cnbc.com/id/100727362/device/rss/rss.html", category: "Geopolitics" },
 ];
 
 type RawArticle = { title: string; url: string; source: string; publishedAt: string; summary: string; category: string };
