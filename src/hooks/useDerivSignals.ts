@@ -289,7 +289,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         recompute(symbol, granularity);
       }
       if (ticks.length > 0) {
-        const latestTick = ticks[ticks.length - 1];
+        const latestTick = ticks.reduce((latest, tick) => tick.epoch > latest.epoch ? tick : latest);
         pendingPricesRef.current[symbol] = latestTick.price;
         pendingLastTickRef.current = latestTick.epoch;
       }
