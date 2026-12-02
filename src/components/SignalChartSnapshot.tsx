@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
+import { formatLocalDate, formatLocalTime, formatLocalTimeWithSeconds } from '@/lib/localTime';
 import { Download, Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
@@ -45,7 +45,7 @@ function timeLabel(epoch: number, granularity: number) {
   const date = new Date(epoch * 1000);
   return granularity >= 86400
     ? formatLocalDate(date)
-    : formatLocalTime(date);
+    : granularity < 60 ? formatLocalTimeWithSeconds(date) : formatLocalTime(date);
 }
 
 export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, breakRetestSetup }: Props) {
@@ -124,7 +124,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
         context.fillText('Be part of the AI revolution.', 124, 74);
 
         const signalDate = signalEpoch == null ? '—' : new Date(signalEpoch * 1000);
-        const signalTimeText = signalEpoch == null ? '—' : `${formatLocalDate(signalDate)} · ${formatLocalTime(signalDate)}`;
+        const signalTimeText = signalEpoch == null ? '—' : `${formatLocalDate(signalDate)} · ${granularity < 60 ? formatLocalTimeWithSeconds(signalDate) : formatLocalTime(signalDate)}`;
         drawMeta('ASSET', `${assetName} (${symbol})`, 430, 20, 270, 72, '#f8fafc', 17);
         drawMeta('TIMEFRAME', timeframe, 712, 20, 145, 72, '#bfdbfe', 19);
         drawMeta('DIRECTION', direction ?? '—', 869, 20, 170, 72, direction === 'SELL' ? '#fb7185' : '#4ade80', 19);
