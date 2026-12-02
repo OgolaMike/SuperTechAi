@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Copy, Loader2, RefreshCw } from "lucide-react";
 import { getCompanyPaymentAddress } from "@/lib/independentApi";
 
@@ -8,13 +8,13 @@ export function CompanyPaymentAddressView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setLoading(true); setError(null);
     try { const result = await getCompanyPaymentAddress(); setAddress(result.receivingAddress); setUpdatedAt(result.updatedAt); }
     catch (e) { setError(e instanceof Error ? e.message : "Company payment details are unavailable."); }
     finally { setLoading(false); }
-  };
-  useEffect(() => { void refresh(); }, []);
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
   return (
     <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-5">
       <p className="text-xs font-semibold uppercase tracking-[.18em] text-accent">Company payment details</p>
