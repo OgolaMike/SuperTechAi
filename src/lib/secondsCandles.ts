@@ -1,12 +1,6 @@
-import type { Candle } from './deriv';
+import type { Candle, MarketTick } from './deriv';
 
 export const SECOND_TIMEFRAME_GRANULARITIES = [10, 15, 30] as const;
-
-export type MarketTick = {
-  symbol: string;
-  epoch: number;
-  price: number;
-};
 
 export type SecondCandleUpdate = {
   granularity: number;
