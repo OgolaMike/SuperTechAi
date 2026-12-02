@@ -1,3 +1,5 @@
+import { handleCompanyPaymentAddress } from "./company-payment-address";
+
 export interface Env {
   APPWRITE_ENDPOINT: string;
   APPWRITE_PROJECT_ID: string;
@@ -466,6 +468,8 @@ export default {
     }
 
     const url = new URL(request.url);
+    const companyPaymentAddressResponse = await handleCompanyPaymentAddress(request, env, cors);
+    if (companyPaymentAddressResponse) return companyPaymentAddressResponse;
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({
         ok: true,
