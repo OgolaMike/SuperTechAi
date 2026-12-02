@@ -133,7 +133,7 @@ export const onRequestGet: PagesFunction<NewsEnv> = async ({ request, env }) => 
       ? `${article.seendate.slice(0,4)}-${article.seendate.slice(4,6)}-${article.seendate.slice(6,8)}T${article.seendate.slice(8,10)}:${article.seendate.slice(10,12)}:${article.seendate.slice(12,14)}Z`
       : null;
     return [{ id: crypto.randomUUID(), title: article.title.slice(0, 320), url: parsed.href, publishedAt: date, source: (article.domain || parsed.hostname).slice(0, 120), country: (article.sourcecountry || '').slice(0, 80), image: article.socialimage?.startsWith('https://') ? article.socialimage : null, category: topic }];
-  }).slice(0, 25);
+  }).sort((left, right) => (right.publishedAt ? Date.parse(right.publishedAt) : 0) - (left.publishedAt ? Date.parse(left.publishedAt) : 0)).slice(0, 25);
 
   let analysis: NewsAnalysis = fallbackExplanation(items);
   let aiAvailable = false;
