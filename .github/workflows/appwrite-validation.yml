@@ -35,3 +35,18 @@ jobs:
         run: npm run check:independent-worker
       - name: Build production frontend
         run: npm run build
+
+      - name: Verify Appwrite Pages routes are included in the deployment
+        run: |
+          test -f functions/appwrite/account/index.ts
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const manifest = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
+          const required = ['/appwrite', '/appwrite/*', '/api/*'];
+          for (const route of required) {
+            if (!manifest.include.includes(route)) {
+              throw new Error(`Pages Functions route missing from dist/_routes.json: ${route}`);
+            }
+          }
+          console.log('Appwrite account and API routes are included in the Pages deployment.');
+          NODE
