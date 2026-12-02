@@ -319,7 +319,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
               symbols.some((item) => item.symbol === symbol),
             );
             const allSymbols = symbols.map((item) => item.symbol);
-            // Keep every discovered market eligible for background Super 13 scanning.
+            // Keep every discovered market eligible for background 16-timeframe scanning.
             watchedRef.current = new Set([...allSymbols, ...binanceAssets.map((asset) => asset.symbol)]);
             const selectedM30Tasks = currentAssets.map((symbol) => () =>
               client
