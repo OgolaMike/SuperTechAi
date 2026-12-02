@@ -12,6 +12,7 @@ export interface Env {
   APPWRITE_API_KEY?: string;
   APPWRITE_ADMIN_USER_IDS?: string;
   APPWRITE_ADMIN_EMAILS?: string;
+  COMPANY_SETTINGS_TABLE_ID?: string;
 }
 
 type AppwriteAccount = {
