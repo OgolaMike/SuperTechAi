@@ -36,7 +36,9 @@ async function request(path, method = "GET", body) {
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function list(path, key) {
-  const result = await request(path);
+  const separator = path.includes("?") ? "&" : "?";
+  const query = encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }));
+  const result = await request(path + separator + "queries[]=" + query);
   return Array.isArray(result[key]) ? result[key] : [];
 }
 async function waitFor(check, label) {
