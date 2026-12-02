@@ -105,7 +105,10 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
         const selectedDefinition = TIMEFRAMES.find((item) => item.label === selectedTimeframe) ?? TIMEFRAMES.find((item) => item.label === 'H4') ?? TIMEFRAMES[0];
         const selectedState = assetStates[selectedDefinition.granularity] ?? emptyTfState(selectedDefinition);
         const otherTimeframes = TIMEFRAMES.filter((item) => item.label !== selectedDefinition.label);
-        const latestBreakRetest = buildBreakRetestSetups([asset], { [symbol]: assetStates })[0] ?? null;
+        const activeDirection = selectedState.latestSignal?.direction;
+        const latestBreakRetest = activeDirection
+          ? buildBreakRetestSetups([asset], { [symbol]: assetStates }).find((setup) => setup.direction === activeDirection) ?? null
+          : null;
         return (
           <section id={`asset-dashboard-${encodeURIComponent(symbol)}`} key={symbol} className="mt-7">
             <div className="mb-3 flex items-center gap-3">
