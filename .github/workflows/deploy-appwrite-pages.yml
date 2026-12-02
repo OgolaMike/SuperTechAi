@@ -103,6 +103,7 @@ jobs:
             -H 'X-Appwrite-Project: 6b06de46003dde834eb6' \
             --data '{"email":"route-smoke-test@example.invalid","password":"NotARealPassword123!"}')
           echo "Appwrite email-session route returned HTTP $SESSION_CODE"
+          grep -iE '^(HTTP/|x-supertech-appwrite-|allow:|server:)' /tmp/appwrite-session-headers.txt || true
           cat /tmp/appwrite-session.json
           test "$SESSION_CODE" != "405"
           test "${SESSION_CODE:0:1}" != "5"

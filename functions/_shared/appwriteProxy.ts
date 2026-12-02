@@ -29,6 +29,10 @@ export async function proxyAppwriteRequest(request: Request): Promise<Response> 
   responseHeaders.delete('content-encoding');
   responseHeaders.delete('content-length');
   responseHeaders.set('Cache-Control', 'no-store');
+  // Diagnostic marker: distinguishes a Pages Function response from a static
+  // asset/router 405 without exposing credentials or session data.
+  responseHeaders.set('X-SuperTech-Appwrite-Proxy', 'pages-function');
+  responseHeaders.set('X-SuperTech-Appwrite-Upstream-Status', String(upstreamResponse.status));
   const cookies = upstreamResponse.headers.getSetCookie?.() ?? [];
   if (cookies.length) {
     responseHeaders.delete('set-cookie');
