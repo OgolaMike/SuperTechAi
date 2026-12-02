@@ -219,6 +219,21 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const candleSlots = Math.max(data.length - 1, 1) + RIGHT_CANDLE_SPACE;
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
+  // Mark the first visible candle that actually reaches each target after the
+  // crossover. The star is anchored to the target price on that candle's wick.
+  const targetTouchMarkers = levels && signalEpoch != null && direction
+    ? ([
+        { label: 'TP1', value: levels.tp1, color: '#4ade80' },
+        { label: 'TP2', value: levels.tp2, color: '#22c55e' },
+        { label: 'TP3', value: levels.tp3, color: '#16a34a' },
+      ] as const).flatMap((target) => {
+        const index = data.findIndex((candle) =>
+          candle.epoch >= signalEpoch &&
+          (direction === 'BUY' ? candle.high >= target.value : candle.low <= target.value),
+        );
+        return index >= 0 ? [{ ...target, index }] : [];
+      })
+    : [];
   const candleSpacing = plotW / candleSlots;
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
 
@@ -382,6 +397,15 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
               <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth="0.8" />
             </g>;
           })}
+
+          {targetTouchMarkers.map((marker) => (
+            <g key={marker.label} pointerEvents="none">
+              <text x={x(marker.index)} y={y(marker.value) - 13} textAnchor="middle"
+                fill={marker.color} stroke="#07111f" strokeWidth="2.5" paintOrder="stroke"
+                fontSize="23" fontWeight="900">★</text>
+              <title>{marker.label} first reached at {timeLabel(data[marker.index].epoch, granularity)}</title>
+            </g>
+          ))}
 
           {breakRetestSetup && breakRetestSetup.wickTouches.map((touch) => {                 const index = data.findIndex(candle => candle.epoch === touch.epoch);                 if (index < 0) return null;                 const candle = data[index];                 const bodyHigh = Math.max(candle.open, candle.close);                 const bodyLow = Math.min(candle.open, candle.close);                 const bodyTouched = bodyLow <= breakRetestSetup.zoneHigh && bodyHigh >= breakRetestSetup.zoneLow;                 const markerPrice = touch.low <= breakRetestSetup.zoneHigh && touch.low >= breakRetestSetup.zoneLow                   ? touch.low : touch.high;                 return <g key={touch.epoch}>                   <circle cx={x(index)} cy={y(markerPrice)} r="5.5" fill={bodyTouched ? "#facc15" : "#fb923c"} stroke="#fff7ed" strokeWidth="1.5" />                   <title>{bodyTouched ? "Candle body touched the retest zone" : "Wick-only touch of the retest zone"}</title>                 </g>;               })}
 
