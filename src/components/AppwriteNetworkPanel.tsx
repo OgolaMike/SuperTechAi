@@ -16,13 +16,16 @@ export function AppwriteNetworkPanel() {
   useEffect(() => { void load(); }, [load]);
 
   const levels = useMemo(() => {
-    const rows = network?.members ?? [];
-    const byId = new Map(rows.map(row => [row.memberId, row]));
+    const allRows = network?.members ?? [];
+    const rows = allRows.filter(row => row.role !== 'owner');
+    const byId = new Map(allRows.map(row => [row.memberId, row]));
     const depth = (id: string, seen = new Set<string>()): number => {
       if (seen.has(id)) return 0;
       seen.add(id);
       const row = byId.get(id);
-      if (!row || row.sponsorId === network?.teamOwnerId) return 1;
+      if (!row) return 1;
+      if (row.role === 'owner') return 0;
+      if (row.sponsorId === network?.teamOwnerId) return 1;
       return 1 + depth(row.sponsorId, seen);
     };
     return Array.from({ length: 5 }, (_, i) => ({
