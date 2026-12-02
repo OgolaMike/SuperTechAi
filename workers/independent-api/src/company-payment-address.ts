@@ -38,6 +38,41 @@ function tableUrl(env: CompanySettingsEnv): string {
   return \`\${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/\${env.APPWRITE_DATABASE_ID}/tables/\${env.COMPANY_SETTINGS_TABLE_ID}/rows\`;
 }
 
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function decodeBase58(value: string): Uint8Array | null {
+  const bytes = [0];
+  for (const character of value) {
+    const digit = BASE58_ALPHABET.indexOf(character);
+    if (digit < 0) return null;
+    let carry = digit;
+    for (let index = 0; index < bytes.length; index += 1) {
+      carry += bytes[index] * 58;
+      bytes[index] = carry & 0xff;
+      carry >>= 8;
+    }
+    while (carry > 0) {
+      bytes.push(carry & 0xff);
+      carry >>= 8;
+    }
+  }
+  let leadingZeroes = 0;
+  while (leadingZeroes < value.length && value[leadingZeroes] === "1") leadingZeroes += 1;
+  const significant = bytes.length === 1 && bytes[0] === 0 ? [] : bytes.reverse();
+  return new Uint8Array([...new Array(leadingZeroes).fill(0), ...significant]);
+}
+
+async function isValidTronAddress(value: string): Promise<boolean> {
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(value)) return false;
+  const decoded = decodeBase58(value);
+  if (!decoded || decoded.length !== 25 || decoded[0] !== 0x41) return false;
+  const payload = decoded.slice(0, 21);
+  const firstHash = await crypto.subtle.digest("SHA-256", payload);
+  const secondHash = await crypto.subtle.digest("SHA-256", firstHash);
+  const checksum = new Uint8Array(secondHash).slice(0, 4);
+  return checksum.every((byte, index) => byte === decoded[21 + index]);
+}
+
 async function readSettings(env: CompanySettingsEnv): Promise<Record<string, unknown> | null> {
   const result = await fetch(\`\${tableUrl(env)}/company-payment-address\`, {
     headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
@@ -68,7 +103,7 @@ export async function handleCompanyPaymentAddress(request: Request, env: Company
     if (!isCompanyAdmin(account, env)) return response({ error: "company_admin_required" }, 403, cors);
     const body = await request.json().catch(() => null) as { receivingAddress?: unknown } | null;
     const receivingAddress = typeof body?.receivingAddress === "string" ? body.receivingAddress.trim() : "";
-    if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(receivingAddress)) {
+    if (!(await isValidTronAddress(receivingAddress))) {
       return response({ error: "invalid_tron_address" }, 400, cors);
     }
 
