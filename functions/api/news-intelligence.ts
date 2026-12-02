@@ -63,6 +63,37 @@ export const onRequestGet: PagesFunction<NewsEnv> = async ({ request, env }) => 
     return json({ error: 'membership_verification_unavailable' }, 503);
   }
   if (!sessionCheck.ok) return json({ error: 'sign_in_required' }, 401);
+  const account = await sessionCheck.json() as { $id?: string };
+  if (!account.$id) return json({ error: 'sign_in_required' }, 401);
+
+  let jwtResponse: Response;
+  try {
+    jwtResponse = await fetch(`${APPWRITE_ENDPOINT}/account/jwts`, {
+      method: 'POST',
+      headers: { 'x-appwrite-project': projectId, cookie, 'content-type': 'application/json', accept: 'application/json' },
+      body: '{}',
+    });
+  } catch {
+    return json({ error: 'membership_verification_unavailable' }, 503);
+  }
+  if (!jwtResponse.ok) return json({ error: 'membership_verification_unavailable' }, 503);
+  const jwtPayload = await jwtResponse.json() as { jwt?: string };
+  if (!jwtPayload.jwt) return json({ error: 'membership_verification_unavailable' }, 503);
+
+  let membershipResponse: Response;
+  try {
+    membershipResponse = await fetch('https://supertechai-independent-api.mikedavid45.workers.dev/api/membership/status', {
+      headers: { authorization: `Bearer ${jwtPayload.jwt}`, accept: 'application/json' },
+      signal: AbortSignal.timeout(7000),
+    });
+  } catch {
+    return json({ error: 'membership_verification_unavailable' }, 503);
+  }
+  if (!membershipResponse.ok) return json({ error: 'membership_verification_unavailable' }, 503);
+  const membership = await membershipResponse.json() as { approved?: boolean; status?: string };
+  if (membership.approved !== true || membership.status !== 'approved') {
+    return json({ error: 'approved_membership_required' }, 403);
+  }
 
   const topic = (url.searchParams.get('topic') || 'all').toLowerCase();
   const query = TOPICS[topic] || TOPICS.all;
