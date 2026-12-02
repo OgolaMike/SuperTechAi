@@ -1,4 +1,4 @@
-import { TIMEFRAMES, type Asset, type TfState } from './sma';
+import { OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
 import type { Direction } from './signals';
 
 export type StopOrderStatus = 'WAITING' | 'ENTRY HIT' | 'TARGET HIT' | 'STOP-LOSS HIT' | 'INVALIDATED' | 'EXPIRED';
