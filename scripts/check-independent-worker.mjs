@@ -72,6 +72,8 @@ for (const [label, condition] of [
   ['Deriv account selection is restricted to the authenticated member account list', worker.includes('deriv_account_not_authorized') && worker.includes('selected_account_id: accountId')],
   ['Deriv disconnect deletes only the authenticated member grant', worker.includes('derivRow(configured, configured.DERIV_GRANTS_TABLE_ID, grantId, "DELETE")')],
   ['Deriv account connection does not enable contract execution', worker.includes('deriv_options: Boolean(configured.DERIV_CLIENT_ID') && worker.includes('executionEnabled: false')],
+  ['existing company profile keeps configured email-based admin access', worker.includes('const isAdmin = isConfiguredAdmin(account, env);')],
+  ['member approvals paginate through the Appwrite user directory', worker.includes('query.set("cursorAfter", cursorAfter)') && worker.includes('member_directory_pagination_failed') && worker.includes('member_directory_limit_reached')],
   ['production and staging allowed origins are configured', config.includes('ALLOWED_ORIGIN = "https://main.supertechai.pages.dev,https://supertechai-appwrite.pages.dev"')],
   ['origin guard checks each configured origin independently', worker.includes('allowedOrigins.includes(origin)') && worker.includes('if (origin && !originAllowed)')],
   ['preflight requests accept every configured origin', worker.includes('if (!originAllowed) return new Response(null, { status: 403 })')],
