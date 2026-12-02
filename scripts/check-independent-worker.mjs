@@ -73,6 +73,8 @@ for (const [label, condition] of [
   ['Deriv disconnect deletes only the authenticated member grant', worker.includes('derivRow(configured, configured.DERIV_GRANTS_TABLE_ID, grantId, "DELETE")')],
   ['Deriv account connection does not enable contract execution', worker.includes('deriv_options: Boolean(configured.DERIV_CLIENT_ID') && worker.includes('executionEnabled: false')],
   ['production and staging allowed origins are configured', config.includes('ALLOWED_ORIGIN = "https://main.supertechai.pages.dev,https://supertechai-appwrite.pages.dev"')],
+  ['origin guard checks each configured origin independently', worker.includes('allowedOrigins.includes(origin)') && worker.includes('if (origin && !originAllowed)')],
+  ['preflight requests accept every configured origin', worker.includes('if (!originAllowed) return new Response(null, { status: 403 })')],
   ['API key is not hard-coded in Wrangler vars', !/^APPWRITE_API_KEY\\s*=/m.test(config)],
   ['legacy Worker is not targeted', config.includes('name = "supertechai-independent-api"') && !config.includes('name = "supertechai-api"')],
 ]) {
