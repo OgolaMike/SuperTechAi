@@ -5,7 +5,7 @@ const APPWRITE_PROJECT = '6b06de46003dde834eb6';
 export async function proxyAppwriteRequest(request: Request): Promise<Response> {
   const incoming = new URL(request.url);
   const upstream = new URL(APPWRITE_ORIGIN);
-  const appwritePath = incoming.pathname.replace(/^\\/appwrite(?=\\/|$)/, '');
+  const appwritePath = incoming.pathname.replace(/^\/appwrite(?=\/|$)/, '');
   upstream.pathname = '/v1' + (appwritePath || '/');
   upstream.search = incoming.search;
 
