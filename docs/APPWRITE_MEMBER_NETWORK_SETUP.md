@@ -64,6 +64,10 @@ Do not put either secret in frontend variables, source code, or a public reposit
 
 ## 3. Introduce an owner and create a team
 
+The Genesis Company account can provision an approved, email-verified member directly from **Company Account → Membership approvals → Create team**. The Worker checks that the signed-in Appwrite account is the configured Genesis account; the browser never receives the Genesis token.
+
+For a trusted server-side fallback, the company may use the Genesis token endpoint below.
+
 1. The company directly selects and introduces the new owner.
 2. The owner creates a normal Appwrite account and verifies their email.
 3. The company obtains that account's Appwrite user ID from the trusted Appwrite Console.
