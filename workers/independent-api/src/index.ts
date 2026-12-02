@@ -454,12 +454,14 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin") || "";
+    const allowedOrigins = env.ALLOWED_ORIGIN.split(",").map(value => value.trim()).filter(Boolean);
+    const originAllowed = Boolean(origin && allowedOrigins.includes(origin));
     const cors = corsHeaders(origin, env.ALLOWED_ORIGIN);
 
-    if (origin && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+    if (origin && !originAllowed) return json({ error: "origin_not_allowed" }, 403);
 
     if (request.method === "OPTIONS") {
-      if (origin !== env.ALLOWED_ORIGIN) return new Response(null, { status: 403 });
+      if (!originAllowed) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: cors });
     }
 
