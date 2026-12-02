@@ -41,7 +41,7 @@ export type DashboardData = {
 
 function emptyTimeframes(): TimeframeStates {
   return Object.fromEntries(
-    [...TIMEFRAMES, ...CHART_ONLY_TIMEFRAMES].map((timeframe) => [timeframe.granularity, emptyTfState(timeframe)]),
+    TIMEFRAMES.map((timeframe) => [timeframe.granularity, emptyTfState(timeframe)]),
   ) as TimeframeStates;
 }
 
@@ -57,7 +57,7 @@ function toAsset(symbol: DerivSymbol): Asset {
 }
 
 function timeframeFor(granularity: number): Timeframe | undefined {
-  return [...TIMEFRAMES, ...CHART_ONLY_TIMEFRAMES].find((timeframe) => timeframe.granularity === granularity);
+  return TIMEFRAMES.find((timeframe) => timeframe.granularity === granularity);
 }
 
 function latestConfirmedEpoch(candles: Candle[], granularity: number, nowEpoch: number): number | null {
