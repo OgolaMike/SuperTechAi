@@ -1184,9 +1184,13 @@ export default {
     }
 
     if (url.pathname === "/api/company/owners" && request.method === "POST") {
-      const ownerAccount = request.headers.has("authorization") ? await authenticate(request, env) : null;
-      const companyOwnerResponse = await handleCompanyOwnerRequest(request, env, ownerAccount);
-      if (companyOwnerResponse) return withCors(companyOwnerResponse, cors);
+      try {
+        const ownerAccount = request.headers.has("authorization") ? await authenticate(request, env) : null;
+        const companyOwnerResponse = await handleCompanyOwnerRequest(request, env, ownerAccount);
+        if (companyOwnerResponse) return withCors(companyOwnerResponse, cors);
+      } catch {
+        return json({ error: "company_owner_authorization_failed" }, 503, cors);
+      }
     }
 
     if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions") {
