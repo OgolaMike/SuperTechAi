@@ -97,7 +97,7 @@ for (const [label, condition] of [
   ['company owner provisioning is protected by the Genesis secret', referrals.includes('x-genesis-token') && referrals.includes('GENESIS_ADMIN_TOKEN')],
   ['member referral attribution is resolved from an existing referral code', referrals.includes('findByCode(env, referralCode)') && referrals.includes('sponsor_user_id: sponsor.user_id') && referrals.includes('team_owner_id: sponsor.team_owner_id')],
   ['member network creation is idempotent on concurrent requests', referrals.includes('response.status === 409') && referrals.includes('getRow(env, rowId)')],
-  ['member network results are paginated', referrals.includes('page.searchParams.set("limit", "100")') && referrals.includes('page.searchParams.set("offset", String(offset))')],
+  ['member network results are paginated', referrals.includes('method: "limit", values: [100]') && referrals.includes('method: "offset", values: [offset]')],
   ['member network table binding is configured', config.includes('MEMBER_NETWORK_TABLE_ID = "member_network"')],
   ['financial ledger and commission routes require Appwrite identity', worker.includes('handleBusinessFinanceRequest') && worker.includes('const account = await authenticate(request, env)')],
   ['member financial endpoints remain read-only', businessFinance.includes('request.method !== "GET"') && !businessFinance.includes('method: "POST"')],
