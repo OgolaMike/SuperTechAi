@@ -16,7 +16,7 @@ import {
 } from '@/lib/sma';
 
 const NATIVE_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
-const SYNTHETIC_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => !NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
+const SYNTHETIC_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => timeframe.granularity >= 7200 && !NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
 const M30_GRANULARITY = 1800;
 const HOURLY_GRANULARITY = 3600;
 const DAILY_GRANULARITY = 86400;
@@ -41,7 +41,7 @@ export type DashboardData = {
 
 function emptyTimeframes(): TimeframeStates {
   return Object.fromEntries(
-    [...TIMEFRAMES, ...CHART_ONLY_TIMEFRAMES].map((timeframe) => [timeframe.granularity, emptyTfState(timeframe)]),
+    TIMEFRAMES.map((timeframe) => [timeframe.granularity, emptyTfState(timeframe)]),
   ) as TimeframeStates;
 }
 
@@ -57,7 +57,7 @@ function toAsset(symbol: DerivSymbol): Asset {
 }
 
 function timeframeFor(granularity: number): Timeframe | undefined {
-  return [...TIMEFRAMES, ...CHART_ONLY_TIMEFRAMES].find((timeframe) => timeframe.granularity === granularity);
+  return TIMEFRAMES.find((timeframe) => timeframe.granularity === granularity);
 }
 
 function latestConfirmedEpoch(candles: Candle[], granularity: number, nowEpoch: number): number | null {
@@ -262,10 +262,8 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         for (const timeframe of CHART_ONLY_TIMEFRAMES) {
           const candles = updates[timeframe.granularity];
           next[timeframe.granularity] = {
-            ...(next[timeframe.granularity] ?? emptyTfState(timeframe)),
-            candles,
+            ...computeTfState(timeframe, candles, Math.floor(Date.now() / 1000)),
             chartCandles: candles,
-            updatedEpoch: candles[candles.length - 1]?.epoch ?? null,
           };
         }
         return { ...previous, [symbol]: next };
@@ -290,6 +288,12 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
           next = [...current, { epoch: bucketEpoch, open: price, high: price, low: price, close: price, symbol }].slice(-1500);
         }
         candlesRef.current[symbol][granularity] = next;
+        const confirmedEpoch = latestConfirmedEpoch(next, granularity, Math.floor(Date.now() / 1000));
+        const computeKey = `${symbol}:${granularity}`;
+        if (confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
+          computedConfirmedRef.current[computeKey] = confirmedEpoch;
+          recompute(symbol, granularity);
+        }
         pendingSecondChartUpdatesRef.current[symbol] ??= {};
         pendingSecondChartUpdatesRef.current[symbol][granularity] = next;
       }
@@ -308,9 +312,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
                 if (!candles) continue;
                 updated[timeframe.granularity] = {
                   ...(updated[timeframe.granularity] ?? emptyTfState(timeframe)),
-                  candles,
+                  // Tick flushes refresh the live chart only. Signal candles and freshness
+                  // remain tied to the latest fully closed seconds candle.
                   chartCandles: candles,
-                  updatedEpoch: candles[candles.length - 1]?.epoch ?? null,
                 };
               }
               next[assetSymbol] = updated;

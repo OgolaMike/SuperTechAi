@@ -3,7 +3,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
-import { TIMEFRAMES, CHART_ONLY_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
+import { TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
 import type { View } from '@/components/ViewNav';
 import type { SuperSignal } from '@/lib/intelligence';
 import { buildBreakRetestSetups, type BreakRetestSetup } from '@/lib/breakRetest';
@@ -24,7 +24,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   const [selectedTimeframe, setSelectedTimeframe] = useState('H4');
   const [showAllTimeframes, setShowAllTimeframes] = useState(false);
   const unifiedSignal = unifiedSignals.find((signal) => signal.symbol === selectedSymbols[0]) ?? null;
-  const chartTimeframes = [...CHART_ONLY_TIMEFRAMES, ...TIMEFRAMES];
+  const chartTimeframes = TIMEFRAMES;
   const totalSignals = unifiedSignal ? 1 : 0;
 
   const shortcuts: { label: string; detail: string; view: View; icon: typeof Compass }[] = [
@@ -120,7 +120,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
             <div className="hud-panel rounded-2xl border border-accent/25 bg-gradient-to-br from-accent/[0.10] via-surface/[0.05] to-surface/[0.02] p-4 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Select timeframe</p><p className="mt-1 text-xs text-ink-3">Choose one view. Every timeframe keeps its own signal levels.</p></div>
-                <span className="rounded-full border border-accent/25 px-3 py-1 text-[10px] font-semibold text-accent">13 signal timeframes · 3 fast charts</span>
+                <span className="rounded-full border border-accent/25 px-3 py-1 text-[10px] font-semibold text-accent">16 signal timeframes</span>
               </div>
               <div className="mt-4 overflow-hidden rounded-xl border border-[#293244] bg-[#111722] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_8px_24px_rgba(0,0,0,0.18)]"><div className="mb-2 flex items-center justify-between gap-2 px-1"><span className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Chart interval</span><span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-bold text-amber-200">{selectedTimeframe} selected</span></div><div className="flex snap-x gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]" role="group" aria-label={`Select ${asset.fullName} timeframe`}>
                 {chartTimeframes.map((timeframe) => (

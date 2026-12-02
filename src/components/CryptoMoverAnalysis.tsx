@@ -4,7 +4,7 @@ import { SignalCard } from '@/components/SignalCard';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import { BinanceStream, fetchBinanceCandles } from '@/lib/binance';
 import type { Candle } from '@/lib/deriv';
-import { computeTfState, mergeCandle, TIMEFRAMES, type TfState, type Timeframe } from '@/lib/sma';
+import { computeTfState, mergeCandle, OFFICIAL_TIMEFRAMES, type TfState, type Timeframe } from '@/lib/sma';
 import { formatPrice } from '@/lib/sma';
 import { getLatestSupportResistance } from '@/lib/priceActionZones';
 
@@ -65,7 +65,7 @@ function describeMarket(state: TfState) {
 }
 
 export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitored, canMonitor, onMonitor, aiModel }: Props) {
-  const [timeframe, setTimeframe] = useState<Timeframe>(TIMEFRAMES.find((item) => item.label === 'M30') ?? TIMEFRAMES[2]);
+  const [timeframe, setTimeframe] = useState<Timeframe>(OFFICIAL_TIMEFRAMES.find((item) => item.label === 'M30') ?? OFFICIAL_TIMEFRAMES[2]);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -166,10 +166,10 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
           <label className="flex items-center gap-2 text-xs text-ink-2">
             <span>Timeframe</span>
             <select value={timeframe.granularity} onChange={(event) => {
-              const next = TIMEFRAMES.find((item) => item.granularity === Number(event.target.value));
+              const next = OFFICIAL_TIMEFRAMES.find((item) => item.granularity === Number(event.target.value));
               if (next) setTimeframe(next);
             }} className="rounded-lg border border-line/15 bg-canvas px-3 py-2 text-ink">
-              {TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}
+              {OFFICIAL_TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}
             </select>
           </label>
           {isMonitored ? (

@@ -1,4 +1,4 @@
-import { isStale, TIMEFRAMES, type Asset, type TfState } from './sma';
+import { isStale, OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
 import { getAiPatternScore, type SignalLearningModel } from './aiLearning';
 import type { Direction, SignalLevels } from './signals';
 
@@ -47,7 +47,7 @@ function makeLevels(direction: Direction, entry: number, deviation: number): Pic
 /**
  * Creates pending-order ideas from the official 13-timeframe analysis set.
  * The primary trigger is always a confirmed M30 signal; no sub-M30 timing frames are used. It never
- * requests or uses any timeframe outside TIMEFRAMES and never places an order.
+ * requests or uses any timeframe outside OFFICIAL_TIMEFRAMES and never places an order.
  */
 export function buildPendingOrderIdeas(
   assets: Asset[],
@@ -63,12 +63,12 @@ export function buildPendingOrderIdeas(
     const currentPrice = prices[asset.symbol];
     if (!states || currentPrice == null || !Number.isFinite(currentPrice)) continue;
 
-    const readings = TIMEFRAMES.map((timeframe) => {
+    const readings = OFFICIAL_TIMEFRAMES.map((timeframe) => {
       const state = states[timeframe.granularity];
       if (!state || isStale(state, nowEpoch)) return null;
       return { label: timeframe.label, bias: timeframeBias(state) };
     });
-    if (readings.length !== TIMEFRAMES.length || readings.some((read) => read == null || read.bias == null)) continue;
+    if (readings.length !== OFFICIAL_TIMEFRAMES.length || readings.some((read) => read == null || read.bias == null)) continue;
 
     const directionRead = readings.find((read) => read?.label === 'H4');
     const direction = directionRead?.bias === 'BUY' || directionRead?.bias === 'SELL' ? directionRead.bias : null;

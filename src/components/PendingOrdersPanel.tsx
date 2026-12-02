@@ -5,7 +5,7 @@ import { LevelList } from '@/components/SignalParts';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
 import type { SignalLearningModel } from '@/lib/aiLearning';
-import { TIMEFRAMES, type Asset } from '@/lib/sma';
+import { OFFICIAL_TIMEFRAMES, type Asset } from '@/lib/sma';
 import { formatDateTime, formatPrice } from '@/lib/sma';
 
 const STORAGE_KEY = 'supertech-price-action-pending-history-v2';
@@ -23,7 +23,7 @@ function loadTrackedOrders(): StopOrderIdea[] {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
     return Array.isArray(stored) ? stored.filter((order: StopOrderIdea) =>
-      TIMEFRAMES.some((timeframe) => timeframe.granularity === order.granularity && timeframe.label === order.timeframeLabel) &&
+      OFFICIAL_TIMEFRAMES.some((timeframe) => timeframe.granularity === order.granularity && timeframe.label === order.timeframeLabel) &&
       (order.patternType === 'TRIPLE BOTTOM' || order.patternType === 'TRIPLE TOP') &&
       Number.isFinite(order.entry) && Number.isFinite(order.stopLoss) && Number.isFinite(order.takeProfit)) : [];
   } catch { return []; }
