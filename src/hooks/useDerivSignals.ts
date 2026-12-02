@@ -336,6 +336,10 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             const selectedSecondTimeframeTasks = currentAssets.map((symbol) => () =>
               client.subscribeTicks(symbol, 5000).then((ticks) => hydrateSecondsHistory(symbol, ticks)),
             );
+            const selectedSet = new Set(currentAssets);
+            const backgroundSecondTimeframeTasks = allSymbols
+              .filter((symbol) => !selectedSet.has(symbol))
+              .map((symbol) => () => client.subscribeTicks(symbol, 5000).then((ticks) => hydrateSecondsHistory(symbol, ticks)));
             const selectedHigherTimeframeTasks = currentAssets.flatMap((symbol) =>
               NATIVE_TIMEFRAMES.filter((timeframe) => timeframe.granularity !== M30_GRANULARITY).map((timeframe) => () =>
                 client
@@ -352,7 +356,6 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
                   }),
               ),
             );
-            const selectedSet = new Set(currentAssets);
             const backgroundSymbols = allSymbols.filter((symbol) => !selectedSet.has(symbol));
             // Load H1 across the whole market universe first: the watchlist ROC and
             // daily movers depend on hourly history. Previously each symbol queued
@@ -383,8 +386,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             ]).then(() => {
               derivLoaded = true;
               markLoaded();
-              // Complete the same ten-timeframe scan for every unselected Deriv market.
-              // Selected assets retain their prioritised feeds above.
+              // Keep second-based confluence available across the market universe too.
+              if (backgroundSecondTimeframeTasks.length > 0) void client.staggerSubscriptions(backgroundSecondTimeframeTasks);
+              // Complete the higher-timeframe scan in the background; selected feeds remain prioritised.
               if (backgroundMarketTasks.length > 0) void client.staggerSubscriptions(backgroundMarketTasks);
             });
           })
@@ -400,7 +404,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     const unsubTick = client.onTick(applyTick);
 
     // Binance spot is an additional public market-data source. Its assets use
-    // the same 13 timeframe calculations and state model as Deriv assets.
+    // the same 16 timeframe calculations and state model as Deriv assets.
     void loadBinanceAssets().then(async (markets) => {
       if (stopped) return;
       binanceAssets = markets.map((market) => ({
@@ -430,22 +434,24 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       // Load selected Binance assets first so the rest of the dashboard becomes usable quickly.
       await runTasksInBatches(loadMarketTasks(selectedMarkets), 8);
       if (stopped) return;
-      await runTasksInBatches(selectedMarkets.map((asset) => async () => {
+      const loadSecondTradeHistory = (markets: Asset[]) => markets.map((asset) => async () => {
         const ticks = await fetchBinanceTrades(asset.symbol, 1000);
         if (!stopped) hydrateSecondsHistory(asset.symbol, ticks);
-      }), 8);
+      });
+      await runTasksInBatches(loadSecondTradeHistory(selectedMarkets), 8);
       if (stopped) return;
       binanceStream.start(
         allMarkets.map((asset) => asset.symbol),
         NATIVE_TIMEFRAMES,
         (granularity, candle) => applyCandle(candle.symbol ?? '', granularity, candle),
-        selectedMarkets.map((asset) => asset.symbol),
+        allMarkets.map((asset) => asset.symbol),
         applyTick,
       );
       binanceLoaded = true;
       markLoaded();
       // Continue filling the all-market Super Signal scan without blocking the dashboard.
       void runTasksInBatches(loadMarketTasks(backgroundMarkets), 8);
+      void runTasksInBatches(loadSecondTradeHistory(backgroundMarkets), 8);
     }).catch((error: Error) => {
       if (stopped) return;
       binanceLoaded = true;
