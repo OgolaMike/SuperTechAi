@@ -90,6 +90,7 @@ export async function fetchBinanceTrades(symbol: string, limit = 1000): Promise<
 
 export class BinanceStream {
   private socket: WebSocket | null = null;
+  private tradeSockets: WebSocket[] = [];
 
   start(symbols: string[], timeframes: Timeframe[], onCandle: (granularity: number, candle: Candle) => void, tradeSymbols: string[] = [], onTick?: (tick: MarketTick) => void): void {
     this.stop();
@@ -98,18 +99,12 @@ export class BinanceStream {
     const streams = symbols.flatMap((symbol) => timeframes.map((timeframe) => {
       const interval = INTERVALS[timeframe.granularity];
       return `${symbol.toLowerCase()}@kline_${interval}`;
-    })).concat(tradeSymbols.map((symbol) => `${symbol.toLowerCase()}@trade`));
+    }));
     this.socket = new WebSocket(STREAM_BASE + streams.join('/'));
     this.socket.onmessage = (event) => {
       try {
         const message = JSON.parse(String(event.data));
         const data = message?.data;
-        if (data?.e === 'trade' && onTick && typeof data.s === 'string') {
-          const epoch = Math.floor(Number(data.T) / 1000);
-          const price = Number(data.p);
-          if (Number.isFinite(epoch) && Number.isFinite(price)) onTick({ symbol: data.s, epoch, price });
-          return;
-        }
         const kline = data?.k;
         if (!kline || typeof data.s !== 'string' || typeof kline.i !== 'string') return;
         const granularity = intervals.get(kline.i);
@@ -123,9 +118,36 @@ export class BinanceStream {
         // Ignore malformed public stream messages.
       }
     };
+
+    // Keep trade subscriptions in small batches so the combined-stream URL
+    // remains short and the existing kline stream stays unchanged.
+    if (onTick && tradeSymbols.length > 0) {
+      for (let index = 0; index < tradeSymbols.length; index += 25) {
+        const batch = tradeSymbols.slice(index, index + 25);
+        const tradeSocket = new WebSocket(STREAM_BASE + batch.map((symbol) => `${symbol.toLowerCase()}@trade`).join('/'));
+        this.tradeSockets.push(tradeSocket);
+        tradeSocket.onmessage = (event) => {
+          try {
+            const message = JSON.parse(String(event.data));
+            const data = message?.data;
+            if (data?.e !== 'trade' || typeof data.s !== 'string') return;
+            const epoch = Math.floor(Number(data.T) / 1000);
+            const price = Number(data.p);
+            if (Number.isFinite(epoch) && Number.isFinite(price)) onTick({ symbol: data.s, epoch, price });
+          } catch {
+            // Ignore malformed public trade messages.
+          }
+        };
+      }
+    }
   }
 
   stop(): void {
+    for (const tradeSocket of this.tradeSockets) {
+      tradeSocket.onmessage = null;
+      tradeSocket.close();
+    }
+    this.tradeSockets = [];
     if (this.socket) {
       this.socket.onmessage = null;
       this.socket.close();
