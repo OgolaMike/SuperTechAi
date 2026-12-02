@@ -65,7 +65,7 @@ function describeMarket(state: TfState) {
 }
 
 export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitored, canMonitor, onMonitor, aiModel }: Props) {
-  const [timeframe, setTimeframe] = useState<Timeframe>(OFFICIAL_TIMEFRAMES.find((item) => item.label === 'M30') ?? TIMEFRAMES[2]);
+  const [timeframe, setTimeframe] = useState<Timeframe>(OFFICIAL_TIMEFRAMES.find((item) => item.label === 'M30') ?? OFFICIAL_TIMEFRAMES[2]);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
