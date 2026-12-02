@@ -2,7 +2,7 @@ name: Appwrite deployment validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, appwrite-membership-approval]
   pull_request:
     branches: [main]
   workflow_dispatch:
