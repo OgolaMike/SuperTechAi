@@ -50,3 +50,5 @@ export async function proxyAppwriteRequest(request: Request): Promise<Response> 
     headers: responseHeaders,
   });
 }
+
+// Deployment trigger: publish the merged Appwrite authentication route diagnostics.
