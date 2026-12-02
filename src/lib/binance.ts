@@ -1,4 +1,4 @@
-import type { Candle } from './deriv';
+import type { Candle, MarketTick } from './deriv';
 import type { Timeframe } from './sma';
 
 const REST_BASE = 'https://data-api.binance.vision/api/v3';
@@ -74,22 +74,42 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
     [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite));
 }
 
+export async function fetchBinanceTrades(symbol: string, limit = 1000): Promise<MarketTick[]> {
+  const response = await fetch(`${REST_BASE}/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=${Math.min(1000, Math.max(1, limit))}`);
+  if (!response.ok) throw new Error(`Binance trade history request failed for ${symbol}: ${response.status}`);
+  const rows: unknown = await response.json();
+  if (!Array.isArray(rows)) throw new Error(`Binance returned invalid trade history for ${symbol}`);
+  return rows.flatMap((row: unknown) => {
+    if (!row || typeof row !== 'object') return [];
+    const trade = row as Record<string, unknown>;
+    const epoch = Math.floor(Number(trade.T) / 1000);
+    const price = Number(trade.p);
+    return Number.isFinite(epoch) && Number.isFinite(price) ? [{ symbol, epoch, price }] : [];
+  }).sort((a, b) => a.epoch - b.epoch);
+}
+
 export class BinanceStream {
   private socket: WebSocket | null = null;
 
-  start(symbols: string[], timeframes: Timeframe[], onCandle: (granularity: number, candle: Candle) => void): void {
+  start(symbols: string[], timeframes: Timeframe[], onCandle: (granularity: number, candle: Candle) => void, tradeSymbols: string[] = [], onTick?: (tick: MarketTick) => void): void {
     this.stop();
     if (symbols.length === 0) return;
     const intervals = new Map(Object.entries(INTERVALS).map(([seconds, interval]) => [interval, Number(seconds)]));
     const streams = symbols.flatMap((symbol) => timeframes.map((timeframe) => {
       const interval = INTERVALS[timeframe.granularity];
       return `${symbol.toLowerCase()}@kline_${interval}`;
-    }));
+    })).concat(tradeSymbols.map((symbol) => `${symbol.toLowerCase()}@trade`));
     this.socket = new WebSocket(STREAM_BASE + streams.join('/'));
     this.socket.onmessage = (event) => {
       try {
         const message = JSON.parse(String(event.data));
         const data = message?.data;
+        if (data?.e === 'trade' && onTick && typeof data.s === 'string') {
+          const epoch = Math.floor(Number(data.T) / 1000);
+          const price = Number(data.p);
+          if (Number.isFinite(epoch) && Number.isFinite(price)) onTick({ symbol: data.s, epoch, price });
+          return;
+        }
         const kline = data?.k;
         if (!kline || typeof data.s !== 'string' || typeof kline.i !== 'string') return;
         const granularity = intervals.get(kline.i);
