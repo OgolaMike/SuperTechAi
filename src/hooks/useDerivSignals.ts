@@ -312,9 +312,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
                 if (!candles) continue;
                 updated[timeframe.granularity] = {
                   ...(updated[timeframe.granularity] ?? emptyTfState(timeframe)),
-                  candles,
+                  // Tick flushes refresh the live chart only. Signal candles and freshness
+                  // remain tied to the latest fully closed seconds candle.
                   chartCandles: candles,
-                  updatedEpoch: candles[candles.length - 1]?.epoch ?? null,
                 };
               }
               next[assetSymbol] = updated;
