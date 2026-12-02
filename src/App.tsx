@@ -5,6 +5,7 @@ const AnalysisPanel = lazy(() => import('@/components/AnalysisPanel').then((modu
 const MarketingStudio = lazy(() => import('@/components/MarketingStudio').then((module) => ({ default: module.MarketingStudio })));
 const SuperTechAcademy = lazy(() => import('@/components/SuperTechAcademy').then((module) => ({ default: module.SuperTechAcademy })));
 const AdminPanel = lazy(() => import('@/components/AdminPanel').then((module) => ({ default: module.AdminPanel })));
+const CompanyPaymentAddressSettings = lazy(() => import('@/components/CompanyPaymentAddressSettings').then((module) => ({ default: module.CompanyPaymentAddressSettings })));
 const GovernancePanel = lazy(() => import('@/components/GovernancePanel').then((module) => ({ default: module.GovernancePanel })));
 const FinancePanel = lazy(() => import('@/components/FinancePanel').then((module) => ({ default: module.FinancePanel })));
 const NetworkPanel = lazy(() => import('@/components/NetworkPanel').then((module) => ({ default: module.NetworkPanel })));
@@ -315,7 +316,7 @@ function App() {
         {view === 'referrals' && <AccountHub />}
         {view === 'earnings' && <FinancePanel initialTab="wallet" />}
         {view === 'finance' && isAdmin && <FinancePanel initialTab="admin" />}
-        {view === 'admin' && isAdmin && <AdminPanel />}
+        {view === 'admin' && isAdmin && <><AdminPanel /><CompanyPaymentAddressSettings /></>}
         {view === 'marketing' && isAdmin && <MarketingStudio />}
         {view === 'governance' && isAdmin && <GovernancePanel />}
         </div>
