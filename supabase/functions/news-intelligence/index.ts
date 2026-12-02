@@ -37,6 +37,8 @@ function parseFeed(xml: string, feed: typeof FEEDS[number]): RawArticle[] {
     return { title, url, source: feed.source, publishedAt: date && !Number.isNaN(Date.parse(date)) ? new Date(date).toISOString() : new Date().toISOString(), summary, category: feed.category };
   }).filter((item) => item.title && /^https?:\/\//i.test(item.url));
 }
+let cachedPayload: { expiresAt: number; body: unknown } | null = null;
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
@@ -52,6 +54,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(url, anonKey, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data: userData, error: authError } = await supabase.auth.getUser();
     if (authError || !userData.user) return json({ error: "Your session could not be verified. Please sign in again." }, 401);
+    if (cachedPayload && cachedPayload.expiresAt > Date.now()) return json(cachedPayload.body);
 
     const responses = await Promise.allSettled(FEEDS.map(async (feed) => {
       const response = await fetch(feed.url, { headers: { "User-Agent": "SuperTechAI-NewsIntelligence/1.0", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(9000) });
@@ -92,7 +95,9 @@ Deno.serve(async (req) => {
         horizon: clean(String(analysis.horizon || "Not assessed"), 60),
       };
     });
-    return json({ articles, updatedAt: new Date().toISOString(), aiAvailable: true, warning: responses.some((result) => result.status === "rejected") ? "Some news sources were temporarily unavailable; available sources are still shown." : undefined });
+    const payload = { articles, updatedAt: new Date().toISOString(), aiAvailable: true, warning: responses.some((result) => result.status === "rejected") ? "Some news sources were temporarily unavailable; available sources are still shown." : undefined };
+    cachedPayload = { body: payload, expiresAt: Date.now() + 90_000 };
+    return json(payload);
   } catch (error) {
     console.error("news-intelligence failed", error);
     return json({ error: error instanceof Error ? error.message : "News intelligence is temporarily unavailable." }, 502);
