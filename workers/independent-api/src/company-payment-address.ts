@@ -19,7 +19,7 @@ const response = (body: unknown, status = 200, cors: HeadersInit = {}) =>
 async function currentAccount(request: Request, env: CompanySettingsEnv): Promise<Account | null> {
   const token = (request.headers.get("authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
-  const result = await fetch(\`\${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/account\`, {
+  const result = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/account`, {
     headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-JWT": token },
   });
   if (!result.ok) return null;
@@ -35,7 +35,7 @@ function isCompanyAdmin(account: Account, env: CompanySettingsEnv): boolean {
 
 function tableUrl(env: CompanySettingsEnv): string {
   if (!env.COMPANY_SETTINGS_TABLE_ID || !env.APPWRITE_API_KEY) throw new Error("company_settings_not_configured");
-  return \`\${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/\${env.APPWRITE_DATABASE_ID}/tables/\${env.COMPANY_SETTINGS_TABLE_ID}/rows\`;
+  return `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.COMPANY_SETTINGS_TABLE_ID}/rows`;
 }
 
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -74,7 +74,7 @@ async function isValidTronAddress(value: string): Promise<boolean> {
 }
 
 async function readSettings(env: CompanySettingsEnv): Promise<Record<string, unknown> | null> {
-  const result = await fetch(\`\${tableUrl(env)}/company-payment-address\`, {
+  const result = await fetch(`${tableUrl(env)}/company-payment-address`, {
     headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
   });
   if (result.status === 404) return null;
@@ -120,7 +120,7 @@ export async function handleCompanyPaymentAddress(request: Request, env: Company
       "X-Appwrite-Key": env.APPWRITE_API_KEY!,
       "Content-Type": "application/json",
     };
-    const saved = await fetch(existing ? \`\${base}/company-payment-address\` : base, {
+    const saved = await fetch(existing ? `${base}/company-payment-address` : base, {
       method: existing ? "PATCH" : "POST",
       headers,
       body: JSON.stringify(existing
