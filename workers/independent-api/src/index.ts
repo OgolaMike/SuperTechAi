@@ -1183,7 +1183,8 @@ export default {
       }, 200, cors);
     }
 
-    if (url.pathname === "/api/company/owners" && request.method === "POST") {
+    if (url.pathname === "/api/company/owners") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, cors);
       try {
         const ownerAccount = request.headers.has("authorization") ? await authenticate(request, env) : null;
         const companyOwnerResponse = await handleCompanyOwnerRequest(request, env, ownerAccount);
