@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workerPath = path.join(root, 'workers/independent-api/src/index.ts');
 const configPath = path.join(root, 'workers/independent-api/wrangler.toml');
+const companySettingsPath = path.join(root, 'workers/independent-api/src/company-payment-address.ts');
 const worker = fs.readFileSync(workerPath, 'utf8');
 const config = fs.readFileSync(configPath, 'utf8');
+const companySettings = fs.readFileSync(companySettingsPath, 'utf8');
 const failures = [];
 
 for (const [label, condition] of [
@@ -79,6 +81,16 @@ for (const [label, condition] of [
   ['preflight requests accept every configured origin', worker.includes('if (!originAllowed) return new Response(null, { status: 403 })')],
   ['API key is not hard-coded in Wrangler vars', !/^APPWRITE_API_KEY\\s*=/m.test(config)],
   ['legacy Worker is not targeted', config.includes('name = "supertechai-independent-api"') && !config.includes('name = "supertechai-api"')],
+  ['company payment address route is wired into the independent Worker', worker.includes('handleCompanyPaymentAddress') && worker.includes('if (companyPaymentAddressResponse) return companyPaymentAddressResponse;')],
+  ['company settings table binding exists in Worker environment and Wrangler config', worker.includes('COMPANY_SETTINGS_TABLE_ID?: string;') && config.includes('COMPANY_SETTINGS_TABLE_ID = "company_settings"')],
+  ['company payment address endpoint requires an Appwrite JWT', companySettings.includes('X-Appwrite-JWT') && companySettings.includes('/^Bearer\\s+(.+)$/i')],
+  ['company payment address reads require verified active accounts', companySettings.includes('account.emailVerification && account.status')],
+  ['only allowlisted company admins can update the receiving address', companySettings.includes('if (!isCompanyAdmin(account, env)) return response({ error: "company_admin_required" }, 403, cors)')],
+  ['company settings rows remain inaccessible to client SDKs', companySettings.includes('permissions: []')],
+  ['TRON receiving address uses Base58Check validation', companySettings.includes('async function isValidTronAddress') && companySettings.includes('crypto.subtle.digest("SHA-256"')],
+  ['member endpoint returns only the public receiving address', companySettings.includes('receivingAddress: typeof existing?.receiving_address')],
+  ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],
+
 ]) {
   if (!condition) failures.push(label);
 }
