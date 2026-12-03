@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AnalysisNewsCalendar } from '@/components/AnalysisNewsCalendar';
 import { Activity, BrainCircuit, CheckCircle2, Clock3, ShieldAlert, Sparkles } from 'lucide-react';
 import { TIMEFRAMES, isStale, formatDateTime, type Asset, type TfState } from '@/lib/sma';
 import type { SuperSignal } from '@/lib/intelligence';
@@ -116,6 +117,8 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       </article>
       <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 sm:p-6"><div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /><h2 className="font-bold text-ink">Market structure</h2></div><div className="mt-4 grid grid-cols-2 gap-3"><Metric label="Recent support" value={fmt(report.support)} /><Metric label="Recent resistance" value={fmt(report.resistance)} /><Metric label="Selected timeframe" value={timeframe} /><Metric label="Recent momentum" value={report.momentum == null ? 'Insufficient data' : report.momentum > 0 ? 'Positive' : report.momentum < 0 ? 'Negative' : 'Flat'} /></div><p className="mt-4 text-xs leading-relaxed text-ink-3">Support and resistance are the lowest and highest prices across the latest 30 confirmed candles. They are reference zones, not guaranteed reversal points.</p></article>
     </section>
+
+    <AnalysisNewsCalendar symbol={activeSymbol} />
 
     <section className="rounded-3xl border border-line/15 bg-surface/[.035] p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Strategy evidence</p><h2 className="mt-1 text-xl font-bold text-ink">Every timeframe, one picture</h2></div><p className="text-xs text-ink-3">Confirmed candles only · M30 minimum</p></div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{report.reads.map((read) => <div key={read.label} className="rounded-xl border border-line/10 bg-surface/[.035] p-3"><div className="flex items-center justify-between"><span className="text-sm font-bold text-ink">{read.label}</span>{read.fresh ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Clock3 className="h-4 w-4 text-amber-300" />}</div><p className={`mt-2 text-sm font-semibold ${read.bias === 'Bullish' ? 'text-emerald-400' : read.bias === 'Bearish' ? 'text-rose-400' : 'text-ink-3'}`}>{read.bias}</p><p className="mt-1 text-[10px] text-ink-3">{read.fresh ? 'Fresh market read' : 'Unavailable / stale'}</p></div>)}</div>
