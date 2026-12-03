@@ -39,11 +39,11 @@ jobs:
       - name: Verify Appwrite Pages Functions routes
         run: |
           set -euo pipefail
-          npx --yes wrangler pages functions build functions --outfile /tmp/supertechai-pages-functions.js
-          test -s /tmp/supertechai-pages-functions.js
-          node --check /tmp/supertechai-pages-functions.js
-          grep -q "X-SuperTech-Appwrite-Proxy" /tmp/supertechai-pages-functions.js
-          grep -q "X-SuperTech-News-Route" /tmp/supertechai-pages-functions.js
+          npx --yes wrangler pages functions build functions --outdir /tmp/supertechai-pages-functions
+          test -s /tmp/supertechai-pages-functions/index.js
+          node --check /tmp/supertechai-pages-functions/index.js
+          grep -q "X-SuperTech-Appwrite-Proxy" /tmp/supertechai-pages-functions/index.js
+          grep -q "X-SuperTech-News-Route" /tmp/supertechai-pages-functions/index.js
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const manifest = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
