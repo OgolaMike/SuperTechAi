@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, ExternalLink, Globe2, Newspaper, RefreshCw, Search, Sparkles, TrendingUp } from 'lucide-react';
 
+// Market themes are evidence summaries only; they never create a trade signal.
 type Impact = 'bullish' | 'bearish' | 'mixed' | 'neutral';
 type Article = {
   id: string; title: string; url: string; publishedAt: string | null; source: string; country: string; image: string | null;
@@ -110,7 +111,6 @@ export function NewsIntelligence() {
   const signalByEvent = new Map(calendarSignals.map((signal) => [signal.eventId, signal]));
   const bullish = feed?.articles.filter((item) => item.analysis.impact === 'bullish').length ?? 0;
   const bearish = feed?.articles.filter((item) => item.analysis.impact === 'bearish').length ?? 0;
-
   const headlineText = (feed?.articles ?? []).map((item) => item.title.toLowerCase()).join(' ');
   const analysisThemes = [
     { label: 'Rates & inflation', terms: ['inflation', 'interest rate', 'fed ', 'federal reserve', 'central bank', 'cpi', 'pce', 'yield'], note: 'Rate expectations can move currencies, bonds, gold and equity valuations.' },
@@ -120,6 +120,7 @@ export function NewsIntelligence() {
     { label: 'Geopolitical risk', terms: ['war', 'sanction', 'conflict', 'tariff', 'trade dispute', 'attack'], note: 'Geopolitical headlines can cause gaps and abrupt risk-off moves.' },
   ].map((theme) => ({ ...theme, mentions: theme.terms.reduce((count, term) => count + Math.max(0, headlineText.split(term).length - 1), 0) }))
     .filter((theme) => theme.mentions > 0).sort((a, b) => b.mentions - a.mentions).slice(0, 3);
+
   return (
     <main className="mt-8 space-y-6">
       <section className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-br from-[#0a172b] via-[#0a1020] to-[#101426] p-5 shadow-[0_20px_70px_-40px_rgba(40,120,255,.5)] sm:p-7">
@@ -141,6 +142,24 @@ export function NewsIntelligence() {
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-ink-3">Reports in feed</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : feed?.articles.length ?? 0}</p></div>
         <div className="rounded-2xl border border-emerald-400/15 bg-emerald-400/[.035] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Bullish reads</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : bullish}</p></div>
         <div className="rounded-2xl border border-rose-400/15 bg-rose-400/[.035] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-rose-300">Bearish reads</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : bearish}</p></div>
+      </section>
+
+      <section className="rounded-3xl border border-accent/20 bg-surface/[.035] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Market analysis</p><h2 className="mt-1 text-lg font-bold text-ink">What deserves attention now</h2></div>
+          <span className="rounded-full border border-amber-400/25 bg-amber-400/[.06] px-3 py-1.5 text-[10px] font-bold text-amber-300">Directional stance: WAIT</span>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-ink-3">This is an evidence summary of available headlines and scheduled events, not an AI-generated prediction. Headlines alone cannot establish BUY or SELL direction.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Headline coverage</p><p className="mt-1 text-xl font-black text-ink">{loading ? '…' : (feed?.articles.length ?? 0)}</p><p className="mt-1 text-[10px] text-ink-3">{feed?.newsSource ?? 'Waiting for feed'}</p></div>
+          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">High-impact events</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.filter((event) => event.impact === 'high' && event.ts * 1000 > clock).length}</p><p className="mt-1 text-[10px] text-ink-3">Upcoming · EAT</p></div>
+          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Calendar coverage</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.length}</p><p className="mt-1 text-[10px] text-ink-3">Scheduled and released events</p></div>
+        </div>
+        <div className="mt-4">
+          <p className="text-xs font-bold text-ink">Headline themes</p>
+          {analysisThemes.length ? <div className="mt-2 grid gap-2 md:grid-cols-3">{analysisThemes.map((theme) => <article key={theme.label} className="rounded-xl border border-line/10 bg-surface/[.025] p-3"><div className="flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-ink">{theme.label}</h3><span className="text-[10px] font-bold text-accent">{theme.mentions} mentions</span></div><p className="mt-2 text-[11px] leading-relaxed text-ink-3">{theme.note}</p></article>)}</div> : <p className="mt-2 rounded-xl border border-line/10 bg-surface/[.025] p-3 text-xs text-ink-3">{loading ? 'Collecting headlines for analysis…' : feed?.articles.length ? 'No dominant theme detected in the current headlines.' : feed?.feedError || 'No headlines are available yet. Calendar risk remains visible below.'}</p>}
+        </div>
+        <p className="mt-3 text-[10px] leading-relaxed text-ink-3">Risk control: wait for the actual event result, compare it with consensus, then confirm the market reaction and technical structure before considering a trade.</p>
       </section>
 
       <section className="rounded-3xl border border-accent/20 bg-surface/[.035] p-4 sm:p-5">
