@@ -17,3 +17,5 @@ if (rootElement) {
 } else {
   document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#03070f;color:#ecfeff;font:16px system-ui;padding:24px;text-align:center"><div><h1>SuperTech AI</h1><p>The app could not start. Please refresh the page.</p></div></main>';
 }
+
+// PWA cache-refresh release: public/sw.js now advances the installed shell cache to v7.
