@@ -1,5 +1,5 @@
 type NewsEnv = { APPWRITE_ENDPOINT: string; APPWRITE_PROJECT_ID: string; OPENAI_API_KEY?: string; OPENAI_NEWS_MODEL?: string; };
-type CalendarEvent = { id: string; ts: number; time: string; currency: string; impact: string; title: string; forecast: string; previous: string; actual: string; status: string; };
+type CalendarEvent = { id: string; ts: number; time: string; currency: string; impact: string; title: string; forecast: string; previous: string; actual: string; status: string; moved_from?: string; period?: string; confidence?: string; };
 
 function xmlText(value: string) {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
@@ -153,7 +153,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
         const impactRaw = String(e.impact ?? e.importance ?? "low").toLowerCase();
         const impact = impactRaw.includes("high") || impactRaw === "3" ? "high" : impactRaw.includes("med") || impactRaw === "2" ? "medium" : impactRaw.includes("holiday") ? "holiday" : "low";
         const iso = new Date(parsedTime * 1000).toISOString();
-        return [{ id: String(e.id ?? e.event_id ?? `${currency}-${parsedTime}-${index}`), ts: parsedTime, time: iso, currency, impact, title, forecast: String(e.forecast ?? e.consensus ?? ""), previous: String(e.previous ?? ""), actual: String(e.actual ?? ""), status: String(e.status ?? "scheduled") } satisfies CalendarEvent];
+        return [{ id: String(e.id ?? e.event_id ?? `${currency}-${parsedTime}-${index}`), ts: parsedTime, time: iso, currency, impact, title, forecast: String(e.forecast ?? e.consensus ?? ""), previous: String(e.previous ?? ""), actual: String(e.actual ?? ""), status: String(e.status ?? "scheduled"), moved_from: String(e.moved_from ?? "") || undefined, period: String(e.period ?? "") || undefined, confidence: String(e.confidence ?? "") || undefined } satisfies CalendarEvent];
       }).sort((a,b) => a.ts-b.ts).slice(0,250);
       if (!events.length) throw new Error("Calendar provider returned no events in a recognised format.");
       return { events, fetchedAt: String(payload.generated_at ?? payload.updated_at ?? new Date().toISOString()), error: null as string | null };
