@@ -95,7 +95,23 @@ async function ensure(table) {
   catch (createError) { if (createError.status !== 409) throw createError; }
   current = await waitFor(async()=>{try{return await req(path)}catch(e){if(e.status===404)return null;throw e}}, "table "+table.id);
  }
- if ((current.$permissions||[]).length !== 0 || current.rowSecurity !== true) throw new Error(table.id+" must be private with row security enabled; refusing changes.");
+ if ((current.$permissions||[]).length !== 0 || current.rowSecurity !== true) {
+  // Existing rows must not have client permissions before row security is enabled.
+  for (let offset = 0; offset < 10000; offset += 100) {
+   const limitQuery = encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }));
+   const offsetQuery = encodeURIComponent(JSON.stringify({ method: "offset", values: [offset] }));
+   const result = await req(path+"/rows?queries[]="+limitQuery+"&queries[]="+offsetQuery);
+   const rows = Array.isArray(result.rows) ? result.rows : [];
+   if (rows.some(row => Array.isArray(row.$permissions) && row.$permissions.length > 0)) {
+    throw new Error(table.id+" has row-level client permissions; refusing to enable row security until those rows are reviewed.");
+   }
+   if (rows.length < 100) break;
+   if (offset === 9900) throw new Error(table.id+" row scan exceeded 10,000 rows; manual security review required.");
+  }
+  await req(path, "PUT", { name: current.name || table.name, permissions: [], rowSecurity: true, enabled: true });
+  current = await req(path);
+ }
+ if ((current.$permissions||[]).length !== 0 || current.rowSecurity !== true) throw new Error(table.id+" privacy verification failed.");
  for (const [key,type,size,required] of table.columns) {
   let columns = await list(path+"/columns?limit=100","columns");
   const old = columns.find(x=>x.key===key);
