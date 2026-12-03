@@ -3,7 +3,7 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive, CandlestickChart, Wallet,
+  UserRoundPlus, X, Archive, Wallet,
 } from 'lucide-react';
 
 export type View = 'personal-ai' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'bubble-history' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
@@ -24,7 +24,7 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   { title: 'Markets', items: [
     { id: 'crypto', label: 'Crypto Market', icon: BarChart3 },
     { id: 'deriv-market', label: 'Deriv Market', icon: Activity },
-    { id: 'exchange-markets', label: 'Exchange Markets', icon: CandlestickChart },
+    { id: 'exchange-markets', label: 'Exchange Markets', icon: BarChart3 },
   ] },
   { title: 'Signals & analysis', items: [
     { id: 'super', label: 'Super Signals', icon: Sparkles },
