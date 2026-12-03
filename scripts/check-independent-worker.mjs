@@ -107,6 +107,12 @@ for (const [label, condition] of [
   ['payment transaction hashes must be unique 64-character hex values', businessFinance.includes('/^[a-f0-9]{64}$/') && businessFinance.includes('transaction_hash_already_submitted')],
   ['payment orders are private and audit events are recorded', businessFinance.includes('permissions: []') && businessFinance.includes('createPaymentAudit')],
   ['membership payment tables are bound in Worker configuration', worker.includes('MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID?: string;') && config.includes('MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID = "membership_payment_orders"') && config.includes('MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID = "membership_payment_audit"')],
+  ['payment review is protected by configured company admin authentication', worker.includes('handleAdminPaymentOrders') && worker.includes('if (!isConfiguredAdmin(account, env)) return json({ error: "admin_required" }, 403, cors)')],
+  ['payment verification checks only confirmed transfers to the snapshotted company wallet', businessFinance.includes('only_confirmed", "true"') && businessFinance.includes('only_to", "true"') && businessFinance.includes('order.receiving_address_snapshot')],
+  ['payment verification pins official Tether TRON contract and exact six-decimal amount', businessFinance.includes('TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t') && businessFinance.includes('token_info?.decimals === 6') && businessFinance.includes('BigInt(item.value || "0") === BigInt(order.amount_usdt_micros)')],
+  ['payment verification requires a configured TronGrid API key', worker.includes('TRONGRID_API_KEY?: string;') && businessFinance.includes('if (!env.TRONGRID_API_KEY) return json({ error: "trongrid_api_key_not_configured" }, 503)')],
+  ['verified payments do not activate membership or release commissions', businessFinance.includes('membershipActivated: false') && businessFinance.includes('commissionsReleased: false') && businessFinance.includes('status: nextStatus')],
+  ['payment review writes immutable audit facts', businessFinance.includes('verified_facts_json: facts ? JSON.stringify(facts)') && businessFinance.includes('payment_verified')],
   ['Genesis secrets are not committed to Wrangler vars', !/^GENESIS_(ACCOUNT_ID|ADMIN_TOKEN)\\s*=/m.test(config)],
 
   ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],
