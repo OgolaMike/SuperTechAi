@@ -199,8 +199,15 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
     } catch (primaryError) {
       try {
         const rss = new URL("https://news.google.com/rss/search");
-        rss.searchParams.set("q", topic === "crypto" ? "cryptocurrency bitcoin ethereum markets" : topic === "forex" ? "forex currency central bank markets" : topic === "macro" ? "inflation interest rates central bank economy" : "financial markets forex crypto gold economy");
-        rss.searchParams.set("q", (rss.searchParams.get("q") || "financial markets") + " when:1d");
+        const backupQueries: Record<string, string> = {
+          all: "financial markets forex crypto gold economy",
+          crypto: "cryptocurrency bitcoin ethereum crypto exchange",
+          forex: "forex foreign exchange currency dollar euro yen central bank",
+          macro: "inflation interest rates central bank Federal Reserve GDP",
+          equities: "stock market equities Nasdaq S&P 500 earnings shares",
+          commodities: "gold crude oil natural gas copper commodities",
+        };
+        rss.searchParams.set("q", (backupQueries[topic] || backupQueries.all) + " when:1d");
         rss.searchParams.set("hl", "en-US"); rss.searchParams.set("gl", "US"); rss.searchParams.set("ceid", "US:en");
         const response = await fetch(rss, { headers: { accept: "application/rss+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(7000) });
         if (!response.ok) throw new Error(`Backup news feed returned ${response.status}`);
