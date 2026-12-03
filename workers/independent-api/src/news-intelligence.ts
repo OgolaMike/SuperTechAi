@@ -8,7 +8,7 @@ function parseGoogleNews(xml: string, topic: string) {
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0, 25);
   return items.flatMap((match) => {
     const block = match[1];
-    const field = (name: string) => xmlText(block.match(new RegExp("<" + name + ">([\\s\\S]*?)<\/" + name + ">", "i"))?.[1] || "");
+    const field = (name: string) => xmlText(block.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"))?.[1] || "");
     const title = field("title");
     const rawLink = field("link");
     const pubDate = field("pubDate");
