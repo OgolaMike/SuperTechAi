@@ -95,6 +95,20 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"><Metric label="Live price" value={loaded ? fmt(price) : 'Connecting'} /><Metric label="Fresh timeframes" value={`${report.valid}/${TIMEFRAMES.length}`} /><Metric label="Bullish reads" value={String(report.bullish)} /><Metric label="Bearish reads" value={String(report.bearish)} /></div>
     </section>
 
+    {(!loaded || report.valid < 3) && <section role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/[.045] p-4">
+      <div className="flex items-start gap-3">
+        <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        <div>
+          <p className="text-sm font-bold text-ink">{!loaded ? 'Connecting to live market evidence' : report.valid === 0 ? 'No fresh candle evidence received' : 'Analysis is using limited live evidence'}</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">{!loaded
+            ? 'The Analysis workspace is ready. Market readings will populate as the selected asset feed connects.'
+            : report.valid === 0
+              ? `No timeframe currently has fresh confirmed candles for ${activeSymbol}. Check the market connection or select another available asset; no direction or trade levels will be invented.`
+              : `Only ${report.valid} of ${TIMEFRAMES.length} timeframes currently have fresh readings for ${activeSymbol}. Structure and strategy assessments remain provisional until enough confirmed candle data is available.`}</p>
+        </div>
+      </div>
+    </section>}
+
     <section className="grid gap-4 lg:grid-cols-3">
       <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 lg:col-span-2">
         <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Intelligence briefing</p><h2 className="mt-1 text-xl font-bold text-ink">What the market is telling us</h2></div><span className="rounded-full border border-line/15 px-2.5 py-1 text-[10px] font-semibold text-ink-3">{timeframe} focus</span></div>
