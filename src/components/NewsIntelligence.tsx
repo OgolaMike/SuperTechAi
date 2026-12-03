@@ -118,8 +118,7 @@ export function NewsIntelligence() {
     { label: 'Energy & commodities', terms: ['oil', 'crude', 'gold', 'gas', 'copper', 'opec'], note: 'Supply and demand headlines can affect commodity prices and related currencies.' },
     { label: 'Growth & equities', terms: ['gdp', 'recession', 'jobs', 'employment', 'earnings', 'stock market', 'shares'], note: 'Growth surprises can change risk appetite and index volatility.' },
     { label: 'Geopolitical risk', terms: ['war', 'sanction', 'conflict', 'tariff', 'trade dispute', 'attack'], note: 'Geopolitical headlines can cause gaps and abrupt risk-off moves.' },
-  ].map((theme) => ({ ...theme, mentions: theme.terms.reduce((count, term) => count + (headlineText.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\\\  const bearish = feed?.articles.filter((item) => item.analysis.impact === 'bearish').length ?? 0;
-'), 'g'))?.length ?? 0), 0) }))
+  ].map((theme) => ({ ...theme, mentions: theme.terms.reduce((count, term) => count + Math.max(0, headlineText.split(term).length - 1), 0) }))
     .filter((theme) => theme.mentions > 0).sort((a, b) => b.mentions - a.mentions).slice(0, 3);
   return (
     <main className="mt-8 space-y-6">
