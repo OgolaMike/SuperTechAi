@@ -1,0 +1,74 @@
+name: Remediate Appwrite dependency vulnerabilities
+
+on:
+  push:
+    branches:
+      - appwrite-membership-approval
+    paths:
+      - ".github/workflows/dependency-remediation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appwrite-dependency-remediation
+  cancel-in-progress: false
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Appwrite edition
+        uses: actions/checkout@v4
+        with:
+          ref: appwrite-membership-approval
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install current lockfile
+        run: npm ci
+
+      - name: Apply non-breaking security fixes only
+        run: npm audit fix
+
+      - name: Require zero high and critical advisories
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('/tmp/npm-audit.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities || {};
+          console.log('Post-fix dependency audit:', JSON.stringify(counts));
+          if ((counts.high || 0) > 0 || (counts.critical || 0) > 0) {
+            process.exit(1);
+          }
+          NODE
+
+      - name: Verify Appwrite code and production build
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run check:independent
+          npm run check:independent-worker
+          npm run build
+          npx --yes wrangler pages functions build functions --outdir /tmp/supertechai-pages-functions
+          test -s /tmp/supertechai-pages-functions/index.js
+          node --check /tmp/supertechai-pages-functions/index.js
+
+      - name: Commit verified dependency updates
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "No dependency changes were needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "chore: remediate Appwrite dependency vulnerabilities"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
