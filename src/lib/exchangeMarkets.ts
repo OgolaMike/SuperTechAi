@@ -22,10 +22,17 @@ const clean = (v: unknown) => typeof v === 'string' ? v : String(v ?? '');
 const num = (v: unknown) => Number(v);
 const valid = (v: number) => Number.isFinite(v) && v > 0;
 const get = async (url: string) => {
-  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(url)}`);
-  if (!response.ok) throw new Error('Exchange market data proxy is unavailable');
-  const data: unknown = await response.json();
-  if (!data || typeof data !== 'object' || 'error' in data) throw new Error('Invalid exchange market response');
+  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(url)}`, { cache: 'no-store' });
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const payload = data && typeof data === 'object' ? data as Record<string, unknown> : {};
+    const code = typeof payload.error === 'string' ? payload.error : 'market_proxy_error';
+    const status = typeof payload.upstreamStatus === 'number' ? payload.upstreamStatus : response.status;
+    throw new Error(`Market data unavailable (${code}, HTTP ${status})`);
+  }
+  if (!data || typeof data !== 'object' || 'error' in data) {
+    throw new Error('Exchange returned an invalid market-data payload');
+  }
   // The exchange endpoints have different JSON row shapes; consumers validate each row before use.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return data as Record<string, any>;
@@ -175,7 +182,7 @@ export async function fetchExchangeCandles(exchange: ExchangeId, symbol: string,
   } else if (exchange === 'BITMART') {
     const step: Record<string, number> = { '15m': 15, '30m': 30, '1h': 60, '4h': 240, '8h': 480, '1d': 1440 };
     const d = await get(`https://api-cloud.bitmart.com/spot/quotation/v3/klines?symbol=${encodeURIComponent(symbol)}&step=${step[interval]}&limit=300`);
-    rows = (d.data ?? []).map((x: unknown[]) => ({ epoch: num(x[0]), open: num(x[1]), high: num(x[2]), low: num(x[3]), close: num(x[4]) }));
+    rows = (d.data ?? []).map((x: unknown[]) => ({ epoch: num(x[0]), open: num(x[1]), high: num(x[3]), low: num(x[4]), close: num(x[2]) }));
   }
   return rows.filter((x) => [x.epoch, x.open, x.high, x.low, x.close].every(Number.isFinite))
     .map((x) => ({ ...x, symbol })).sort((a, b) => a.epoch - b.epoch);
