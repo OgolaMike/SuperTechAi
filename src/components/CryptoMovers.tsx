@@ -168,23 +168,22 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
             <Leaderboard title="Top gainers" tone="up" movers={gainers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
             <Leaderboard title="Top losers" tone="down" movers={losers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
           </div>
-
-          {selectedMover && (
-            <CryptoMoverAnalysis
-              key={selectedMover.symbol}
-              symbol={selectedMover.symbol}
-              name={selectedMover.base}
-              changePct={selectedMover.changePct}
-              close={selectedMover.close}
-              isMonitored={selectedSymbols.includes(selectedMover.symbol)}
-              canMonitor={selectedSymbols.length < MAX_MONITORED_ASSETS}
-              onMonitor={() => onMonitorAsset(selectedMover.symbol)}
-              aiModel={aiModel}
-            />
-          )}
-
           <WatchListTable movers={dayMovers} />
         </>
+      )}
+
+      {selectedMover && (
+        <CryptoMoverAnalysis
+          key={selectedMover.symbol}
+          symbol={selectedMover.symbol}
+          name={selectedMover.base}
+          changePct={selectedMover.changePct}
+          close={selectedMover.close}
+          isMonitored={selectedSymbols.includes(selectedMover.symbol)}
+          canMonitor={selectedSymbols.length < MAX_MONITORED_ASSETS}
+          onMonitor={() => onMonitorAsset(selectedMover.symbol)}
+          aiModel={aiModel}
+        />
       )}
     </section>
   );
