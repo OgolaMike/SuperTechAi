@@ -81,7 +81,7 @@ async function ensureGenesisRootRow(env: Env): Promise<NetworkRow> {
     user_id: genesisId,
     email: user.email.toLowerCase(),
     referral_code: code(),
-    sponsor_user_id: "",
+    sponsor_user_id: "COMPANY_ROOT",
     team_owner_id: genesisId,
     role: "owner",
     status: "active",
@@ -105,7 +105,7 @@ function safeMember(row: NetworkRow, appOrigin: string | null) {
   return {
     referralLink: base ? `${base}/?ref=${encodeURIComponent(row.referral_code)}` : null,
     referralCode: row.referral_code,
-    sponsorUserId: row.sponsor_user_id,
+    sponsorUserId: row.sponsor_user_id === "COMPANY_ROOT" ? "" : row.sponsor_user_id,
     teamOwnerId: row.team_owner_id,
     role: row.role,
     status: row.status,
@@ -261,7 +261,7 @@ export async function handleReferralRequest(request: Request, env: Env, account:
         }
         return {
           memberId: row.user_id,
-          name: displayName.slice(0, 80) || (row.role === "owner" ? "Team owner" : "Member"),
+          name: displayName.slice(0, 80) || (row.user_id === env.GENESIS_ACCOUNT_ID ? "Company account" : row.role === "owner" ? "Team owner" : "Member"),
           sponsorId: row.sponsor_user_id,
           role: row.role,
           joinedAt: row.created_at,
