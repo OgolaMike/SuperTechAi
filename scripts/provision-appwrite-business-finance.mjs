@@ -82,6 +82,9 @@ const tables = [
  }
 ];
 
+const sameColumnType = (actual, expected) => actual === expected || (expected === "string" && actual === "varchar");
+const compatibleSize = (actual, expected) => !expected || (Number.isInteger(actual) && actual >= expected);
+
 async function ensure(table) {
  const path = "/" + encodeURIComponent(table.id);
  let current;
@@ -97,7 +100,7 @@ async function ensure(table) {
   let columns = await list(path+"/columns?limit=100","columns");
   const old = columns.find(x=>x.key===key);
   if (old) {
-   if(old.type!==type||old.required!==required||(size&&old.size!==size)||old.array!==false) throw new Error("Schema mismatch: "+table.id+"."+key);
+   if(!sameColumnType(old.type,type)||old.required!==required||!compatibleSize(old.size,size)||old.array!==false) throw new Error("Schema mismatch: "+table.id+"."+key);
    if(old.status!=="available") await waitFor(async()=>{columns=await list(path+"/columns?limit=100","columns");return columns.find(x=>x.key===key&&x.status==="available")}, "column "+key);
    continue;
   }
@@ -119,7 +122,7 @@ async function ensure(table) {
  const columns=await list(path+"/columns?limit=100","columns");
  const indexes=await list(path+"/indexes?limit=100","indexes");
  if((verified.$permissions||[]).length||verified.rowSecurity!==true) throw new Error("Privacy verification failed: "+table.id);
- for(const [key,type,size,required] of table.columns) if(!columns.some(x=>x.key===key&&x.type===type&&x.required===required&&(!size||x.size===size)&&x.status==="available")) throw new Error("Column verification failed: "+table.id+"."+key);
+ for(const [key,type,size,required] of table.columns) if(!columns.some(x=>x.key===key&&sameColumnType(x.type,type)&&x.required===required&&compatibleSize(x.size,size)&&x.status==="available")) throw new Error("Column verification failed: "+table.id+"."+key);
  for(const index of table.indexes) if(!indexes.some(x=>x.key===index.key&&x.type===index.type&&x.status==="available")) throw new Error("Index verification failed: "+table.id+"."+index.key);
  console.log("Verified private table: "+table.id);
 }
