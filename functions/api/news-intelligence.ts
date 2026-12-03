@@ -47,7 +47,7 @@ async function explainWithAI(items: NewsItem[], apiKey: string, model: string): 
   })) };
 }
 async function analyzeReleasedCalendarEvents(events: CalendarEvent[], apiKey: string, model: string): Promise<CalendarSignal[]> {
-  const eligible = events.filter((event) => event.actual?.trim() && event.forecast?.trim() && event.impact !== 'holiday').slice(0, 12);
+  const eligible = events.filter((event) => event.actual?.trim() && event.forecast?.trim() && event.impact !== 'holiday').sort((left, right) => right.ts - left.ts).slice(0, 12);
   if (!eligible.length) return [];
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
