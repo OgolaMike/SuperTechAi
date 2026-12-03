@@ -8,7 +8,11 @@ export function AppwriteMembershipAdmin() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [ownerCode, setOwnerCode] = useState<string | null>(null);\n  const [paymentOrders, setPaymentOrders] = useState<AdminMembershipPaymentOrder[]>([]);\n  const [paymentError, setPaymentError] = useState<string | null>(null);\n  const [paymentBusy, setPaymentBusy] = useState<string | null>(null);\n  const [reviewReason, setReviewReason] = useState('');
+  const [ownerCode, setOwnerCode] = useState<string | null>(null);
+  const [paymentOrders, setPaymentOrders] = useState<AdminMembershipPaymentOrder[]>([]);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentBusy, setPaymentBusy] = useState<string | null>(null);
+  const [reviewReason, setReviewReason] = useState('');
 
   const refresh = useCallback(async () => {
     setLoading(true); setError(null);
