@@ -104,7 +104,7 @@ for (const definition of definitions) {
   const existing = columns.find(column => column.key === definition.key);
   if (existing) {
     if (existing.type !== definition.type || existing.required !== true || (definition.size && existing.size !== definition.size)) {
-      throw new Error("Existing " + definition.key + " column does not match; refusing to modify it.");
+      throw new Error("Existing " + definition.key + " column does not match; expected " + JSON.stringify({ type: definition.type, required: true, size: definition.size ?? null }) + "; found " + JSON.stringify({ type: existing.type, required: existing.required, size: existing.size ?? null, status: existing.status }) + ". Refusing to modify it.");
     }
     if (existing.status !== "available") {
       await waitFor(async () => {
