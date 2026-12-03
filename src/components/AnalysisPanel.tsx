@@ -96,6 +96,7 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
   const digits = asset?.digits ?? 4;
   const fmt = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
   const tone = decision === 'BUY' || decision === 'BUY LIMIT' ? 'text-emerald-400' : decision === 'SELL' || decision === 'SELL LIMIT' ? 'text-rose-400' : 'text-amber-300';
+  const hasLivePrice = Number.isFinite(price);
 
   return <main className="mt-7 space-y-5">
     <section className="relative overflow-hidden rounded-3xl border border-accent/30 bg-gradient-to-br from-[#10243b] via-[#0a1424] to-[#080e19] p-5 shadow-[0_24px_80px_rgba(0,0,0,.28)] sm:p-7">
@@ -107,17 +108,19 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
           <label className="text-xs font-semibold text-slate-300">Focus timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)} className="mt-1.5 h-12 w-full rounded-xl border border-white/15 bg-[#0a1424] px-3 text-sm text-white outline-none focus:border-accent">{TIMEFRAMES.map((item) => <option key={item.label} value={item.label}>{item.label}</option>)}</select></label>
         </div>
       </div>
-      <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"><Metric label="Live price" value={loaded ? fmt(price) : 'Connecting'} /><Metric label="Fresh timeframes" value={`${report.valid}/${TIMEFRAMES.length}`} /><Metric label="Bullish reads" value={String(report.bullish)} /><Metric label="Bearish reads" value={String(report.bearish)} /></div>
+      <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"><Metric label="Live price" value={hasLivePrice ? fmt(price) : loaded ? 'Unavailable' : 'Connecting'} /><Metric label="Fresh timeframes" value={`${report.valid}/${TIMEFRAMES.length}`} /><Metric label="Bullish reads" value={String(report.bullish)} /><Metric label="Bearish reads" value={String(report.bearish)} /></div>
     </section>
 
-    {(!loaded || report.valid < 3) && <section role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/[.045] p-4">
+    {(!hasLivePrice || report.valid < 3) && <section role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/[.045] p-4">
       <div className="flex items-start gap-3">
         <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
         <div>
-          <p className="text-sm font-bold text-ink">{!loaded ? 'Connecting to live market evidence' : report.valid === 0 ? 'No fresh candle evidence received' : 'Analysis is using limited live evidence'}</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-2">{!loaded
+          <p className="text-sm font-bold text-ink">{!hasLivePrice && !loaded ? 'Connecting to live market evidence' : !hasLivePrice ? 'Live price is unavailable' : report.valid === 0 ? 'No fresh candle evidence received' : 'Analysis is using limited live evidence'}</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">{!hasLivePrice && !loaded
             ? 'The Analysis workspace is ready. Market readings will populate as the selected asset feed connects.'
-            : report.valid === 0
+            : !hasLivePrice
+              ? `No current price has been received for ${activeSymbol}. Check that market feed while reviewing any available candle evidence.`
+              : report.valid === 0
               ? `No timeframe currently has fresh confirmed candles for ${activeSymbol}. Check the market connection or select another available asset; no direction or trade levels will be invented.`
               : `Only ${report.valid} of ${TIMEFRAMES.length} timeframes currently have fresh readings for ${activeSymbol}. Structure and strategy assessments remain provisional until enough confirmed candle data is available.`}</p>
         </div>
@@ -140,7 +143,7 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5">
         <div className="flex items-center gap-2"><ShieldAlert className="h-4 w-4 text-accent" /><h2 className="font-bold text-ink">Trade readiness</h2></div>
         <div className="mt-4 space-y-3 text-xs">
-          <Readiness label="Live price available" ready={loaded && Number.isFinite(price)} detail={loaded && Number.isFinite(price) ? 'Market price received' : 'Waiting for market feed'} />
+          <Readiness label="Live price available" ready={hasLivePrice} detail={hasLivePrice ? 'Market price received' : 'Waiting for market feed'} />
           <Readiness label="Fresh timeframe evidence" ready={report.valid >= 3} detail={report.valid + ' of ' + TIMEFRAMES.length + ' timeframes fresh'} />
           <Readiness label="Confirmed H4 trigger" ready={!!h4Signal} detail={h4Signal ? 'H4 ' + h4Signal.direction + ' trigger active' : 'No active H4 trigger'} />
           <Readiness label="Unified confirmation" ready={!!signal} detail={signal ? signal.agreeing + '/' + signal.validReads + ' aligned' : 'Full confirmation not met'} />

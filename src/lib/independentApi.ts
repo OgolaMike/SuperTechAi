@@ -38,7 +38,8 @@ async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Pr
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(typeof payload.error === 'string' ? payload.error : 'The independent service could not complete your request.');
+    const message = [payload.detail, payload.message, payload.error].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+    throw new Error(message || 'The independent service could not complete your request.');
   }
   return payload as T;
 }
