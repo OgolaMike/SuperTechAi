@@ -208,7 +208,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
       const byId = new Map(analysis.articles.map(item => [item.id, item]));
       for (const article of articles) article.analysis = byId.get(article.id) || safeHeadlineAnalysis(article);
       marketSummary = analysis.marketSummary;
-      aiAvailable = true;
+      aiAvailable = analysis.articles.length > 0;
     } catch (error) {
       console.warn("News headline AI analysis failed:", error instanceof Error ? error.message : "unknown_error");
       for (const article of articles) article.analysis = safeHeadlineAnalysis(article);
@@ -217,7 +217,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
   if (env.OPENAI_API_KEY && calendar.events.length) {
     try {
       calendarSignals = await analyzeReleasedEvents(calendar.events, env.OPENAI_API_KEY, model);
-      calendarAiAvailable = true;
+      calendarAiAvailable = calendarSignals.length > 0;
     } catch (error) {
       console.warn("Released calendar AI analysis failed:", error instanceof Error ? error.message : "unknown_error");
     }
