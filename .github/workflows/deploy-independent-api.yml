@@ -67,6 +67,12 @@ jobs:
             echo "::warning::Worker secret metadata could not be listed with the current Cloudflare token."
           fi
 
+      - name: Deploy independent API Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler deploy --config workers/independent-api/wrangler.toml
+
       - name: Smoke test independent API and authentication boundaries
         run: |
           set -euo pipefail
@@ -87,8 +93,3 @@ jobs:
           grep -qi '^access-control-allow-headers: authorization, content-type' /tmp/independent-cors-headers.txt
           echo "Independent API health, member authentication boundaries, and News CORS checks passed."
 
-      - name: Deploy independent API Worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler deploy --config workers/independent-api/wrangler.toml
