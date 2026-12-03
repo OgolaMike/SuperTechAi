@@ -71,3 +71,5 @@ self.addEventListener('fetch', (event) => {
     return (await cache.match(req)) || Response.error();
   }));
 });
+
+// Notification click navigation fix release trigger.
