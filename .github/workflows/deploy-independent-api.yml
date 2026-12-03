@@ -67,6 +67,26 @@ jobs:
             echo "::warning::Worker secret metadata could not be listed with the current Cloudflare token."
           fi
 
+      - name: Smoke test independent API and authentication boundaries
+        run: |
+          set -euo pipefail
+          BASE="https://supertechai-independent-api.mikedavid45.workers.dev"
+          HEALTH_CODE=$(curl -sS --max-time 20 -o /tmp/independent-health.json -w '%{http_code}' "$BASE/api/health")
+          test "$HEALTH_CODE" = "200"
+          for path in "/api/referrals/me" "/api/referrals/assign-genesis" "/api/news-intelligence?topic=all"; do
+            if [ "$path" = "/api/referrals/assign-genesis" ]; then
+              CODE=$(curl -sS --max-time 20 -X POST -o /tmp/independent-auth.json -w '%{http_code}' "$BASE$path")
+            else
+              CODE=$(curl -sS --max-time 20 -o /tmp/independent-auth.json -w '%{http_code}' "$BASE$path")
+            fi
+            test "$CODE" = "401"
+          done
+          PREFLIGHT_CODE=$(curl -sS --max-time 20 -X OPTIONS -D /tmp/independent-cors-headers.txt -o /dev/null -w '%{http_code}' "$BASE/api/news-intelligence" -H 'Origin: https://main.supertechai.pages.dev' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization')
+          test "$PREFLIGHT_CODE" = "204"
+          grep -qi '^access-control-allow-origin: https://main.supertechai.pages.dev' /tmp/independent-cors-headers.txt
+          grep -qi '^access-control-allow-headers: authorization, content-type' /tmp/independent-cors-headers.txt
+          echo "Independent API health, member authentication boundaries, and News CORS checks passed."
+
       - name: Deploy independent API Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
