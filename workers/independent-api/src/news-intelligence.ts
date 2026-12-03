@@ -121,7 +121,8 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
   })();
   const [calendar, news] = await Promise.all([calendarPromise, newsPromise]);
   return json({
-    articles: news.articles,\n    newsSource: news.source,
+    articles: news.articles,
+    newsSource: news.source,
     marketSummary: news.error ? "Both public headline feeds are temporarily unavailable. The economic calendar remains available below when its source responds." : `Latest public market headlines are shown below (${news.source}). Automated AI headline analysis is not enabled on this service yet; treat reports as context and verify the full source before drawing a conclusion.`,
     aiAvailable: false, fetchedAt: new Date().toISOString(),
     disclaimer: "News is context only, not a trade instruction. Confirm reports against live market data and technical evidence.",
