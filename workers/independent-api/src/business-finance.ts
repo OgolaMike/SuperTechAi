@@ -49,6 +49,7 @@ type PaymentOrderRow = {
   $id: string; user_id: string; package_code: string; amount_usdt_micros: number;
   currency: string; network: string; token_standard: string; receiving_address_snapshot: string;
   transaction_hash: string; status: string; created_at: string; submitted_at?: string;
+  reviewed_at?: string; review_reason?: string; verified_from_address?: string; verified_at?: string;
 };
 const paymentTableUrl = (env: Env) => `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID}/rows`;
 
@@ -217,8 +218,8 @@ export async function handleAdminPaymentOrders(request: Request, env: Env, admin
         amount: Number(row.amount_usdt_micros) / 1_000_000, currency: row.currency,
         receivingAddress: row.receiving_address_snapshot, transactionHash: row.transaction_hash,
         status: row.status, createdAt: row.created_at, reviewedAt: row.reviewed_at || null,
-        reviewReason: row.review_reason || null, verifiedFromAddress: (row as any).verified_from_address || null,
-        verifiedAt: (row as any).verified_at || null,
+        reviewReason: row.review_reason || null, verifiedFromAddress: row.verified_from_address || null,
+        verifiedAt: row.verified_at || null,
       })) });
     } catch { return json({ error: "payment_orders_unavailable" }, 503); }
   }
