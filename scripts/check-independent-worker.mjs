@@ -118,6 +118,7 @@ for (const [label, condition] of [
   ['news intelligence is routed through the authenticated independent Worker', worker.includes('handleNewsIntelligence') && worker.includes('url.pathname === "/api/news-intelligence"') && worker.includes('return handleNewsIntelligence(request, env, cors)')],
   ['news intelligence verifies the Appwrite JWT before serving content', newsIntelligence.includes('X-Appwrite-JWT') && newsIntelligence.includes('approved_membership_required')],
   ['news headlines have a public RSS fallback when GDELT is unavailable', newsIntelligence.includes('news.google.com/rss/search') && newsIntelligence.includes('Google News RSS backup')],
+  ['news RSS fallback preserves the selected market category', newsIntelligence.includes('equities: "stock market equities Nasdaq S&P 500 earnings shares"') && newsIntelligence.includes('commodities: "gold crude oil natural gas copper commodities"')],
   ['news AI is optional and uses a Worker secret binding', newsIntelligence.includes('OPENAI_API_KEY') && newsIntelligence.includes('api.openai.com/v1/chat/completions') && config.includes('OPENAI_NEWS_MODEL')],
   ['headline AI is grounded in supplied headlines and defaults to WAIT', newsIntelligence.includes('A headline alone is weak evidence') && newsIntelligence.includes('Default to WAIT')],
   ['released-event AI requires actual and forecast values', newsIntelligence.includes('event.actual?.trim()') && newsIntelligence.includes('event.forecast?.trim()')],
