@@ -122,6 +122,7 @@ for (const [label, condition] of [
   ['headline AI is grounded in supplied headlines and defaults to WAIT', newsIntelligence.includes('A headline alone is weak evidence') && newsIntelligence.includes('Default to WAIT')],
   ['released-event AI requires actual and forecast values', newsIntelligence.includes('event.actual?.trim()') && newsIntelligence.includes('event.forecast?.trim()')],
   ['calendar AI maps only defensible asset relationships and avoids price levels', newsIntelligence.includes('Do not invent prices or levels')],
+  ['economic calendar preserves source confidence and reschedule metadata', newsIntelligence.includes('moved_from: String(e.moved_from') && newsIntelligence.includes('confidence: String(e.confidence')],
   ['OpenAI API key is not committed to Wrangler vars', !/^OPENAI_API_KEY\\s*=/m.test(config)],
   ['Genesis secrets are not committed to Wrangler vars', !/^GENESIS_(ACCOUNT_ID|ADMIN_TOKEN)\\s*=/m.test(config)],
 
