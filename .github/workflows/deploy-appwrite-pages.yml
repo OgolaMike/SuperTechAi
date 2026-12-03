@@ -63,11 +63,11 @@ jobs:
         run: |
           set -euo pipefail
           test -f dist/_routes.json
-          npx --yes wrangler pages functions build functions --outfile /tmp/supertechai-pages-functions.js
-          test -s /tmp/supertechai-pages-functions.js
-          node --check /tmp/supertechai-pages-functions.js
-          grep -q "X-SuperTech-Appwrite-Proxy" /tmp/supertechai-pages-functions.js
-          grep -q "X-SuperTech-News-Route" /tmp/supertechai-pages-functions.js
+          npx --yes wrangler pages functions build functions --outdir /tmp/supertechai-pages-functions
+          test -s /tmp/supertechai-pages-functions/index.js
+          node --check /tmp/supertechai-pages-functions/index.js
+          grep -q "X-SuperTech-Appwrite-Proxy" /tmp/supertechai-pages-functions/index.js
+          grep -q "X-SuperTech-News-Route" /tmp/supertechai-pages-functions/index.js
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const routes = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
