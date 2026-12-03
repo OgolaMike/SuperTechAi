@@ -19,7 +19,7 @@ const CURRENCY_REGIONS: Record<string, { name: string; flag: string }> = {
   NOK: { name: 'Norway', flag: '🇳🇴' }, MXN: { name: 'Mexico', flag: '🇲🇽' },
   ZAR: { name: 'South Africa', flag: '🇿🇦' }, TRY: { name: 'Türkiye', flag: '🇹🇷' },
 };
-function eventGuide(title: string, currency: string) {
+function eventGuide(title: string) {
   const name = title.toLowerCase();
   if (/jobless claims|unemployment claims|initial claims|continuing claims/.test(name)) return {
     category: 'Labour market', units: 'People / claims',
@@ -257,7 +257,7 @@ export function NewsIntelligence() {
             const released = event.ts * 1000 <= clock;
             const prior = latestReleaseFor(event);
             const region = CURRENCY_REGIONS[event.currency] ?? { name: event.currency, flag: '🌐' };
-            const guide = eventGuide(event.title, event.currency);
+            const guide = eventGuide(event.title);
             const expanded = expandedEventId === event.id;
             return <article key={event.id} className="border-b border-line/10 p-4 last:border-b-0 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -272,7 +272,7 @@ export function NewsIntelligence() {
                 <div className="rounded-xl border border-line/10 bg-surface/[.035] p-3">
                   <p className="text-xs font-bold text-ink">Latest release</p>
                   <p className="mt-1 text-[10px] text-ink-3">{prior ? calendarTime(prior.time) : 'Previous published result not available in this feed window'}</p>
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{prior?.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{prior?.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={prior?.actual ? 'text-emerald-300' : 'text-ink-2'}>{prior?.actual || '—'}</b></div></div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{prior?.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{prior?.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={prior?.actual ? 'text-emerald-300' : 'text-ink-2'}>{prior?.actual || event.previous || '—'}</b></div></div>
                 </div>
                 <div className="rounded-xl border border-sky-300/15 bg-sky-300/[.035] p-3">
                   <p className="text-xs font-bold text-ink">Next release</p><p className="mt-1 text-[10px] text-ink-3">{calendarTime(event.time)}</p>
