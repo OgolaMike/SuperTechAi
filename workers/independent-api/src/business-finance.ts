@@ -240,6 +240,7 @@ export async function handleAdminPaymentOrders(request: Request, env: Env, admin
     let nextStatus: string;
     let facts: Record<string, unknown> | undefined;
     if (action === "verify") {
+      if (!env.TRONGRID_API_KEY) return json({ error: "trongrid_api_key_not_configured" }, 503);
       const transfer = await findConfirmedUsdtTransfer(order, env);
       if (!transfer) return json({ error: "confirmed_exact_usdt_transfer_not_found", statusUnchanged: true }, 422);
       nextStatus = "verified";
