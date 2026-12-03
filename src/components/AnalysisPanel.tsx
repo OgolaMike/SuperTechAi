@@ -44,9 +44,21 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
     const valid = reads.filter((item) => item.fresh);
     const candles = selectedState?.candles ?? [];
     const recent = candles.slice(-30);
+    const midpoint = Math.floor(recent.length / 2);
+    const earlier = recent.slice(0, midpoint);
+    const later = recent.slice(midpoint);
+    const earlierHigh = earlier.length ? Math.max(...earlier.map((item) => item.high)) : null;
+    const laterHigh = later.length ? Math.max(...later.map((item) => item.high)) : null;
+    const earlierLow = earlier.length ? Math.min(...earlier.map((item) => item.low)) : null;
+    const laterLow = later.length ? Math.min(...later.map((item) => item.low)) : null;
+    const structure = earlier.length < 5 || later.length < 5 ? 'Building structure'
+      : laterHigh! > earlierHigh! && laterLow! > earlierLow! ? 'Higher highs · higher lows'
+      : laterHigh! < earlierHigh! && laterLow! < earlierLow! ? 'Lower highs · lower lows'
+      : 'Mixed / range structure';
     const closes = candles.slice(-6).map((item) => item.close);
     return {
       reads,
+      structure,
       valid: valid.length,
       bullish: valid.filter((item) => item.bias === 'Bullish').length,
       bearish: valid.filter((item) => item.bias === 'Bearish').length,
@@ -86,11 +98,12 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
     <section className="grid gap-4 lg:grid-cols-3">
       <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 lg:col-span-2">
         <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Intelligence briefing</p><h2 className="mt-1 text-xl font-bold text-ink">What the market is telling us</h2></div><span className="rounded-full border border-line/15 px-2.5 py-1 text-[10px] font-semibold text-ink-3">{timeframe} focus</span></div>
-        <p className="mt-3 text-sm leading-relaxed text-ink-2">{report.valid < 3 ? 'There is not enough fresh timeframe data to establish a reliable market direction. Wait for more confirmed candles before drawing a conclusion.' : report.bullish > report.bearish ? 'The available timeframe readings lean bullish: ' + report.bullish + ' bullish against ' + report.bearish + ' bearish. This is directional context, not an entry signal. Look for a valid strategy trigger and ensure price has not already moved too far from its planned entry.' : report.bearish > report.bullish ? 'The available timeframe readings lean bearish: ' + report.bearish + ' bearish against ' + report.bullish + ' bullish. This is directional context, not an entry signal. Wait for a valid strategy trigger and avoid selling directly into nearby support.' : 'The timeframe evidence is balanced. There is no clear directional advantage at present; waiting for structure to resolve is preferable to forcing a trade.'}</p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <p className="mt-3 text-sm leading-relaxed text-ink-2">{report.valid < 3 ? 'There is not enough fresh timeframe data to establish a reliable market direction. Wait for more confirmed candles before drawing a conclusion.' : report.bullish > report.bearish ? 'The available timeframe readings lean bullish: ' + report.bullish + ' bullish against ' + report.bearish + ' bearish. Recent candle structure: ' + report.structure + '. This is directional context, not an entry signal. Look for a valid strategy trigger and ensure price has not already moved too far from its planned entry.' : report.bearish > report.bullish ? 'The available timeframe readings lean bearish: ' + report.bearish + ' bearish against ' + report.bullish + ' bullish. Recent candle structure: ' + report.structure + '. This is directional context, not an entry signal. Wait for a valid strategy trigger and avoid selling directly into nearby support.' : 'The timeframe evidence is balanced. There is no clear directional advantage at present; waiting for structure to resolve is preferable to forcing a trade.'}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Metric label="Momentum (6 closes)" value={report.momentumPct == null ? '—' : (report.momentumPct >= 0 ? '+' : '') + report.momentumPct.toFixed(2) + '%'} />
           <Metric label="Average candle range" value={report.averageRangePct == null ? '—' : report.averageRangePct.toFixed(2) + '%'} />
           <Metric label="Directional agreement" value={report.valid ? report.consensus + '%' : '—'} />
+          <Metric label="Candle structure" value={report.structure} />
           <Metric label="Market condition" value={report.marketMode} />
         </div>
       </article>

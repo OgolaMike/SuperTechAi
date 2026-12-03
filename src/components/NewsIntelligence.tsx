@@ -58,6 +58,9 @@ export function NewsIntelligence() {
   const [search, setSearch] = useState('');
   const [calendarMode, setCalendarMode] = useState<'upcoming' | 'released'>('upcoming');
   const [impactFilter, setImpactFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
+  const [calendarCurrency, setCalendarCurrency] = useState('all');
+  const [calendarSearch, setCalendarSearch] = useState('');
+  const [calendarRange, setCalendarRange] = useState<'all' | 'today' | 'tomorrow' | 'week'>('week');
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 30000);
@@ -87,12 +90,23 @@ export function NewsIntelligence() {
   }, [feed, search]);
   const calendarEvents = feed?.calendar?.events ?? [];
   const calendarSignals = feed?.calendar?.signals ?? [];
+  const nairobiDateKey = (timestamp: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(timestamp));
+  const todayKey = nairobiDateKey(clock);
+  const tomorrowKey = nairobiDateKey(clock + 24 * 60 * 60 * 1000);
   const visibleCalendarEvents = calendarEvents.filter((event) => {
     const released = event.ts * 1000 <= clock;
     const matchesMode = calendarMode === 'upcoming' ? !released : released;
     const matchesImpact = impactFilter === 'all' || event.impact === impactFilter;
-    return matchesMode && matchesImpact;
-  });
+    const matchesCurrency = calendarCurrency === 'all' || event.currency === calendarCurrency;
+    const matchesSearch = !calendarSearch.trim() || `${event.title} ${event.currency}`.toLowerCase().includes(calendarSearch.trim().toLowerCase());
+    const eventDay = nairobiDateKey(event.ts * 1000);
+    const matchesRange = calendarMode === 'released' || calendarRange === 'all' ||
+      (calendarRange === 'today' && eventDay === todayKey) ||
+      (calendarRange === 'tomorrow' && eventDay === tomorrowKey) ||
+      (calendarRange === 'week' && event.ts * 1000 <= clock + 7 * 24 * 60 * 60 * 1000);
+    return matchesMode && matchesImpact && matchesCurrency && matchesSearch && matchesRange;
+  }).sort((a, b) => calendarMode === 'upcoming' ? a.ts - b.ts : b.ts - a.ts);
+  const calendarCurrencies = [...new Set(calendarEvents.map((event) => event.currency).filter(Boolean))].sort();
   const signalByEvent = new Map(calendarSignals.map((signal) => [signal.eventId, signal]));
   const bullish = feed?.articles.filter((item) => item.analysis.impact === 'bullish').length ?? 0;
   const bearish = feed?.articles.filter((item) => item.analysis.impact === 'bearish').length ?? 0;
@@ -127,8 +141,13 @@ export function NewsIntelligence() {
       <section className="overflow-hidden rounded-3xl border border-line/15 bg-surface/[.025]">
         <div className="border-b border-line/10 bg-gradient-to-r from-[#0b1930] to-[#101729] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-sky-300"><CalendarDays className="h-4 w-4" /> Economic calendar</p><h2 className="mt-1 text-xl font-bold text-white">Upcoming market-moving events</h2><p className="mt-1 text-xs text-slate-300">Live schedule · Nairobi time (EAT)</p></div>
+            <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-sky-300"><CalendarDays className="h-4 w-4" /> Economic calendar</p><h2 className="mt-1 text-xl font-bold text-white">Upcoming market-moving events</h2><p className="mt-1 text-xs text-slate-300">Live schedule · Nairobi time (EAT) · Previous, consensus and actual figures</p></div>
             <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1.5 text-[10px] font-bold text-sky-200">{calendarEvents.length} events loaded</span>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={calendarSearch} onChange={(event) => setCalendarSearch(event.target.value)} placeholder="Find an event or currency" className="h-10 w-full rounded-xl border border-white/10 bg-white/[.05] pl-9 pr-3 text-xs text-white placeholder:text-slate-400 outline-none focus:border-sky-300/40" /></label>
+            <select value={calendarCurrency} onChange={(event) => setCalendarCurrency(event.target.value)} aria-label="Filter calendar currency" className="h-10 rounded-xl border border-white/10 bg-[#0b1930] px-3 text-xs text-white"><option value="all">All currencies</option>{calendarCurrencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select>
+            <select value={calendarRange} onChange={(event) => setCalendarRange(event.target.value as typeof calendarRange)} disabled={calendarMode === 'released'} aria-label="Filter calendar date" className="h-10 rounded-xl border border-white/10 bg-[#0b1930] px-3 text-xs text-white disabled:opacity-40"><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="week">Next 7 days</option><option value="all">All upcoming</option></select>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setCalendarMode('upcoming')} className={'rounded-full border px-3.5 py-2 text-xs font-semibold ' + (calendarMode === 'upcoming' ? 'border-sky-300/40 bg-sky-300/15 text-white' : 'border-white/10 text-slate-300')}>Upcoming</button>

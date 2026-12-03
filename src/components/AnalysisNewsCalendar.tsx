@@ -13,6 +13,7 @@ type CalendarPayload = {
   calendar?: { events?: CalendarEvent[]; signals?: CalendarSignal[]; error?: string | null };
 };
 type Props = { symbol: string };
+type CalendarMode = 'upcoming' | 'released';
 
 function countdown(ts: number, now: number) {
   const minutes = Math.max(0, Math.floor((ts * 1000 - now) / 60000));
@@ -48,6 +49,7 @@ export function AnalysisNewsCalendar({ symbol }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [mode, setMode] = useState<CalendarMode>('upcoming');
 
   async function load(quiet = false) {
     if (quiet) setRefreshing(true); else setLoading(true);
@@ -78,10 +80,14 @@ export function AnalysisNewsCalendar({ symbol }: Props) {
   const signals = payload?.calendar?.signals ?? [];
   const signalMap = useMemo(() => new Map(signals.map((signal) => [signal.eventId, signal])), [signals]);
   const events = useMemo(() => (payload?.calendar?.events ?? [])
-    .filter((event) => event.ts * 1000 > now && (event.impact === 'high' || event.impact === 'medium'))
-    .sort((a, b) => a.ts - b.ts)
-    .slice(0, 6), [payload, now]);
+    .filter((event) => (event.impact === 'high' || event.impact === 'medium') &&
+      (mode === 'upcoming' ? event.ts * 1000 > now : event.ts * 1000 <= now && !!event.actual?.trim()))
+    .sort((a, b) => mode === 'upcoming' ? a.ts - b.ts : b.ts - a.ts)
+    .sort((a, b) => Number(currencies.includes(b.currency)) - Number(currencies.includes(a.currency)))
+    .slice(0, mode === 'upcoming' ? 6 : 4), [payload, now, mode, currencies]);
   const relatedCount = events.filter((event) => currencies.includes(event.currency)).length;
+  const highCount = events.filter((event) => event.impact === 'high').length;
+  const mediumCount = events.filter((event) => event.impact === 'medium').length;
 
   return (
     <section className="overflow-hidden rounded-3xl border border-accent/20 bg-surface/[.035]">
@@ -99,17 +105,22 @@ export function AnalysisNewsCalendar({ symbol }: Props) {
           </button>
         </div>
         <div className="relative mt-4 flex flex-wrap gap-2">
-          <span className="rounded-full border border-white/15 bg-white/[.06] px-3 py-1.5 text-[10px] font-bold text-white">{events.length} upcoming events</span>
+          <span className="rounded-full border border-white/15 bg-white/[.06] px-3 py-1.5 text-[10px] font-bold text-white">{events.length} {mode === 'upcoming' ? 'upcoming events' : 'recent releases'}</span>
+          <span className="rounded-full border border-rose-300/20 bg-rose-300/10 px-3 py-1.5 text-[10px] font-bold text-rose-100">{highCount} high impact</span>
+          <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1.5 text-[10px] font-bold text-amber-100">{mediumCount} medium</span>
           <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1.5 text-[10px] font-bold text-sky-100">{relatedCount} linked to {symbol}</span>
-          <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-semibold text-slate-300">Auto-refresh · 5 min</span>
         </div>
       </div>
 
       {error && <div className="flex flex-wrap items-center gap-2 border-b border-amber-400/15 bg-amber-400/[.04] px-5 py-3 text-xs text-amber-200"><AlertTriangle className="h-4 w-4 shrink-0" />{error}<button type="button" onClick={() => void load()} className="font-bold underline">Try again</button></div>}
       {!error && payload?.calendar?.error && <p className="border-b border-amber-400/15 bg-amber-400/[.04] px-5 py-3 text-xs text-amber-200">Calendar source temporarily unavailable: {payload.calendar.error}</p>}
 
+      <div className="flex flex-wrap items-center gap-2 border-b border-line/10 px-4 py-3 sm:px-5">
+        <button type="button" onClick={() => setMode('upcoming')} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${mode === 'upcoming' ? 'border-sky-300/40 bg-sky-300/15 text-sky-100' : 'border-line/15 text-ink-3'}`}>Upcoming</button>
+        <button type="button" onClick={() => setMode('released')} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${mode === 'released' ? 'border-sky-300/40 bg-sky-300/15 text-sky-100' : 'border-line/15 text-ink-3'}`}>Released with actuals</button>
+      </div>
       {loading && !payload ? <div className="space-y-3 p-5">{[1,2,3].map((n) => <div key={n} className="h-20 animate-pulse rounded-2xl bg-surface/[.06]" />)}</div>
-        : events.length === 0 ? <div className="p-7 text-center"><Clock3 className="mx-auto h-7 w-7 text-ink-3" /><p className="mt-2 text-sm font-semibold text-ink">No high or medium impact events are currently listed</p><p className="mt-1 text-xs text-ink-3">The calendar will refresh automatically.</p></div>
+        : events.length === 0 ? <div className="p-7 text-center"><Clock3 className="mx-auto h-7 w-7 text-ink-3" /><p className="mt-2 text-sm font-semibold text-ink">{mode === 'upcoming' ? 'No high or medium impact events are currently listed' : 'No recent releases with actual figures are available'}</p><p className="mt-1 text-xs text-ink-3">The calendar will refresh automatically. Events are shown in Nairobi time.</p></div>
         : <div className="divide-y divide-line/10">
           {events.map((event) => {
             const signal = signalMap.get(event.id);
@@ -123,7 +134,7 @@ export function AnalysisNewsCalendar({ symbol }: Props) {
                   {event.status === 'tentative' && <span className="text-[9px] text-amber-300">Tentative time</span>}
                 </div>
                 <h3 className="mt-2 text-sm font-bold leading-snug text-ink">{event.title}</h3>
-                <p className="mt-1 text-[11px] text-ink-3">{localTime(event.time)}</p>
+                <p className="mt-1 text-[11px] text-ink-3">{localTime(event.time || new Date(event.ts * 1000).toISOString())}</p>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
                   <span className="text-ink-3">Previous: <b className="text-ink-2">{event.previous || '—'}</b></span>
                   <span className="text-ink-3">Consensus: <b className="text-ink-2">{event.forecast || '—'}</b></span>
@@ -135,7 +146,7 @@ export function AnalysisNewsCalendar({ symbol }: Props) {
                 </div>}
               </div>
               <div className="flex items-center justify-between gap-3 sm:min-w-28 sm:flex-col sm:items-end">
-                <span className="text-xs font-bold tabular-nums text-sky-300">In {countdown(event.ts, now)}</span>
+                <span className="text-xs font-bold tabular-nums text-sky-300">{mode === 'upcoming' ? 'In ' + countdown(event.ts, now) : 'Released'}</span>
                 <span className="text-[10px] text-ink-3">{related ? 'Asset watch' : 'Market watch'}</span>
               </div>
             </article>;
