@@ -8,11 +8,13 @@ const configPath = path.join(root, 'workers/independent-api/wrangler.toml');
 const companySettingsPath = path.join(root, 'workers/independent-api/src/company-payment-address.ts');
 const referralsPath = path.join(root, 'workers/independent-api/src/referrals.ts');
 const financePath = path.join(root, 'workers/independent-api/src/business-finance.ts');
+const newsIntelligencePath = path.join(root, 'workers/independent-api/src/news-intelligence.ts');
 const worker = fs.readFileSync(workerPath, 'utf8');
 const config = fs.readFileSync(configPath, 'utf8');
 const companySettings = fs.readFileSync(companySettingsPath, 'utf8');
 const referrals = fs.readFileSync(referralsPath, 'utf8');
 const businessFinance = fs.readFileSync(financePath, 'utf8');
+const newsIntelligence = fs.readFileSync(newsIntelligencePath, 'utf8');
 const failures = [];
 
 for (const [label, condition] of [
@@ -113,6 +115,15 @@ for (const [label, condition] of [
   ['payment verification requires a configured TronGrid API key', worker.includes('TRONGRID_API_KEY?: string;') && businessFinance.includes('if (!env.TRONGRID_API_KEY) return json({ error: "trongrid_api_key_not_configured" }, 503)')],
   ['verified payments do not activate membership or release commissions', businessFinance.includes('membershipActivated: false') && businessFinance.includes('commissionsReleased: false') && businessFinance.includes('status: nextStatus')],
   ['payment review writes immutable audit facts', businessFinance.includes('verified_facts_json: facts ? JSON.stringify(facts)') && businessFinance.includes('payment_verified')],
+  ['news intelligence is routed through the authenticated independent Worker', worker.includes('handleNewsIntelligence') && worker.includes('url.pathname === "/api/news-intelligence"') && worker.includes('return handleNewsIntelligence(request, env, cors)')],
+  ['news intelligence verifies the Appwrite JWT before serving content', newsIntelligence.includes('X-Appwrite-JWT') && newsIntelligence.includes('approved_membership_required')],
+  ['news headlines have a public RSS fallback when GDELT is unavailable', newsIntelligence.includes('news.google.com/rss/search') && newsIntelligence.includes('Google News RSS backup')],
+  ['news AI is optional and uses a Worker secret binding', newsIntelligence.includes('OPENAI_API_KEY') && newsIntelligence.includes('api.openai.com/v1/chat/completions') && config.includes('OPENAI_NEWS_MODEL')],
+  ['headline AI is grounded in supplied headlines and defaults to WAIT', newsIntelligence.includes('A headline alone is weak evidence') && newsIntelligence.includes('Default to WAIT')],
+  ['released-event AI requires actual and forecast values', newsIntelligence.includes('event.actual?.trim()') && newsIntelligence.includes('event.forecast?.trim()')],
+  ['calendar AI maps only defensible asset relationships and avoids price levels', newsIntelligence.includes('Do not invent prices or levels')],
+  ['economic calendar preserves source confidence and reschedule metadata', newsIntelligence.includes('moved_from: String(e.moved_from') && newsIntelligence.includes('confidence: String(e.confidence')],
+  ['OpenAI API key is not committed to Wrangler vars', !/^OPENAI_API_KEY\\s*=/m.test(config)],
   ['Genesis secrets are not committed to Wrangler vars', !/^GENESIS_(ACCOUNT_ID|ADMIN_TOKEN)\\s*=/m.test(config)],
 
   ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],

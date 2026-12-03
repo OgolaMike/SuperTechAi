@@ -105,6 +105,13 @@ function calendarImpactClass(impact: string) {
   if (impact === 'medium') return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
   return 'border-line/15 bg-surface/[.05] text-ink-2';
 }
+function calendarConfidenceLabel(confidence?: string) {
+  if (confidence === 'official') return 'Official schedule';
+  if (confidence === 'sources_agree') return 'Sources agree';
+  if (confidence === 'single_source') return 'Single source';
+  if (confidence === 'sources_disagree') return 'Tentative · sources differ';
+  return '';
+}
 function impactClass(impact: Impact) {
   if (impact === 'bullish') return 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300';
   if (impact === 'bearish') return 'border-rose-400/25 bg-rose-400/10 text-rose-300';
@@ -271,7 +278,7 @@ export function NewsIntelligence() {
                 <span className={'rounded-md border px-3 py-1.5 text-xs font-bold ' + calendarImpactClass(event.impact)}>{event.impact.toUpperCase()} IMPACT</span>
               </div>
               <button type="button" onClick={() => setExpandedEventId(expanded ? null : event.id)} aria-expanded={expanded} className="mt-3 flex w-full flex-wrap items-center justify-between gap-3 text-left">
-                <span><span className="block text-base font-bold text-ink">{event.title}</span><span className="mt-1 block text-xs text-ink-3">{guide.category} · {calendarTime(event.time)}{event.period ? ' · Period ' + event.period : ''}</span></span>
+                <span><span className="block text-base font-bold text-ink">{event.title}</span><span className="mt-1 block text-xs text-ink-3">{guide.category} · {calendarTime(event.time)}{event.period ? ' · Period ' + event.period : ''}{event.confidence ? ' · ' + calendarConfidenceLabel(event.confidence) : ''}{event.status === 'tentative' ? ' · Tentative time' : ''}</span></span>
                 <span className="text-right"><span className={'block text-sm font-black tabular-nums ' + (released ? 'text-ink-3' : 'text-sky-300')}>{released ? 'Released' : eventCountdown(event.ts, clock)}</span><span className="mt-1 block text-[10px] text-ink-3">{released ? 'Release status' : 'Time until release'} · {expanded ? 'Hide details' : 'View event details'}</span></span>
               </button>
               <div className="mt-4 grid gap-3 md:grid-cols-2">
