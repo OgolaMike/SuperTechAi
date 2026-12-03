@@ -5,7 +5,7 @@ import { activateMemberReferral } from '@/lib/independentApi';
 type Props = { onActivated: () => void };
 
 export function UplineRequired({ onActivated }: Props) {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => {\n    try { return window.localStorage.getItem('supertech-referral-code') || ''; }\n    catch { return ''; }\n  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
