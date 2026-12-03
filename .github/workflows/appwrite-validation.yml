@@ -47,7 +47,7 @@ jobs:
             throw new Error('Cloudflare Pages Advanced Mode worker must receive all routes through /*.');
           }
           const worker = fs.readFileSync('dist/_worker.js', 'utf8');
-          for (const marker of ["pathname === '/appwrite'", "pathname.startsWith('/appwrite/')", "APPWRITE_ORIGIN"]) {
+          for (const marker of ["pathname === '/appwrite'", "pathname.startsWith('/appwrite/')", "APPWRITE_ORIGIN", "pathname === '/api/news-intelligence'", "independent-api"]) {
             if (!worker.includes(marker)) throw new Error(`Advanced Mode worker is missing Appwrite proxy route marker: ${marker}`);
           }
           console.log('Appwrite proxy routes are covered by the Advanced Mode worker.');

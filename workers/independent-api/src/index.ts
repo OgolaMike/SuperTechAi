@@ -1,6 +1,7 @@
 import { handleCompanyPaymentAddress } from "./company-payment-address";
 import { handleCompanyOwnerRequest, handleReferralRequest } from "./referrals";
 import { handleAdminPaymentOrders, handleBusinessFinanceRequest } from "./business-finance";
+import { handleNewsIntelligence } from "./news-intelligence";
 
 export interface Env {
   APPWRITE_ENDPOINT: string;
@@ -481,6 +482,10 @@ export default {
     const url = new URL(request.url);
     const companyPaymentAddressResponse = await handleCompanyPaymentAddress(request, env, cors);
     if (companyPaymentAddressResponse) return companyPaymentAddressResponse;
+    if (url.pathname === "/api/news-intelligence" && request.method === "GET") {
+      return handleNewsIntelligence(request, env, cors);
+    }
+
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({
         ok: true,
