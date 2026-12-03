@@ -27,9 +27,9 @@ const json = (body: unknown, status = 200, cors: HeadersInit = {}) => new Respon
 
 export async function handleNewsIntelligence(request: Request, env: NewsEnv, cors: HeadersInit): Promise<Response> {
   const authorization = request.headers.get("authorization") || "";
-  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) return json({ error: "sign_in_required", detail: "Please sign in again to view member news." }, 401, cors);
-  const endpoint = env.APPWRITE_ENDPOINT.replace(/\\/$/, "");
+  const endpoint = env.APPWRITE_ENDPOINT.replace(/\/$/, "");
   let accountResponse: Response;
   try {
     accountResponse = await fetch(`${endpoint}/account`, {
