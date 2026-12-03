@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { fetchNewsIntelligence } from '@/lib/independentApi';
 import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, ExternalLink, Globe2, Newspaper, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 // Market themes are evidence summaries only; they never create a trade signal.
@@ -132,10 +133,8 @@ export function NewsIntelligence() {
     if (quiet) setRefreshing(true); else setLoading(true);
     setError('');
     try {
-      const response = await fetch(`/api/news-intelligence?topic=${encodeURIComponent(category)}`, { credentials: 'include', cache: 'no-store' });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail || (response.status === 401 ? 'Please sign in again to view member news.' : 'News Intelligence could not load right now.'));
-      setFeed(payload as Feed);
+      const payload = await fetchNewsIntelligence<Feed>(category);
+      setFeed(payload);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'News Intelligence could not load right now.');
     } finally { setLoading(false); setRefreshing(false); }
