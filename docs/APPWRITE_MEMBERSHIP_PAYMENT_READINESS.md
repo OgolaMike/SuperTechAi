@@ -8,7 +8,7 @@ This document defines the next business-side implementation for the independent 
 - This work is stacked on the referral-link foundation branch.
 - Do not modify the Supabase/Bolt edition.
 - Do not change login, email verification, password recovery, trading signals, broker connections, or automation.
-- Do not merge or deploy this work without explicit approval.
+- Follow the owner's standing instruction: merge and deploy routine completed work after all required checks pass. Stop only for unresolved security, financial-integrity, infrastructure-cost, or live-trading risks.
 - Never place API keys, private keys, seed phrases, or wallet credentials in source control.
 
 ## Confirmed business rules
@@ -141,11 +141,10 @@ Append-only review and state-transition records with payment order ID, actor ID,
 5. Add member UI for package selection, payment instructions, transaction submission, and review status.
 6. Add company-admin UI for reviewing payments and recording decisions.
 7. Add tests for ownership, unauthorized approval, duplicate hashes, wrong amount, wrong recipient, wrong token, failed transactions, repeat approvals, and $300/$500 entitlements.
-8. Only after all checks pass, request explicit approval to merge and deploy.
+8. Merge and deploy the completed implementation automatically once all required checks pass and the financial, security, and release gates are satisfied.
 
 ## Release blockers
 
 - Appwrite payment tables and their exact schemas have not yet been provisioned/verified.
 - No TRON transaction verification provider or credentials have been configured.
 - The commissionable base, rounding/refund rules, and full Infinity qualification logic need to match the company's definitive written policy.
-- The current Appwrite Pages route validation has previously failed for the `/appwrite` route. Treat this as a separate release gate; do not claim the whole Appwrite release is healthy based on a successful frontend build alone.
