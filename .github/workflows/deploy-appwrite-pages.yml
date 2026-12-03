@@ -143,3 +143,5 @@ jobs:
           test "${ACCOUNT_CODE:0:1}" != "5"
 
 # Appwrite release target: branch appwrite-membership-approval -> Pages project supertechai -> main.supertechai.pages.dev.
+
+# Release note: detailed economic-event cards are included in the Appwrite production UI.
