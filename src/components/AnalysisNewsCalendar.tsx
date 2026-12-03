@@ -1,3 +1,4 @@
+import { fetchNewsIntelligence } from '@/lib/independentApi';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowUpRight, CalendarClock, Clock3, RefreshCw, Sparkles } from 'lucide-react';
 
@@ -54,11 +55,7 @@ export function AnalysisNewsCalendar({ symbol }: Props) {
   async function load(quiet = false) {
     if (quiet) setRefreshing(true); else setLoading(true);
     try {
-      const response = await fetch('/api/news-intelligence?topic=all', {
-        credentials: 'include', cache: 'no-store',
-      });
-      const data = await response.json().catch(() => ({})) as CalendarPayload & { detail?: string };
-      if (!response.ok) throw new Error(data.detail || 'Economic calendar is temporarily unavailable.');
+      const data = await fetchNewsIntelligence<CalendarPayload>('all');
       setPayload(data);
       setError('');
     } catch (cause) {
