@@ -36,17 +36,19 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
-      - name: Verify Appwrite Pages routes are included in the deployment
+      - name: Verify Appwrite Advanced Mode worker routes
         run: |
-          test -f functions/appwrite/account/index.ts
+          test -s dist/_worker.js
+          node --check dist/_worker.js
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const manifest = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
-          const required = ['/appwrite', '/appwrite/*', '/api/*'];
-          for (const route of required) {
-            if (!manifest.include.includes(route)) {
-              throw new Error(`Pages Functions route missing from dist/_routes.json: ${route}`);
-            }
+          if (!manifest.include.includes('/*')) {
+            throw new Error('Cloudflare Pages Advanced Mode worker must receive all routes through /*.');
           }
-          console.log('Appwrite account and API routes are included in the Pages deployment.');
+          const worker = fs.readFileSync('dist/_worker.js', 'utf8');
+          for (const marker of ["pathname === '/appwrite'", "pathname.startsWith('/appwrite/')", "APPWRITE_ORIGIN"]) {
+            if (!worker.includes(marker)) throw new Error(`Advanced Mode worker is missing Appwrite proxy route marker: ${marker}`);
+          }
+          console.log('Appwrite proxy routes are covered by the Advanced Mode worker.');
           NODE
