@@ -1,6 +1,25 @@
 type NewsEnv = { APPWRITE_ENDPOINT: string; APPWRITE_PROJECT_ID: string; OPENAI_API_KEY?: string; OPENAI_NEWS_MODEL?: string; };
 type CalendarEvent = { id: string; ts: number; time: string; currency: string; impact: string; title: string; forecast: string; previous: string; actual: string; status: string; moved_from?: string; period?: string; confidence?: string; };
 
+function parseGdeltDate(value?: string | null): string | null {
+  if (!value) return null;
+  const compact = value.trim().match(/^(\d{8})T(\d{6})Z?$/);
+  if (compact) {
+    const digits = compact[1] + compact[2];
+    const year = Number(digits.slice(0, 4));
+    const month = Number(digits.slice(4, 6)) - 1;
+    const day = Number(digits.slice(6, 8));
+    const hour = Number(digits.slice(8, 10));
+    const minute = Number(digits.slice(10, 12));
+    const second = Number(digits.slice(12, 14));
+    const date = new Date(Date.UTC(year, month, day, hour, minute, second));
+    if (date.getUTCFullYear() === year && date.getUTCMonth() === month && date.getUTCDate() === day) return date.toISOString();
+    return null;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
 function xmlText(value: string) {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
 }
@@ -172,7 +191,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
         let parsed: URL; try { parsed = new URL(item.url); } catch { return []; }
         if (parsed.protocol !== "https:" || seen.has(parsed.href)) return [];
         seen.add(parsed.href);
-        const publishedAt = item.seendate && /^\d{14}$/.test(item.seendate) ? `${item.seendate.slice(0,4)}-${item.seendate.slice(4,6)}-${item.seendate.slice(6,8)}T${item.seendate.slice(8,10)}:${item.seendate.slice(10,12)}:${item.seendate.slice(12,14)}Z` : null;
+        const publishedAt = parseGdeltDate(item.seendate);
         return [{ id: parsed.href, title: item.title.slice(0,320), url: parsed.href, publishedAt, source: (item.domain || parsed.hostname).slice(0,120), country: (item.sourcecountry || "").slice(0,80), image: item.socialimage?.startsWith("https://") ? item.socialimage : null, category: topic, analysis: { explanation: "Review the linked report and confirm the details against another reliable source. A headline alone does not establish the likely direction or size of a market move.", impact: "neutral", confidence: "low", affectedAssets: [], tradingBias: "WAIT", catalysts: ["Verify the full report", "Check live price reaction and liquidity"], riskNote: "Headline-only assessment. No directional edge is established." } }];
       }).sort((a,b) => (b.publishedAt ? Date.parse(b.publishedAt) : 0) - (a.publishedAt ? Date.parse(a.publishedAt) : 0)).slice(0,25);
       if (articles.length) return { articles, source: "GDELT", error: null as string | null };
