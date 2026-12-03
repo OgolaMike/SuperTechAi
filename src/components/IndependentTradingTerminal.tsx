@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { formatLocalDateTime } from '@/lib/localTime';
-import { AppwriteMembershipAdmin } from '@/components/AppwriteMembershipAdmin';\nimport { MembershipPaymentPanel } from '@/components/MembershipPaymentPanel';
+import { AppwriteMembershipAdmin } from '@/components/AppwriteMembershipAdmin';
+import { MembershipPaymentPanel } from '@/components/MembershipPaymentPanel';
 import { SessionContext } from '@/lib/sessionContext';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { IndependentAssetSelector } from '@/components/IndependentAssetSelector';
