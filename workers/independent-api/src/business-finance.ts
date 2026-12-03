@@ -172,7 +172,7 @@ async function findConfirmedUsdtTransfer(order: PaymentOrderRow, env: Env): Prom
       item.token_info?.symbol === "USDT" &&
       item.token_info?.decimals === 6 &&
       item.to === order.receiving_address_snapshot &&
-      /^\\d+$/.test(item.value || "") &&
+      /^\d+$/.test(item.value || "") &&
       BigInt(item.value || "0") === BigInt(order.amount_usdt_micros)
     );
     if (match && match.from && match.to && match.block_timestamp) {
