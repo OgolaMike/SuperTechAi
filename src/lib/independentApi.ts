@@ -281,3 +281,22 @@ export function submitMembershipPayment(packageCode: "standard_300" | "automatio
     method: "POST", body: JSON.stringify({ packageCode, transactionHash }),
   });
 }
+
+
+export type AdminMembershipPaymentOrder = {
+  id: string; userId: string; packageCode: "standard_300" | "automation_500";
+  amount: number; currency: string; receivingAddress: string; transactionHash: string;
+  status: string; createdAt: string; reviewedAt: string | null;
+  reviewReason: string | null; verifiedFromAddress: string | null; verifiedAt: string | null;
+};
+export function getAdminPaymentOrders(): Promise<{ orders: AdminMembershipPaymentOrder[] }> {
+  return authenticatedRequest("/api/admin/payment-orders");
+}
+export function reviewAdminPaymentOrder(orderId: string, action: "verify" | "reject", reason?: string): Promise<{
+  reviewed: boolean; orderId: string; status: string; membershipActivated: false;
+  commissionsReleased: false; message: string;
+}> {
+  return authenticatedRequest("/api/admin/payment-orders", {
+    method: "POST", body: JSON.stringify({ orderId, action, reason }),
+  });
+}
