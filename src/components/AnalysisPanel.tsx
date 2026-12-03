@@ -56,6 +56,19 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       : laterHigh! < earlierHigh! && laterLow! < earlierLow! ? 'Lower highs · lower lows'
       : 'Mixed / range structure';
     const closes = candles.slice(-6).map((item) => item.close);
+    const rsiCloses = candles.slice(-15).map((item) => item.close);
+    const changes = rsiCloses.slice(1).map((close, index) => close - rsiCloses[index]);
+    const gains = changes.filter((change) => change > 0);
+    const losses = changes.filter((change) => change < 0).map((change) => Math.abs(change));
+    const averageGain = gains.reduce((sum, value) => sum + value, 0) / 14;
+    const averageLoss = losses.reduce((sum, value) => sum + value, 0) / 14;
+    const rsi14 = changes.length === 14
+      ? averageLoss === 0 ? (averageGain === 0 ? 50 : 100)
+        : 100 - (100 / (1 + averageGain / averageLoss))
+      : null;
+    const rsiState = rsi14 == null ? 'Insufficient candles'
+      : rsi14 >= 70 ? 'Elevated'
+      : rsi14 <= 30 ? 'Depressed' : 'Neutral range';
     return {
       reads,
       structure,
@@ -66,6 +79,8 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       resistance: recent.length ? Math.max(...recent.map((item) => item.high)) : null,
       momentum: closes.length >= 2 ? closes[closes.length - 1] - closes[0] : null,
       momentumPct: closes.length >= 2 && closes[0] !== 0 ? ((closes[closes.length - 1] - closes[0]) / closes[0]) * 100 : null,
+      rsi14,
+      rsiState,
       averageRangePct: recent.length && recent[recent.length - 1].close ? recent.reduce((sum, candle) => sum + ((candle.high - candle.low) / candle.close) * 100, 0) / recent.length : null,
       consensus: valid.length ? Math.round((Math.max(valid.filter((item) => item.bias === 'Bullish').length, valid.filter((item) => item.bias === 'Bearish').length) / valid.length) * 100) : 0,
       marketMode: valid.length < 3 ? 'Insufficient data' : Math.abs(valid.filter((item) => item.bias === 'Bullish').length - valid.filter((item) => item.bias === 'Bearish').length) <= 1 ? 'Mixed / ranging' : 'Directional trend',
@@ -119,6 +134,7 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
           <Metric label="Directional agreement" value={report.valid ? report.consensus + '%' : '—'} />
           <Metric label="Candle structure" value={report.structure} />
           <Metric label="Market condition" value={report.marketMode} />
+          <Metric label="RSI (14)" value={report.rsi14 == null ? '—' : report.rsi14.toFixed(1) + ' · ' + report.rsiState} />
         </div>
       </article>
       <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5">
