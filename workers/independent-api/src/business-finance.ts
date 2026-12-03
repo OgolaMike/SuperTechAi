@@ -108,14 +108,16 @@ async function handlePaymentOrders(request: Request, env: Env, userId: string): 
     const now = new Date().toISOString();
     const orderId = crypto.randomUUID();
     const amount = packageCode === "standard_300" ? 300_000_000 : 500_000_000;
-    const networkResponse = env.MEMBER_NETWORK_TABLE_ID
-      ? await fetch(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_NETWORK_TABLE_ID}/rows/${encodeURIComponent(userId)}`, { headers: headers(env) })
-      : null;
-    let sponsorUserId: string | null = null, teamOwnerId: string | null = null;
-    if (networkResponse?.ok) {
-      const network = await networkResponse.json() as { user_id?: string; sponsor_user_id?: string; team_owner_id?: string };
-      if (network.user_id === userId) { sponsorUserId = network.sponsor_user_id || null; teamOwnerId = network.team_owner_id || null; }
+    if (!env.MEMBER_NETWORK_TABLE_ID) return json({ error: "member_network_not_configured" }, 503);
+    const networkResponse = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_NETWORK_TABLE_ID}/rows/${encodeURIComponent(userId)}`, { headers: headers(env) });
+    if (networkResponse.status === 404) return json({ error: "member_network_assignment_required" }, 403);
+    if (!networkResponse.ok) return json({ error: "member_network_unavailable" }, 503);
+    const network = await networkResponse.json() as { user_id?: string; sponsor_user_id?: string; team_owner_id?: string; status?: string };
+    if (network.user_id !== userId || network.status !== "active" || !network.sponsor_user_id || !network.team_owner_id) {
+      return json({ error: "verified_member_network_assignment_required" }, 403);
     }
+    const sponsorUserId = network.sponsor_user_id;
+    const teamOwnerId = network.team_owner_id;
     const data = {
       user_id: userId, sponsor_user_id: sponsorUserId, team_owner_id: teamOwnerId,
       package_code: packageCode, amount_usdt_micros: amount, currency: "USDT",
