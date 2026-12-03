@@ -1196,7 +1196,7 @@ export default {
       }
     }
 
-    if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions") {
+    if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions" || url.pathname === "/api/finance/payment-orders") {
       const account = await authenticate(request, env);
       if (!account) return json({ error: "unauthorized" }, 401, cors);
       const response = await handleBusinessFinanceRequest(request, env, account.$id);
