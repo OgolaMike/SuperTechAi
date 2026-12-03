@@ -6,7 +6,7 @@ import { UplineRequired } from '@/components/UplineRequired';
 import { IndependentTradingTerminal } from '@/components/IndependentTradingTerminal';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { signOut } from '@/lib/auth';
-import { activateMemberReferral, getMemberReferralProfile } from '@/lib/independentApi';
+import { activateMemberReferral, assignMemberToGenesis, getMemberReferralProfile } from '@/lib/independentApi';
 
 type NetworkState = 'checking' | 'assigned' | 'required' | 'error';
 
@@ -34,7 +34,9 @@ export function AuthGate() {
           return;
         }
         if (!referralCode) {
-          setNetworkState('required');
+          const genesisAssignment = await assignMemberToGenesis();
+          if (!active) return;
+          setNetworkState(genesisAssignment.assigned ? 'assigned' : 'required');
           return;
         }
         const activated = await activateMemberReferral(referralCode);
