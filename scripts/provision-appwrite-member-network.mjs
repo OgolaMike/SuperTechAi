@@ -110,7 +110,7 @@ for (const definition of definitions) {
   let columns = await list(tablePath + "/columns?limit=100", "columns");
   const existing = columns.find(column => column.key === definition.key);
   if (existing) {
-    if (!sameColumnType(existing.type, definition.type) || (definition.size && existing.size !== definition.size)) {
+    if (!sameColumnType(existing.type, definition.type) || (definition.size && (!Number.isInteger(existing.size) || existing.size < definition.size))) {
       throw new Error("Existing " + definition.key + " column does not match; expected " + JSON.stringify({ type: definition.type, required: true, size: definition.size ?? null }) + "; found " + JSON.stringify({ type: existing.type, required: existing.required, size: existing.size ?? null, status: existing.status }) + ". Refusing to modify it.");
     }
     if (existing.required !== true) console.log("Preserving optional requiredness for existing " + definition.key + "; Worker validates this field before use.");
@@ -164,7 +164,7 @@ for (const definition of indexDefinitions) {
 const finalTable = await request(tablePath);
 const finalColumns = await list(tablePath + "/columns?limit=100", "columns");
 const finalIndexes = await list(tablePath + "/indexes?limit=100", "indexes");
-const missingColumns = definitions.filter(def => !finalColumns.some(col => col.key === def.key && sameColumnType(col.type, def.type) && col.status === "available"));
+const missingColumns = definitions.filter(def => !finalColumns.some(col => col.key === def.key && sameColumnType(col.type, def.type) && (!def.size || (Number.isInteger(col.size) && col.size >= def.size)) && col.status === "available"));
 const missingIndexes = indexDefinitions.filter(def => !finalIndexes.some(index => index.key === def.key && index.type === def.type && index.status === "available"));
 if (missingColumns.length || missingIndexes.length || (finalTable.$permissions || []).length || finalTable.rowSecurity !== true) {
   throw new Error("Member network schema verification failed. Missing columns: " + missingColumns.map(x => x.key).join(", ") + "; missing indexes: " + missingIndexes.map(x => x.key).join(", "));
