@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnalysisNewsCalendar } from '@/components/AnalysisNewsCalendar';
 import { Activity, BrainCircuit, CheckCircle2, Clock3, ShieldAlert, Sparkles } from 'lucide-react';
 import { TIMEFRAMES, isStale, formatDateTime, type Asset, type TfState } from '@/lib/sma';
@@ -13,6 +13,9 @@ type Props = { assets: Asset[]; states: Record<string, Record<number, TfState>>;
 export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrderIdeas, loaded, nowEpoch, initialSymbol }: Props) {
   const [symbol, setSymbol] = useState(initialSymbol ?? assets[0]?.symbol ?? '');
   const [timeframe, setTimeframe] = useState('H4');
+  useEffect(() => {
+    if (initialSymbol && assets.some((item) => item.symbol === initialSymbol)) setSymbol(initialSymbol);
+  }, [initialSymbol, assets]);
   const asset = assets.find((item) => item.symbol === symbol) ?? assets[0];
   const activeSymbol = asset?.symbol ?? symbol;
   const assetStates = states[activeSymbol] ?? {};
@@ -42,7 +45,13 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       return { ...item, fresh, bias };
     });
     const valid = reads.filter((item) => item.fresh);
-    const candles = selectedState?.candles ?? [];
+    const confirmedCandles = selectedState?.candles ?? [];
+    const liveCandles = selectedState?.chartCandles ?? [];
+    // Keep the briefing useful when confirmed history is still loading, while
+    // clearly marking chart-only evidence as provisional and never using it
+    // to create or confirm a trade signal.
+    const provisional = confirmedCandles.length < 2 && liveCandles.length >= 2;
+    const candles = confirmedCandles.length >= 2 ? confirmedCandles : liveCandles;
     const recent = candles.slice(-30);
     const midpoint = Math.floor(recent.length / 2);
     const earlier = recent.slice(0, midpoint);
@@ -71,6 +80,9 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       : rsi14 <= 30 ? 'Depressed' : 'Neutral range';
     return {
       reads,
+      provisional,
+      candleCount: candles.length,
+      evidenceTime: candles.length ? candles[candles.length - 1].epoch : null,
       structure,
       valid: valid.length,
       bullish: valid.filter((item) => item.bias === 'Bullish').length,
@@ -131,6 +143,8 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 lg:col-span-2">
         <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Intelligence briefing</p><h2 className="mt-1 text-xl font-bold text-ink">What the market is telling us</h2></div><span className="rounded-full border border-line/15 px-2.5 py-1 text-[10px] font-semibold text-ink-3">{timeframe} focus</span></div>
         <p className="mt-3 text-sm leading-relaxed text-ink-2">{report.valid < 3 ? 'There is not enough fresh timeframe data to establish a reliable market direction. Wait for more confirmed candles before drawing a conclusion.' : report.bullish > report.bearish ? 'The available timeframe readings lean bullish: ' + report.bullish + ' bullish against ' + report.bearish + ' bearish. Recent candle structure: ' + report.structure + '. This is directional context, not an entry signal. Look for a valid strategy trigger and ensure price has not already moved too far from its planned entry.' : report.bearish > report.bullish ? 'The available timeframe readings lean bearish: ' + report.bearish + ' bearish against ' + report.bullish + ' bullish. Recent candle structure: ' + report.structure + '. This is directional context, not an entry signal. Wait for a valid strategy trigger and avoid selling directly into nearby support.' : 'The timeframe evidence is balanced. There is no clear directional advantage at present; waiting for structure to resolve is preferable to forcing a trade.'}</p>
+        {report.provisional && <p className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[.04] p-3 text-xs leading-relaxed text-amber-200">Using {report.candleCount} live chart candles while confirmed history loads. This provisional market context is not used to confirm a trade or calculate entry, stop or target levels.</p>}
+        {report.candleCount === 0 && <p className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[.04] p-3 text-xs text-amber-200">No candle history has reached this analysis view for {activeSymbol} yet. Live price and confirmed timeframe evidence remain unavailable until the market feed responds.</p>}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Metric label="Momentum (6 closes)" value={report.momentumPct == null ? '—' : (report.momentumPct >= 0 ? '+' : '') + report.momentumPct.toFixed(2) + '%'} />
           <Metric label="Average candle range" value={report.averageRangePct == null ? '—' : report.averageRangePct.toFixed(2) + '%'} />
@@ -161,7 +175,7 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
         {signal && <p className="mt-4 text-xs text-ink-3">Confluence: {signal.agreeing}/{signal.validReads} timeframes · {signal.gradePercent}% supporting alignment · {signal.classification}</p>}
         <div className="mt-5 flex items-start gap-2 rounded-xl border border-line/10 bg-surface/[.025] p-3 text-xs leading-relaxed text-ink-3"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-accent" />Manual-trading guidance only. Confirm live price, spread, execution conditions and position risk. This analysis does not place trades.</div>
       </article>
-      <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 sm:p-6"><div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /><h2 className="font-bold text-ink">Market structure</h2></div><div className="mt-4 grid grid-cols-2 gap-3"><Metric label="Recent support" value={fmt(report.support)} /><Metric label="Recent resistance" value={fmt(report.resistance)} /><Metric label="Selected timeframe" value={timeframe} /><Metric label="Recent momentum" value={report.momentum == null ? 'Insufficient data' : report.momentum > 0 ? 'Positive' : report.momentum < 0 ? 'Negative' : 'Flat'} /></div><p className="mt-4 text-xs leading-relaxed text-ink-3">Support and resistance are the lowest and highest prices across the latest 30 confirmed candles. They are reference zones, not guaranteed reversal points.</p></article>
+      <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 sm:p-6"><div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /><h2 className="font-bold text-ink">Market structure</h2></div><div className="mt-4 grid grid-cols-2 gap-3"><Metric label="Recent support" value={fmt(report.support)} /><Metric label="Recent resistance" value={fmt(report.resistance)} /><Metric label="Selected timeframe" value={timeframe} /><Metric label="Recent momentum" value={report.momentum == null ? 'Insufficient data' : report.momentum > 0 ? 'Positive' : report.momentum < 0 ? 'Negative' : 'Flat'} /><Metric label={report.provisional ? 'Live candles' : 'Confirmed candles'} value={String(report.candleCount)} /></div><p className="mt-4 text-xs leading-relaxed text-ink-3">Support and resistance are the lowest and highest prices across the latest 30 confirmed candles. They are reference zones, not guaranteed reversal points.</p></article>
     </section>
 
     <AnalysisNewsCalendar symbol={activeSymbol} />
