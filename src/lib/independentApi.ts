@@ -300,3 +300,9 @@ export function reviewAdminPaymentOrder(orderId: string, action: "verify" | "rej
     method: "POST", body: JSON.stringify({ orderId, action, reason }),
   });
 }
+
+
+/** Loads protected news/calendar data using the current Appwrite session JWT. */
+export function fetchNewsIntelligence<T>(topic = "all"): Promise<T> {
+  return authenticatedRequest<T>(`/api/news-intelligence?topic=${encodeURIComponent(topic)}`);
+}
