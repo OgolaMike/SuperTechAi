@@ -179,6 +179,7 @@ export function NewsIntelligence() {
         <div className="border-t border-line/10 bg-surface/[.025] p-4">
           <div className="flex flex-wrap items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /><p className="text-xs font-bold text-ink">Released-news intelligence</p><span className="ml-auto text-[10px] text-ink-3">{feed?.calendar?.aiAvailable ? 'AI analysis active' : 'Waiting for AI analysis'}</span></div>
           <p className="mt-2 text-[11px] leading-relaxed text-ink-3">{feed?.calendar?.signalNote || 'News signals require actual and forecast values. A fundamental bias is not a confirmed chart entry.'}</p>
+          <p className="mt-2 text-[10px] text-ink-3">Calendar source: <a href="https://showmytrades.com/tools/economic-calendar" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">ShowMyTrades Economic Calendar</a> · Updates every 5 minutes from the news panel</p>
         </div>
       </section>
       <section className="space-y-3">
