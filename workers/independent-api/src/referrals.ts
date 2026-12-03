@@ -54,6 +54,45 @@ async function createRow(env: Env, rowId: string, data: Omit<NetworkRow, "$id">)
   if (!response.ok) throw new Error("network_member_create_failed");
   return await response.json() as NetworkRow;
 }
+async function ensureGenesisRootRow(env: Env): Promise<NetworkRow> {
+  const genesisId = (env.GENESIS_ACCOUNT_ID || "").trim();
+  if (!genesisId) throw new Error("company_genesis_not_configured");
+
+  const existing = await getRow(env, genesisId);
+  if (existing) {
+    if (existing.user_id !== genesisId || existing.team_owner_id !== genesisId || existing.role !== "owner") {
+      throw new Error("company_genesis_profile_invalid");
+    }
+    return existing;
+  }
+
+  const userResponse = await fetch(
+    env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/users/" + encodeURIComponent(genesisId),
+    { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } },
+  );
+  if (!userResponse.ok) throw new Error("company_genesis_account_not_found");
+  const user = await userResponse.json() as { $id: string; email: string; emailVerification?: boolean; status?: boolean };
+  if (user.$id !== genesisId || user.emailVerification !== true || user.status !== true || !user.email) {
+    throw new Error("company_genesis_account_not_ready");
+  }
+
+  const root = await createRow(env, genesisId, {
+    row_type: "member",
+    user_id: genesisId,
+    email: user.email.toLowerCase(),
+    referral_code: code(),
+    sponsor_user_id: "",
+    team_owner_id: genesisId,
+    role: "owner",
+    status: "active",
+    created_at: new Date().toISOString(),
+  });
+  if (root.team_owner_id !== genesisId || root.role !== "owner") {
+    throw new Error("company_genesis_profile_invalid");
+  }
+  return root;
+}
+
 function publicAppOrigin(request: Request, env: Env): string | null {
   const allowed = (env.ALLOWED_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean);
   const requestOrigin = request.headers.get("origin") || "";
@@ -101,6 +140,7 @@ export async function handleCompanyOwnerRequest(request: Request, env: Env, acco
     if (user.$id !== userId || user.emailVerification !== true || user.status !== true) {
       return json({ error: "owner_account_must_be_verified_and_active" }, 400);
     }
+    await ensureGenesisRootRow(env);
     const row = await createRow(env, userId, {
       row_type: "member", user_id: userId, email: user.email.toLowerCase(),
       referral_code: code(), sponsor_user_id: env.GENESIS_ACCOUNT_ID,
@@ -118,6 +158,26 @@ export async function handleReferralRequest(request: Request, env: Env, account:
   if (!env.APPWRITE_API_KEY || !env.MEMBER_NETWORK_TABLE_ID) return json({ error: "member_network_not_configured" }, 503);
   const url = new URL(request.url);
   try {
+    if (url.pathname === "/api/referrals/assign-genesis" && request.method === "POST") {
+      const existing = await getRow(env, account.$id);
+      if (existing) return json({ assigned: true, ...safeMember(existing, publicAppOrigin(request, env)) });
+      const genesis = await ensureGenesisRootRow(env);
+      if (account.$id === genesis.user_id) {
+        return json({ assigned: true, ...safeMember(genesis, publicAppOrigin(request, env)) });
+      }
+      const row = await createRow(env, account.$id, {
+        row_type: "member",
+        user_id: account.$id,
+        email: account.email.toLowerCase(),
+        referral_code: code(),
+        sponsor_user_id: genesis.user_id,
+        team_owner_id: genesis.team_owner_id,
+        role: "member",
+        status: "active",
+        created_at: new Date().toISOString(),
+      });
+      return json({ assigned: true, autoAssigned: true, sponsorType: "company_genesis", ...safeMember(row, publicAppOrigin(request, env)) }, 201);
+    }
     if (url.pathname === "/api/referrals/me" && request.method === "GET") {
       const row = await getRow(env, account.$id);
       if (!row) return json({ assigned: false, reason: "upline_required" }, 200);
@@ -145,7 +205,8 @@ export async function handleReferralRequest(request: Request, env: Env, account:
       return json({ assigned: true, ...safeMember(row, publicAppOrigin(request, env)) }, 201);
     }
     if (url.pathname === "/api/referrals/network" && request.method === "GET") {
-      const current = await getRow(env, account.$id);
+      let current = await getRow(env, account.$id);
+      if (!current && account.$id === env.GENESIS_ACCOUNT_ID) current = await ensureGenesisRootRow(env);
       if (!current) return json({ error: "upline_required" }, 403);
       const queryUrl = new URL(endpoint(env));
       queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "team_owner_id", values: [current.team_owner_id] }));
