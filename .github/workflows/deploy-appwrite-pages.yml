@@ -94,7 +94,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/supertechai" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s).result||{};console.log(JSON.stringify({name:p.name,production_branch:p.production_branch,subdomain:p.subdomain}))})"
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/supertechai" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s).result||{};console.log(JSON.stringify({name:p.name,production_branch:p.production_branch,subdomain:p.subdomain,uses_functions:p.uses_functions,source_type:p.source?.type,source_repo:p.source?.config?.repo_name,fail_open:{preview:p.deployment_configs?.preview?.fail_open,production:p.deployment_configs?.production?.fail_open},usage_model:{preview:p.deployment_configs?.preview?.usage_model,production:p.deployment_configs?.production?.usage_model}}))})"
 
       - name: Verify target Cloudflare Pages project
         env:
