@@ -54,9 +54,10 @@ async function createRow(env: Env, rowId: string, data: Omit<NetworkRow, "$id">)
   if (!response.ok) throw new Error("network_member_create_failed");
   return await response.json() as NetworkRow;
 }
-function safeMember(row: NetworkRow) {
+function safeMember(row: NetworkRow, origin: string) {
+  const base = origin.replace(/\/$/, "");
   return {
-    referralLink: null,
+    referralLink: `${base}/?ref=${encodeURIComponent(row.referral_code)}`,
     referralCode: row.referral_code,
     sponsorUserId: row.sponsor_user_id,
     teamOwnerId: row.team_owner_id,
@@ -113,11 +114,11 @@ export async function handleReferralRequest(request: Request, env: Env, account:
     if (url.pathname === "/api/referrals/me" && request.method === "GET") {
       const row = await getRow(env, account.$id);
       if (!row) return json({ assigned: false, reason: "upline_required" }, 200);
-      return json({ assigned: true, ...safeMember(row) });
+      return json({ assigned: true, ...safeMember(row, url.origin) });
     }
     if (url.pathname === "/api/referrals/activate" && request.method === "POST") {
       const existing = await getRow(env, account.$id);
-      if (existing) return json({ assigned: true, ...safeMember(existing) });
+      if (existing) return json({ assigned: true, ...safeMember(existing, url.origin) });
       const body = await request.json().catch(() => null) as { referralCode?: string } | null;
       const referralCode = typeof body?.referralCode === "string" ? body.referralCode.trim().toLowerCase() : "";
       if (!/^[a-f0-9]{36}$/.test(referralCode)) return json({ error: "valid_upline_required" }, 400);
@@ -134,7 +135,7 @@ export async function handleReferralRequest(request: Request, env: Env, account:
         status: "active",
         created_at: new Date().toISOString(),
       });
-      return json({ assigned: true, ...safeMember(row) }, 201);
+      return json({ assigned: true, ...safeMember(row, url.origin) }, 201);
     }
     if (url.pathname === "/api/referrals/network" && request.method === "GET") {
       const current = await getRow(env, account.$id);
