@@ -2,7 +2,8 @@ import type { Candle } from './deriv';
 import type { Timeframe } from './sma';
 
 const REST_BASE = 'https://data-api.binance.vision/api/v3';
-const STREAM_BASE = 'wss://stream.binance.com:9443/stream?streams=';
+const STREAM_BASE = 'wss://stream.binance.com:443/stream?streams=';
+const REST_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com', 'https://api2.binance.com', 'https://api3.binance.com'];
 const EXCLUDED_BASES = new Set(['USDC','USDT','BUSD','TUSD','FDUSD','DAI','USDP','EUR','GBP','AEUR','PAXG']);
 const LEVERAGED_SUFFIX = /(UP|DOWN|BULL|BEAR)$/;
 const INTERVALS: Record<number, string> = {
@@ -59,25 +60,42 @@ export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
 export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, count: number): Promise<Candle[]> {
   const interval = INTERVALS[timeframe.granularity];
   if (!interval) throw new Error(`Unsupported Binance timeframe: ${timeframe.label}`);
-  const upstreamUrl = `${REST_BASE}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`;
-  // Route browser candle history through the same-origin Pages Function used by Crypto Movers.
-  // This avoids browser CORS/network failures against Binance's public REST hosts.
-  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error(`Binance candle request failed for ${symbol} ${timeframe.label}: ${response.status}`);
-  const rows: unknown = await response.json();
-  if (!Array.isArray(rows)) throw new Error(`Binance returned invalid candles for ${symbol}`);
-  return rows.map((row: unknown): Candle | null => {
-    if (!Array.isArray(row)) return null;
-    return {
-      epoch: Math.floor(Number(row[0]) / 1000),
-      open: Number(row[1]), high: Number(row[2]), low: Number(row[3]), close: Number(row[4]),
-      symbol,
-    } satisfies Candle;
-  }).filter((candle): candle is Candle => candle !== null && Number.isFinite(candle.epoch) &&
-    [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite));
+  const failures: string[] = [];
+  for (const host of REST_HOSTS) {
+    const upstreamUrl = `${host}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`;
+    try {
+      const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
+        headers: { accept: 'application/json' },
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        const diagnostic = await response.json().catch(() => null) as { error?: string } | null;
+        failures.push(`${new URL(host).hostname}: HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}`);
+        continue;
+      }
+      const rows: unknown = await response.json();
+      if (!Array.isArray(rows)) {
+        failures.push(`${new URL(host).hostname}: invalid candle response`);
+        continue;
+      }
+      const candles = rows.map((row: unknown): Candle | null => {
+        if (!Array.isArray(row) || row.length < 6) return null;
+        const epoch = Math.floor(Number(row[0]) / 1000);
+        const open = Number(row[1]), high = Number(row[2]), low = Number(row[3]), close = Number(row[4]);
+        if (!Number.isFinite(epoch) || epoch <= 0 || ![open, high, low, close].every(Number.isFinite) ||
+            open <= 0 || high <= 0 || low <= 0 || close <= 0 || high < low) return null;
+        return { epoch, open, high, low, close, symbol } satisfies Candle;
+      }).filter((candle): candle is Candle => candle !== null);
+      if (candles.length < 2) {
+        failures.push(`${new URL(host).hostname}: fewer than two valid candles`);
+        continue;
+      }
+      return candles.sort((a, b) => a.epoch - b.epoch);
+    } catch (error) {
+      failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
+    }
+  }
+  throw new Error(`Unable to load ${symbol} ${timeframe.label} candle history from Binance. ${failures.join(' | ')}`);
 }
 
 export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Promise<Array<{ epoch: number; price: number }>> {
