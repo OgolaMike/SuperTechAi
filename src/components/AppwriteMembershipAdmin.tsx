@@ -13,6 +13,7 @@ export function AppwriteMembershipAdmin() {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentBusy, setPaymentBusy] = useState<string | null>(null);
   const [reviewReason, setReviewReason] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState<'pending' | 'all' | 'verified' | 'rejected'>('pending');
 
   const refresh = useCallback(async () => {
     setLoading(true); setError(null);
@@ -85,10 +86,15 @@ export function AppwriteMembershipAdmin() {
     <section className="mt-6 space-y-3 rounded-2xl border border-line/15 bg-surface/[.025] p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-cyan-300">USDT · TRON / TRC20</p><h3 className="mt-1 text-lg font-semibold text-ink">Membership payment review</h3><p className="mt-1 text-xs text-ink-3">{paymentOrders.filter(order => order.status === 'submitted').length} awaiting verification · {paymentOrders.length} records</p></div>
-        <button type="button" onClick={() => void refreshPayments()} className="inline-flex items-center gap-2 rounded-xl border border-line/15 px-3 py-2 text-xs text-ink-2"><RefreshCw className="h-3.5 w-3.5"/>Refresh payments</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Filter payment submissions" value={paymentFilter} onChange={e => setPaymentFilter(e.target.value as 'pending' | 'all' | 'verified' | 'rejected')} className="rounded-xl border border-line/15 bg-canvas px-3 py-2 text-xs text-ink-2">
+            <option value="pending">Awaiting review</option><option value="all">All payments</option><option value="verified">Verified</option><option value="rejected">Rejected</option>
+          </select>
+          <button type="button" onClick={() => void refreshPayments()} className="inline-flex items-center gap-2 rounded-xl border border-line/15 px-3 py-2 text-xs text-ink-2"><RefreshCw className="h-3.5 w-3.5"/>Refresh payments</button>
+        </div>
       </div>
       {paymentError && <p role="alert" className="rounded-xl border border-down/20 p-3 text-xs text-down">{paymentError === "trongrid_api_key_not_configured" ? "On-chain verification is not configured yet. The company must add the TRONGRID_API_KEY secret to the Cloudflare Worker." : paymentError}</p>}
-      {paymentOrders.map(order => <article key={order.id} className="space-y-3 rounded-xl border border-line/15 bg-canvas/50 p-3 sm:p-4">
+      {paymentOrders.filter(order => paymentFilter === 'all' || (paymentFilter === 'pending' ? order.status === 'submitted' : order.status === paymentFilter)).map(order => <article key={order.id} className="space-y-3 rounded-xl border border-line/15 bg-canvas/50 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-ink">{order.packageCode === 'automation_500' ? 'Automation package' : 'Standard package'} · {order.amount} USDT</p><p className="mt-1 break-all text-[11px] text-ink-3">Member ID: {order.userId}</p></div><span className="rounded-full border border-line/15 px-2.5 py-1 text-[11px] capitalize text-ink-2">{order.status.replace(/_/g, ' ')}</span></div>
         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Transaction hash</p><p className="mt-1 break-all font-mono text-[11px] text-ink-2">{order.transactionHash}</p></div>
         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Receiving wallet snapshot</p><p className="mt-1 break-all font-mono text-[11px] text-ink-2">{order.receivingAddress}</p></div>
@@ -102,7 +108,7 @@ export function AppwriteMembershipAdmin() {
           </div>
         </div>}
       </article>)}
-      {!paymentOrders.length && !paymentError && <p className="rounded-xl border border-line/15 p-5 text-center text-xs text-ink-3">No payment submissions received yet.</p>}
+      {!paymentOrders.filter(order => paymentFilter === 'all' || (paymentFilter === 'pending' ? order.status === 'submitted' : order.status === paymentFilter)).length && !paymentError && <p className="rounded-xl border border-line/15 p-5 text-center text-xs text-ink-3">{paymentOrders.length ? 'No payments match this filter.' : 'No payment submissions received yet.'}</p>}
       <p className="text-[11px] leading-5 text-ink-3">Verification checks a confirmed transfer against the official USDT TRC20 contract, exact amount, transaction hash and wallet snapshot. A verified payment is not yet an activated membership; activation and commission allocation remain separate.</p>
     </section>
     <p className="text-xs leading-5 text-ink-3">Approval and team-owner provisioning are performed by the secured Appwrite Worker. Only the Genesis Company account can create a team owner. Email-unverified accounts cannot be approved or provisioned.</p>
