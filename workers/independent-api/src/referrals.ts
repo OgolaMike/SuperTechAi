@@ -179,7 +179,7 @@ export async function handleReferralRequest(request: Request, env: Env, account:
         let displayName = "";
         if (env.MEMBER_PROFILES_TABLE_ID) {
           try {
-            const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(row.user_id)}`;
+            const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(row.user_id)}`;
             const profileResponse = await fetch(profileUrl, { headers: headers(env) });
             if (profileResponse.ok) {
               const profile = await profileResponse.json() as { display_name?: string };
@@ -189,7 +189,7 @@ export async function handleReferralRequest(request: Request, env: Env, account:
         }
         if (!displayName) {
           try {
-            const userResponse = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/users/${encodeURIComponent(row.user_id)}`, {
+            const userResponse = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/users/${encodeURIComponent(row.user_id)}`, {
               headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
             });
             if (userResponse.ok) {
