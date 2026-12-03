@@ -49,6 +49,24 @@ jobs:
             exit 1
           fi
 
+      - name: Audit configured Worker secret names (never read values)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if npx --yes wrangler secret list --config workers/independent-api/wrangler.toml --format json > /tmp/worker-secrets.json; then
+            node --input-type=module <<'NODE'
+            import fs from 'node:fs';
+            const secrets = JSON.parse(fs.readFileSync('/tmp/worker-secrets.json', 'utf8'));
+            const names = new Set(secrets.map((item) => item.name));
+            const required = ['APPWRITE_API_KEY', 'OPENAI_API_KEY', 'GENESIS_ACCOUNT_ID', 'TRONGRID_API_KEY'];
+            console.log('Configured Worker secret names:', [...names].sort().join(', ') || '(none)');
+            console.log('Required capability secret status:', JSON.stringify(Object.fromEntries(required.map((name) => [name, names.has(name) ? 'present' : 'missing'])));
+            NODE
+          else
+            echo "::warning::Worker secret metadata could not be listed with the current Cloudflare token."
+          fi
+
       - name: Deploy independent API Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
