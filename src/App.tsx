@@ -43,7 +43,7 @@ import { useSuperSignalRecords } from '@/hooks/useSuperSignalRecords';
 import { usePendingOrderAlerts } from '@/hooks/usePendingOrderAlerts';
 import { useSignalRecordSync } from '@/hooks/useSignalRecordSync';
 import { useTheme } from '@/hooks/useTheme';
-import { playAlertTone } from '@/lib/alertSound';
+import { playAlertTone, unlockAlertAudio } from '@/lib/alertSound';
 import { ensureNotificationPermission } from '@/lib/deviceNotify';
 import { trainSignalLearningModel, type SignalLearningModel } from '@/lib/aiLearning';
 import { buildSuperSignals } from '@/lib/intelligence';
@@ -77,7 +77,21 @@ function App() {
   const { isAdmin, session } = useSession();
   const [alertPreferencesReady, setAlertPreferencesReady] = useState(false);
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(loadSelectedSymbols);
-  const [soundsEnabled, setSoundsEnabled] = useState<boolean>(() => localStorage.getItem(SOUND_STORAGE_KEY) === 'true');
+  const [soundsEnabled, setSoundsEnabled] = useState<boolean>(() => localStorage.getItem(SOUND_STORAGE_KEY) !== 'false');
+
+  // Browsers require a user gesture before audible Web Audio can play. Unlock
+  // once after the member interacts, then alert tones can play while this app
+  // remains foregrounded (including after returning from another app).
+  useEffect(() => {
+    if (!soundsEnabled) return;
+    const unlock = () => { void unlockAlertAudio(); };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [soundsEnabled]);
   const [view, setView] = useState<View>('dashboard');
   useEffect(() => {
     const handleServiceNavigation = (event: Event) => setView((event as CustomEvent<View>).detail);
