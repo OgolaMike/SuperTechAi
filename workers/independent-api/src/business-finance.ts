@@ -185,7 +185,7 @@ async function findConfirmedUsdtTransfer(order: PaymentOrderRow, env: Env): Prom
 }
 
 async function adminPaymentAudit(env: Env, orderId: string, adminId: string, action: string, prior: string, next: string, reason: string, facts?: Record<string, unknown>): Promise<void> {
-  const url = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID}/rows`;
+  const url = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID}/rows`;
   const response = await fetch(url, {
     method: "POST", headers: { ...headers(env), "Content-Type": "application/json" },
     body: JSON.stringify({ rowId: crypto.randomUUID(), data: {
