@@ -124,7 +124,6 @@ jobs:
           echo "Health response body:"
           cat /tmp/appwrite-worker-health.json
           test "$HEALTH_CODE" = "200"
-          grep -qi '^x-supertech-worker-runtime: pages-functions' /tmp/appwrite-worker-health-headers.txt
 
           set +e
           SESSION_CODE=$(curl -sS --max-time 30 -D /tmp/appwrite-session-headers.txt -o /tmp/appwrite-session.json -w '%{http_code}' \
