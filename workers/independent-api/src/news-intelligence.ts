@@ -68,7 +68,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
       const response = await fetch(target, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(9000) });
       if (!response.ok) throw new Error(`Calendar provider returned ${response.status}`);
       const payload = await response.json() as Record<string, unknown>;
-      const raw = Array.isArray(payload.events) ? payload.events : Array.isArray(payload.data) ? payload.data : Array.isArray(payload.results) ? payload.results : Array.isArray(payload.calendar) ? payload.calendar : [];
+      const raw = Array.isArray(payload) ? payload : Array.isArray(payload.events) ? payload.events : Array.isArray(payload.data) ? payload.data : Array.isArray(payload.results) ? payload.results : Array.isArray(payload.calendar) ? payload.calendar : [];
       const events = raw.flatMap((value, index) => {
         if (!value || typeof value !== "object") return [];
         const e = value as Record<string, unknown>;
@@ -119,7 +119,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
       }
     }
   })();
-  const [calendar, news] = await Promise.all([calendarPromise, newsPromise.then(articles => ({ articles, error: null as string | null })).catch(e => ({ articles: [] as unknown[], error: e instanceof Error ? e.message : "News provider unavailable" }))]);
+  const [calendar, news] = await Promise.all([calendarPromise, newsPromise]);
   return json({
     articles: news.articles,\n    newsSource: news.source,
     marketSummary: news.error ? "Both public headline feeds are temporarily unavailable. The economic calendar remains available below when its source responds." : `Latest public market headlines are shown below (${news.source}). Automated AI headline analysis is not enabled on this service yet; treat reports as context and verify the full source before drawing a conclusion.`,
