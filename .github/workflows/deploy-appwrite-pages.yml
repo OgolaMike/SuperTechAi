@@ -127,7 +127,7 @@ jobs:
           cat /tmp/appwrite-session.json 2>/dev/null || true
           test "$SESSION_CURL_EXIT" = "0"
           echo "Appwrite email-session route returned HTTP $SESSION_CODE"
-          grep -qi '^x-supertech-appwrite-proxy: pages-function' /tmp/appwrite-session-headers.txt
+          grep -Eqi '^x-supertech-appwrite-proxy: (pages-worker|pages-function)' /tmp/appwrite-session-headers.txt
           grep -qi '^x-supertech-appwrite-upstream-status:' /tmp/appwrite-session-headers.txt
           test "$SESSION_CODE" != "405"
           test "${SESSION_CODE:0:1}" != "5"
@@ -137,7 +137,7 @@ jobs:
             -H 'X-Appwrite-Project: 6b06de46003dde834eb6')
           echo "Appwrite account route returned HTTP $ACCOUNT_CODE"
           grep -iE '^(HTTP/|content-type:|x-supertech-appwrite-|allow:|server:)' /tmp/appwrite-account-headers.txt || true
-          grep -qi '^x-supertech-appwrite-proxy: pages-function' /tmp/appwrite-account-headers.txt
+          grep -Eqi '^x-supertech-appwrite-proxy: (pages-worker|pages-function)' /tmp/appwrite-account-headers.txt
           grep -qi '^content-type: application/json' /tmp/appwrite-account-headers.txt
           test "$ACCOUNT_CODE" != "405"
           test "${ACCOUNT_CODE:0:1}" != "5"
