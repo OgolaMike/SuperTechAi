@@ -52,6 +52,10 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
       support: recent.length ? Math.min(...recent.map((item) => item.low)) : null,
       resistance: recent.length ? Math.max(...recent.map((item) => item.high)) : null,
       momentum: closes.length >= 2 ? closes[closes.length - 1] - closes[0] : null,
+      momentumPct: closes.length >= 2 && closes[0] !== 0 ? ((closes[closes.length - 1] - closes[0]) / closes[0]) * 100 : null,
+      averageRangePct: recent.length && recent[recent.length - 1].close ? recent.reduce((sum, candle) => sum + ((candle.high - candle.low) / candle.close) * 100, 0) / recent.length : null,
+      consensus: valid.length ? Math.round((Math.max(valid.filter((item) => item.bias === 'Bullish').length, valid.filter((item) => item.bias === 'Bearish').length) / valid.length) * 100) : 0,
+      marketMode: valid.length < 3 ? 'Insufficient data' : Math.abs(valid.filter((item) => item.bias === 'Bullish').length - valid.filter((item) => item.bias === 'Bearish').length) <= 1 ? 'Mixed / ranging' : 'Directional trend',
     };
   }, [assetStates, selectedState, nowEpoch]);
 
@@ -76,6 +80,30 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
         </div>
       </div>
       <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"><Metric label="Live price" value={loaded ? fmt(price) : 'Connecting'} /><Metric label="Fresh timeframes" value={`${report.valid}/${TIMEFRAMES.length}`} /><Metric label="Bullish reads" value={String(report.bullish)} /><Metric label="Bearish reads" value={String(report.bearish)} /></div>
+    </section>
+
+    <section className="grid gap-4 lg:grid-cols-3">
+      <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 lg:col-span-2">
+        <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Intelligence briefing</p><h2 className="mt-1 text-xl font-bold text-ink">What the market is telling us</h2></div><span className="rounded-full border border-line/15 px-2.5 py-1 text-[10px] font-semibold text-ink-3">{timeframe} focus</span></div>
+        <p className="mt-3 text-sm leading-relaxed text-ink-2">{report.valid < 3 ? 'There is not enough fresh timeframe data to establish a reliable market direction. Wait for more confirmed candles before drawing a conclusion.' : report.bullish > report.bearish ? 'The available timeframe readings lean bullish: ' + report.bullish + ' bullish against ' + report.bearish + ' bearish. This is directional context, not an entry signal. Look for a valid strategy trigger and ensure price has not already moved too far from its planned entry.' : report.bearish > report.bullish ? 'The available timeframe readings lean bearish: ' + report.bearish + ' bearish against ' + report.bullish + ' bullish. This is directional context, not an entry signal. Wait for a valid strategy trigger and avoid selling directly into nearby support.' : 'The timeframe evidence is balanced. There is no clear directional advantage at present; waiting for structure to resolve is preferable to forcing a trade.'}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Metric label="Momentum (6 closes)" value={report.momentumPct == null ? '—' : (report.momentumPct >= 0 ? '+' : '') + report.momentumPct.toFixed(2) + '%'} />
+          <Metric label="Average candle range" value={report.averageRangePct == null ? '—' : report.averageRangePct.toFixed(2) + '%'} />
+          <Metric label="Directional agreement" value={report.valid ? report.consensus + '%' : '—'} />
+          <Metric label="Market condition" value={report.marketMode} />
+        </div>
+      </article>
+      <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5">
+        <div className="flex items-center gap-2"><ShieldAlert className="h-4 w-4 text-accent" /><h2 className="font-bold text-ink">Trade readiness</h2></div>
+        <div className="mt-4 space-y-3 text-xs">
+          <Readiness label="Live price available" ready={loaded && Number.isFinite(price)} detail={loaded && Number.isFinite(price) ? 'Market price received' : 'Waiting for market feed'} />
+          <Readiness label="Fresh timeframe evidence" ready={report.valid >= 3} detail={report.valid + ' of ' + TIMEFRAMES.length + ' timeframes fresh'} />
+          <Readiness label="Confirmed H4 trigger" ready={!!h4Signal} detail={h4Signal ? 'H4 ' + h4Signal.direction + ' trigger active' : 'No active H4 trigger'} />
+          <Readiness label="Unified confirmation" ready={!!signal} detail={signal ? signal.agreeing + '/' + signal.validReads + ' aligned' : 'Full confirmation not met'} />
+          <Readiness label="Trade levels available" ready={entryValue != null && stopValue != null && targetOne != null} detail={entryValue != null && stopValue != null && targetOne != null ? 'Entry, stop and target calculated' : 'No complete trade plan'} />
+        </div>
+        <p className="mt-4 border-t border-line/10 pt-3 text-[10px] leading-relaxed text-ink-3">A trade is not considered ready just because the market has a bullish or bearish bias. All critical conditions must be met.</p>
+      </article>
     </section>
 
     <section className="grid gap-4 xl:grid-cols-[1.15fr_.85fr]">
@@ -105,6 +133,9 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
   </main>;
 }
 
+function Readiness({ label, ready, detail }: { label: string; ready: boolean; detail: string }) {
+  return <div className="flex items-start gap-2"><span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${ready ? 'bg-emerald-400' : 'bg-amber-300'}`} /><div className="min-w-0"><p className="font-semibold text-ink">{label}</p><p className="mt-0.5 text-ink-3">{detail}</p></div><span className={`ml-auto text-[9px] font-bold uppercase ${ready ? 'text-emerald-400' : 'text-amber-300'}`}>{ready ? 'Ready' : 'Wait'}</span></div>;
+}
 function Metric({ label, value }: { label: string; value: string }) {
   return <div className="min-w-0 rounded-xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{label}</p><p className="mt-1 break-words text-base font-bold tabular-nums text-ink">{value}</p></div>;
 }
