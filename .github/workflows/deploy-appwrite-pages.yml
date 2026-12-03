@@ -110,7 +110,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PAGES_BRANCH: main
-        run: npx --yes wrangler pages deploy dist --project-name supertechai --branch="$PAGES_BRANCH"
+        run: npx --yes wrangler --log-level debug pages deploy dist --project-name supertechai --branch="$PAGES_BRANCH"
 
       - name: Verify published Appwrite application
         run: |
