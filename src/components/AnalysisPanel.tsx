@@ -6,7 +6,7 @@ import type { SuperSignal } from '@/lib/intelligence';
 import type { StopOrderIdea } from '@/lib/stopOrders';
 import { flattenSignals } from '@/lib/signals';
 import { buildIndependentStrategyAssessments } from '@/lib/independentStrategies';
-import type { StrategyAssessment } from '@/lib/strategyConfluence';
+import { evaluateStrategyConfluence, type StrategyAssessment } from '@/lib/strategyConfluence';
 
 type Props = { assets: Asset[]; states: Record<string, Record<number, TfState>>; prices: Record<string, number>; superSignals: SuperSignal[]; pendingOrderIdeas: StopOrderIdea[]; loaded: boolean; nowEpoch: number; initialSymbol?: string };
 
@@ -30,6 +30,8 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
   const strategyAssessments = useMemo(() => buildIndependentStrategyAssessments(
     assets, states, flattenSignals(assets, states), pendingOrderIdeas, superSignals, nowEpoch,
   ), [assets, states, pendingOrderIdeas, superSignals, nowEpoch]);
+  const activeConfluence = useMemo(() => evaluateStrategyConfluence(strategyAssessments, nowEpoch).find((item) => item.symbol === activeSymbol), [strategyAssessments, nowEpoch, activeSymbol]);
+  const strategyConflict = activeConfluence?.status === 'CONFLICT';
   const latestAssessment = (id: string): StrategyAssessment | undefined => strategyAssessments
     .filter((item) => item.symbol === activeSymbol && item.strategyId === id)
     .sort((a, b) => b.signalEpoch - a.signalEpoch)[0];
@@ -99,12 +101,14 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
     };
   }, [assetStates, selectedState, nowEpoch]);
 
-  const decision = signal?.direction ?? pendingIdea?.type ?? 'WAIT';
-  const levels = signal?.levels ?? null;
-  const entryValue = levels?.entry ?? pendingIdea?.entry ?? null;
-  const stopValue = levels?.stopLoss ?? pendingIdea?.stopLoss ?? null;
-  const targetOne = levels?.tp1 ?? pendingIdea?.takeProfit ?? null;
-  const targetTwo = levels?.tp2 ?? pendingIdea?.takeProfit ?? null;
+  // A fresh opposing strategy signal vetoes an otherwise eligible recommendation.
+  // The underlying signal engines and their price levels remain unchanged.
+  const decision = strategyConflict ? 'WAIT' : signal?.direction ?? pendingIdea?.type ?? 'WAIT';
+  const levels = strategyConflict ? null : signal?.levels ?? null;
+  const entryValue = strategyConflict ? null : levels?.entry ?? pendingIdea?.entry ?? null;
+  const stopValue = strategyConflict ? null : levels?.stopLoss ?? pendingIdea?.stopLoss ?? null;
+  const targetOne = strategyConflict ? null : levels?.tp1 ?? pendingIdea?.takeProfit ?? null;
+  const targetTwo = strategyConflict ? null : levels?.tp2 ?? pendingIdea?.takeProfit ?? null;
   const digits = asset?.digits ?? 4;
   const fmt = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
   const tone = decision === 'BUY' || decision === 'BUY LIMIT' ? 'text-emerald-400' : decision === 'SELL' || decision === 'SELL LIMIT' ? 'text-rose-400' : 'text-amber-300';
@@ -160,7 +164,7 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
           <Readiness label="Live price available" ready={hasLivePrice} detail={hasLivePrice ? 'Market price received' : 'Waiting for market feed'} />
           <Readiness label="Fresh timeframe evidence" ready={report.valid >= 3} detail={report.valid + ' of ' + TIMEFRAMES.length + ' timeframes fresh'} />
           <Readiness label="Confirmed H4 trigger" ready={!!h4Signal} detail={h4Signal ? 'H4 ' + h4Signal.direction + ' trigger active' : 'No active H4 trigger'} />
-          <Readiness label="Unified confirmation" ready={!!signal} detail={signal ? signal.agreeing + '/' + signal.validReads + ' aligned' : 'Full confirmation not met'} />
+          <Readiness label="Unified confirmation" ready={!!signal && !strategyConflict} detail={strategyConflict ? 'Opposing strategy evidence — wait' : signal ? signal.agreeing + '/' + signal.validReads + ' aligned' : 'Full confirmation not met'} />
           <Readiness label="Trade levels available" ready={entryValue != null && stopValue != null && targetOne != null} detail={entryValue != null && stopValue != null && targetOne != null ? 'Entry, stop and target calculated' : 'No complete trade plan'} />
         </div>
         <p className="mt-4 border-t border-line/10 pt-3 text-[10px] leading-relaxed text-ink-3">A trade is not considered ready just because the market has a bullish or bearish bias. All critical conditions must be met.</p>
@@ -170,7 +174,7 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
     <section className="grid gap-4 xl:grid-cols-[1.15fr_.85fr]">
       <article className="rounded-3xl border border-line/15 bg-surface/[.04] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">SuperTech recommendation</p><h2 className="mt-1 text-xl font-bold text-ink">What should you do?</h2></div><span className={`rounded-full border border-current/25 px-3 py-1.5 text-xs font-black tracking-wider ${tone}`}>{decision}</span></div>
-        <p className="mt-3 text-sm leading-relaxed text-ink-2">{signal ? 'The H4 primary signal has passed the platform multi-timeframe confirmation rules.' : pendingIdea ? `${pendingIdea.patternType} is approaching its ${pendingIdea.type} zone. This is a pending idea, not a market entry.` : h4Signal ? 'An H4 trigger exists, but complete multi-timeframe confirmation is not yet satisfied. Wait.' : 'No fresh, fully confirmed setup is available. Wait for a valid candle close and confirmation.'}</p>
+        <p className="mt-3 text-sm leading-relaxed text-ink-2">{strategyConflict ? activeConfluence?.explanation ?? 'Independent strategy signals disagree. Wait for the conflict to resolve.' : signal ? 'The H4 primary signal has passed the platform multi-timeframe confirmation rules.' : pendingIdea ? `${pendingIdea.patternType} is approaching its ${pendingIdea.type} zone. This is a pending idea, not a market entry.` : h4Signal ? 'An H4 trigger exists, but complete multi-timeframe confirmation is not yet satisfied. Wait.' : 'No fresh, fully confirmed setup is available. Wait for a valid candle close and confirmation.'}</p>
         {entryValue != null && stopValue != null && targetOne != null ? <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"><Metric label={pendingIdea && !signal ? 'Pending entry' : 'Entry'} value={fmt(entryValue)} /><Metric label="Stop loss" value={fmt(stopValue)} /><Metric label="Target 1" value={fmt(targetOne)} /><Metric label="Target 2" value={fmt(targetTwo)} /></div> : <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-400/[.05] p-4 text-sm text-ink-2"><ShieldAlert className="mr-2 inline h-4 w-4 text-amber-300" />No confirmed trade levels. SuperTech will not invent an entry, stop or target.</div>}
         {signal && <p className="mt-4 text-xs text-ink-3">Confluence: {signal.agreeing}/{signal.validReads} timeframes · {signal.gradePercent}% supporting alignment · {signal.classification}</p>}
         <div className="mt-5 flex items-start gap-2 rounded-xl border border-line/10 bg-surface/[.025] p-3 text-xs leading-relaxed text-ink-3"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-accent" />Manual-trading guidance only. Confirm live price, spread, execution conditions and position risk. This analysis does not place trades.</div>
@@ -180,7 +184,8 @@ export function AnalysisPanel({ assets, states, prices, superSignals, pendingOrd
 
     <AnalysisNewsCalendar symbol={activeSymbol} />
 
-    <section className="rounded-3xl border border-line/15 bg-surface/[.035] p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Strategy evidence</p><h2 className="mt-1 text-xl font-bold text-ink">Every timeframe, one picture</h2></div><p className="text-xs text-ink-3">Confirmed candles only · M30 minimum</p></div>
+    <section className="rounded-3xl border border-line/15 bg-surface/[.035] p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Strategy evidence</p><h2 className="mt-1 text-xl font-bold text-ink">Every timeframe, one picture</h2></div><p className="text-xs text-ink-3">16 timeframe readings · confirmed candles for trade signals</p></div>
+      <div className="mb-4 rounded-2xl border border-accent/20 bg-accent/[.035] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-accent">Cross-strategy decision check</p><p className="mt-1 text-sm font-semibold text-ink">{activeConfluence?.status.replaceAll('_', ' ') ?? 'WAIT'} · {activeConfluence?.agreementCount ?? 0} agreeing / {activeConfluence?.eligibleCount ?? 0} fresh signals</p></div><span className="text-lg font-black tabular-nums text-ink">{activeConfluence ? activeConfluence.score + '/100' : '—'}</span></div><p className="mt-2 text-xs leading-relaxed text-ink-3">{activeConfluence?.explanation ?? 'No fresh strategy signals are available for this asset. The platform will not infer a direction.'}</p>{strategyConflict && <p className="mt-2 text-xs font-semibold text-amber-300">Recommendation blocked: strategy disagreement must resolve before considering a trade.</p>}</div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{report.reads.map((read) => <div key={read.label} className="rounded-xl border border-line/10 bg-surface/[.035] p-3"><div className="flex items-center justify-between"><span className="text-sm font-bold text-ink">{read.label}</span>{read.fresh ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Clock3 className="h-4 w-4 text-amber-300" />}</div><p className={`mt-2 text-sm font-semibold ${read.bias === 'Bullish' ? 'text-emerald-400' : read.bias === 'Bearish' ? 'text-rose-400' : 'text-ink-3'}`}>{read.bias}</p><p className="mt-1 text-[10px] text-ink-3">{read.fresh ? 'Fresh market read' : 'Unavailable / stale'}</p></div>)}</div>
       <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Strategy name="SMA / Bollinger crossover" detail="Independent confirmed-candle crossover. The H4 trigger and its own outcome are shown separately from other engines." status={h4Signal ? `H4 ${h4Signal.direction} trigger · ${h4Signal.outcome.status}` : 'No active H4 trigger'} />
