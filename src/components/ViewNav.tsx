@@ -3,7 +3,7 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive, CandlestickChart, Wallet, ChartNoAxesCombined,
+  UserRoundPlus, X, Archive, CandlestickChart, Wallet,
 } from 'lucide-react';
 
 export type View = 'personal-ai' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'bubble-history' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
@@ -28,7 +28,7 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   ] },
   { title: 'Signals & analysis', items: [
     { id: 'super', label: 'Super Signals', icon: Sparkles },
-    { id: 'strategies', label: 'Trading Strategies', icon: ChartNoAxesCombined },
+    { id: 'strategies', label: 'Trading Strategies', icon: BarChart3 },
     { id: 'break-retest', label: 'Break & Retest', icon: Repeat2 },
     { id: 'orders', label: 'Pending Orders', icon: ListOrdered },
     { id: 'records', label: 'Signal Performance', icon: Activity },
