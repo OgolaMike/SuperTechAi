@@ -35,7 +35,7 @@ jobs:
         run: npm ci
 
       - name: Apply non-breaking security fixes only
-        run: npm audit fix
+        run: npm audit fix || echo "Some advisories require a breaking upgrade; continue with compatible fixes."
 
       - name: Report remaining advisories without forcing breaking upgrades
         run: |
