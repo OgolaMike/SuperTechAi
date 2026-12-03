@@ -175,16 +175,42 @@ export async function handleReferralRequest(request: Request, env: Env, account:
       if (!directResponse.ok) return json({ error: "network_read_failed" }, 503);
       const directResult = await directResponse.json() as { total?: number };
       const members = allMembers.rows;
+      const namedMembers = await Promise.all(members.map(async (row) => {
+        let displayName = "";
+        if (env.MEMBER_PROFILES_TABLE_ID) {
+          try {
+            const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(row.user_id)}`;
+            const profileResponse = await fetch(profileUrl, { headers: headers(env) });
+            if (profileResponse.ok) {
+              const profile = await profileResponse.json() as { display_name?: string };
+              displayName = typeof profile.display_name === "string" ? profile.display_name.trim() : "";
+            }
+          } catch { /* account name fallback below */ }
+        }
+        if (!displayName) {
+          try {
+            const userResponse = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/users/${encodeURIComponent(row.user_id)}`, {
+              headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
+            });
+            if (userResponse.ok) {
+              const user = await userResponse.json() as { name?: string };
+              displayName = typeof user.name === "string" ? user.name.trim() : "";
+            }
+          } catch { /* keep a friendly fallback */ }
+        }
+        return {
+          memberId: row.user_id,
+          name: displayName.slice(0, 80) || (row.role === "owner" ? "Team owner" : "Member"),
+          sponsorId: row.sponsor_user_id,
+          role: row.role,
+          joinedAt: row.created_at,
+        };
+      }));
       return json({
         teamOwnerId: current.team_owner_id,
         directCount: directResult.total ?? 0,
         teamCount: Math.max(0, allMembers.total - (members.some(row => row.role === "owner") ? 1 : 0)),
-        members: members.map((row) => ({
-          memberId: row.user_id,
-          sponsorId: row.sponsor_user_id,
-          role: row.role,
-          joinedAt: row.created_at,
-        })),
+        members: namedMembers,
       });
     }
     return json({ error: "method_not_allowed" }, 405);
