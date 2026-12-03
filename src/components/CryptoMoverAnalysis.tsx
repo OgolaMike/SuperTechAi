@@ -115,11 +115,12 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
     };
     return { one: calculate(1), three: calculate(3), six: calculate(6), twelve: calculate(12) };
   }, [state.candles]);
-  const data = useMemo(() => state.candles.slice(-Math.min(visibleCount, state.candles.length)), [state.candles, visibleCount]);
+  const chartCandles = state.chartCandles.length ? state.chartCandles : state.candles;
+  const data = useMemo(() => chartCandles.slice(-Math.min(visibleCount, chartCandles.length)), [chartCandles, visibleCount]);
   const latestLevels = useMemo(() => getLatestSupportResistance(state.candles, timeframe.granularity), [state.candles, timeframe.granularity]);
   const stats = useMemo(() => {
-    const closes = state.candles.map((item) => item.close);
-    return state.candles.map((_, index) => {
+    const closes = data.map((item) => item.close);
+    return data.map((_, index) => {
       if (index < 19) return null;
       const window = closes.slice(index - 19, index + 1);
       const mean = window.reduce((sum, value) => sum + value, 0) / 20;
@@ -127,8 +128,8 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
       const deviation = Math.sqrt(variance);
       return { mean, upper: mean + 2.5 * deviation, lower: mean - 2.5 * deviation };
     });
-  }, [state.candles]);
-  const visibleStats = useMemo(() => stats.slice(-data.length), [stats, data.length]);
+  }, [data]);
+  const visibleStats = stats;
 
   const chart = useMemo(() => {
     if (data.length < 2) return null;
@@ -191,10 +192,11 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
 
       {loading ? (
         <div className="flex items-center gap-3 p-8 text-sm text-ink-2"><Loader2 className="h-4 w-4 animate-spin text-accent" />Loading {timeframe.label} chart and analysis…</div>
-      ) : error ? (
+      ) : error && candles.length === 0 ? (
         <div className="flex items-center gap-2 p-5 text-sm text-down"><AlertTriangle className="h-4 w-4" />{error}</div>
       ) : (
         <>
+          {error && <div className="mx-4 mt-4 flex items-center gap-2 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-300"><AlertTriangle className="h-4 w-4 shrink-0" />Historical candle service is retrying. Showing any available live candle data.</div>}
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
             <div className="rounded-xl border border-line/10 p-3">
               <p className="text-[10px] uppercase tracking-wider text-ink-3">Market bias</p>
