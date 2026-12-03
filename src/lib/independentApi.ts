@@ -243,6 +243,12 @@ export function activateMemberReferral(referralCode: string): Promise<MemberRefe
     body: JSON.stringify({ referralCode }),
   });
 }
+export function assignMemberToGenesis(): Promise<MemberReferralProfile> {
+  return authenticatedRequest('/api/referrals/assign-genesis', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
 export function getMemberNetwork(): Promise<MemberNetwork> {
   return authenticatedRequest('/api/referrals/network');
 }
