@@ -20,12 +20,7 @@ export type IndependentProfile = {
 
 async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!apiBase) throw new Error('The independent API has not been configured for this deployment.');
-
-  const jwt = await appwriteRequest<{ jwt: string }>('/account/jwts', {
-    method: 'POST',
-    body: {},
-  });
-
+  const jwt = await appwriteRequest<{ jwt: string }>('/account/jwts', { method: 'POST', body: {} });
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
     headers: {
@@ -35,140 +30,59 @@ async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Pr
     },
     cache: 'no-store',
   });
-
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(typeof payload.error === 'string' ? payload.error : 'The independent service could not complete your request.');
-  }
+  if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : 'The independent service could not complete your request.');
   return payload as T;
 }
 
-export function getIndependentApiIdentity(): Promise<ApiIdentity> {
-  return authenticatedRequest<ApiIdentity>('/api/me');
-}
-
-export function getIndependentProfile(): Promise<IndependentProfile> {
-  return authenticatedRequest<IndependentProfile>('/api/profile');
-}
-
+export function getIndependentApiIdentity(): Promise<ApiIdentity> { return authenticatedRequest('/api/me'); }
+export function getIndependentProfile(): Promise<IndependentProfile> { return authenticatedRequest('/api/profile'); }
 export function updateIndependentProfile(displayName: string): Promise<IndependentProfile> {
-  return authenticatedRequest<IndependentProfile>('/api/profile', {
-    method: 'PATCH',
-    body: JSON.stringify({ displayName }),
-  });
+  return authenticatedRequest('/api/profile', { method: 'PATCH', body: JSON.stringify({ displayName }) });
 }
 
-export type CTraderAccount = {
-  accountId: string;
-  isLive: boolean;
-  traderLogin: string | null;
-  broker: string;
-  accountType: string | null;
-  permissionScope: string;
-};
-
-export type CTraderConnectionStatus = {
-  connected: boolean;
-  status: string;
-  tokenExpiresAt?: string | null;
-  accounts?: CTraderAccount[];
-  selectedAccountId?: string | null;
-  permissionScope?: string | null;
-};
-
-export function getCTraderConnectionStatus(): Promise<CTraderConnectionStatus> {
-  return authenticatedRequest<CTraderConnectionStatus>('/api/brokers/ctrader/status');
-}
-
+export type CTraderAccount = { accountId: string; isLive: boolean; traderLogin: string | null; broker: string; accountType: string | null; permissionScope: string };
+export type CTraderConnectionStatus = { connected: boolean; status: string; tokenExpiresAt?: string | null; accounts?: CTraderAccount[]; selectedAccountId?: string | null; permissionScope?: string | null };
+export function getCTraderConnectionStatus(): Promise<CTraderConnectionStatus> { return authenticatedRequest('/api/brokers/ctrader/status'); }
 export function startCTraderConnection(redirectPath = '/'): Promise<{ authorizationUrl: string; expiresAt: string }> {
-  return authenticatedRequest<{ authorizationUrl: string; expiresAt: string }>('/api/brokers/ctrader/connect', {
-    method: 'POST',
-    body: JSON.stringify({ redirectPath }),
-  });
+  return authenticatedRequest('/api/brokers/ctrader/connect', { method: 'POST', body: JSON.stringify({ redirectPath }) });
 }
-
 export function discoverCTraderAccounts(): Promise<{ accounts: CTraderAccount[]; permissionScope: string; tradingEnabled: false }> {
-  return authenticatedRequest<{ accounts: CTraderAccount[]; permissionScope: string; tradingEnabled: false }>('/api/brokers/ctrader/discover', {
-    method: 'POST',
-    body: JSON.stringify({}),
-  });
+  return authenticatedRequest('/api/brokers/ctrader/discover', { method: 'POST', body: JSON.stringify({}) });
 }
-
 export function selectCTraderAccount(accountId: string): Promise<{ selectedAccount: CTraderAccount; tradingEnabled: false }> {
-  return authenticatedRequest<{ selectedAccount: CTraderAccount; tradingEnabled: false }>('/api/brokers/ctrader/select-account', {
-    method: 'POST',
-    body: JSON.stringify({ accountId }),
-  });
+  return authenticatedRequest('/api/brokers/ctrader/select-account', { method: 'POST', body: JSON.stringify({ accountId }) });
 }
 export function refreshCTraderConnection(): Promise<{ connected: boolean; refreshed: boolean; tokenExpiresAt?: string; status?: string }> {
-  return authenticatedRequest<{ connected: boolean; refreshed: boolean; tokenExpiresAt?: string; status?: string }>('/api/brokers/ctrader/refresh', {
-    method: 'POST',
-    body: JSON.stringify({}),
-  });
+  return authenticatedRequest('/api/brokers/ctrader/refresh', { method: 'POST', body: JSON.stringify({}) });
 }
-
 export function disconnectCTraderConnection(): Promise<{ disconnected: boolean; providerTokenRevoked: false; note: string }> {
-  return authenticatedRequest<{ disconnected: boolean; providerTokenRevoked: false; note: string }>('/api/brokers/ctrader/disconnect', {
-    method: 'POST',
-    body: JSON.stringify({}),
-  });
+  return authenticatedRequest('/api/brokers/ctrader/disconnect', { method: 'POST', body: JSON.stringify({}) });
 }
-
-export function fetchIndependentSignalRecords(): Promise<{ records: Array<Record<string, unknown>> }> {
-  return authenticatedRequest<{ records: Array<Record<string, unknown>> }>('/api/signals');
-}
-
+export function fetchIndependentSignalRecords(): Promise<{ records: Array<Record<string, unknown>> }> { return authenticatedRequest('/api/signals'); }
 export function upsertIndependentSignalRecords(records: Array<Record<string, unknown>>): Promise<{ saved: number }> {
-  return authenticatedRequest<{ saved: number }>('/api/signals', {
-    method: 'POST',
-    body: JSON.stringify({ records }),
-  });
+  return authenticatedRequest('/api/signals', { method: 'POST', body: JSON.stringify({ records }) });
 }
-
-export type IndependentAlertPreferences = {
-  categories: Record<string, string>;
-  assets: Record<string, string>;
-  defaultAssetMode: string;
-};
-
-export function fetchIndependentAlertPreferences(): Promise<{ settings: IndependentAlertPreferences; exists: boolean }> {
-  return authenticatedRequest<{ settings: IndependentAlertPreferences; exists: boolean }>('/api/alert-preferences');
-}
-
+export type IndependentAlertPreferences = { categories: Record<string, string>; assets: Record<string, string>; defaultAssetMode: string };
+export function fetchIndependentAlertPreferences(): Promise<{ settings: IndependentAlertPreferences; exists: boolean }> { return authenticatedRequest('/api/alert-preferences'); }
 export function saveIndependentAlertPreferences(settings: IndependentAlertPreferences): Promise<{ settings: IndependentAlertPreferences }> {
-  return authenticatedRequest<{ settings: IndependentAlertPreferences }>('/api/alert-preferences', {
-    method: 'PUT',
-    body: JSON.stringify({ settings }),
-  });
+  return authenticatedRequest('/api/alert-preferences', { method: 'PUT', body: JSON.stringify({ settings }) });
 }
-
-export function fetchIndependentSuperSignalRecords(): Promise<{ records: Array<Record<string, unknown>> }> {
-  return authenticatedRequest<{ records: Array<Record<string, unknown>> }>('/api/super-signals');
-}
-
+export function fetchIndependentSuperSignalRecords(): Promise<{ records: Array<Record<string, unknown>> }> { return authenticatedRequest('/api/super-signals'); }
 export function upsertIndependentSuperSignalRecords(records: Array<Record<string, unknown>>): Promise<{ saved: number }> {
-  return authenticatedRequest<{ saved: number }>('/api/super-signals', { method: 'POST', body: JSON.stringify({ records }) });
+  return authenticatedRequest('/api/super-signals', { method: 'POST', body: JSON.stringify({ records }) });
 }
-
 export type BinanceSpotConnectionStatus = { connected: boolean; status: string; apiKeyLast4?: string | null; verifiedAt?: string | null; tradingEnabled: false };
-export function getBinanceSpotConnectionStatus(): Promise<BinanceSpotConnectionStatus> {
-  return authenticatedRequest<BinanceSpotConnectionStatus>('/api/brokers/binance-spot/status');
-}
+export function getBinanceSpotConnectionStatus(): Promise<BinanceSpotConnectionStatus> { return authenticatedRequest('/api/brokers/binance-spot/status'); }
 export function connectBinanceSpot(apiKey: string, apiSecret: string): Promise<{ connected: boolean; apiKeyLast4: string; tradingEnabled: false }> {
   return authenticatedRequest('/api/brokers/binance-spot/connect', { method: 'POST', body: JSON.stringify({ apiKey, apiSecret }) });
 }
 export function disconnectBinanceSpot(): Promise<{ disconnected: boolean; providerKeyRevoked: false; note: string }> {
   return authenticatedRequest('/api/brokers/binance-spot/disconnect', { method: 'POST', body: JSON.stringify({}) });
 }
-
 export type DerivAccount = { accountId: string; accountType: string; currency: string; isDemo: boolean };
-export type DerivConnectionStatus = {
-  connected: boolean; status: string; expiresAt?: string | null;
-  accounts: DerivAccount[]; selectedAccountId: string; tradingEnabled: false;
-};
-export function getDerivConnectionStatus(): Promise<DerivConnectionStatus> {
-  return authenticatedRequest<DerivConnectionStatus>('/api/brokers/deriv/status');
-}
+export type DerivConnectionStatus = { connected: boolean; status: string; expiresAt?: string | null; accounts: DerivAccount[]; selectedAccountId: string; tradingEnabled: false };
+export function getDerivConnectionStatus(): Promise<DerivConnectionStatus> { return authenticatedRequest('/api/brokers/deriv/status'); }
 export function startDerivConnection(redirectPath = '/'): Promise<{ authorizationUrl: string; expiresAt: string }> {
   return authenticatedRequest('/api/brokers/deriv/connect', { method: 'POST', body: JSON.stringify({ redirectPath }) });
 }
@@ -178,10 +92,7 @@ export function selectDerivAccount(accountId: string): Promise<{ selectedAccount
 export function disconnectDerivConnection(): Promise<{ disconnected: boolean; providerTokenRevoked: false; tradingEnabled: false; note: string }> {
   return authenticatedRequest('/api/brokers/deriv/disconnect', { method: 'POST', body: JSON.stringify({}) });
 }
-
-export function getBinanceFuturesConnectionStatus(): Promise<BinanceSpotConnectionStatus> {
-  return authenticatedRequest<BinanceSpotConnectionStatus>('/api/brokers/binance-futures/status');
-}
+export function getBinanceFuturesConnectionStatus(): Promise<BinanceSpotConnectionStatus> { return authenticatedRequest('/api/brokers/binance-futures/status'); }
 export function connectBinanceFutures(apiKey: string, apiSecret: string): Promise<{ connected: boolean; apiKeyLast4: string; tradingEnabled: false }> {
   return authenticatedRequest('/api/brokers/binance-futures/connect', { method: 'POST', body: JSON.stringify({ apiKey, apiSecret }) });
 }
@@ -189,37 +100,22 @@ export function disconnectBinanceFutures(): Promise<{ disconnected: boolean; pro
   return authenticatedRequest('/api/brokers/binance-futures/disconnect', { method: 'POST', body: JSON.stringify({}) });
 }
 
-export type MembershipAccess = { status: "pending" | "approved" | "suspended"; approved: boolean; isAdmin: boolean };
-export function getMembershipAccess(): Promise<MembershipAccess> {
-  return authenticatedRequest<MembershipAccess>('/api/membership/status');
-}
+export type MembershipAccess = { status: 'pending' | 'approved' | 'suspended'; approved: boolean; isAdmin: boolean };
+export function getMembershipAccess(): Promise<MembershipAccess> { return authenticatedRequest('/api/membership/status'); }
 export type AdminMember = { id: string; email: string; name: string; emailConfirmed: boolean; createdAt: string; lastSignInAt: string | null; status: string; isAdmin: boolean };
-export function getAdminMembers(): Promise<{ members: AdminMember[] }> {
-  return authenticatedRequest<{ members: AdminMember[] }>('/api/admin/members');
-}
-export function setAdminMemberStatus(userId: string, status: "approved" | "pending" | "suspended"): Promise<{ updated: boolean; userId: string; status: string }> {
+export function getAdminMembers(): Promise<{ members: AdminMember[] }> { return authenticatedRequest('/api/admin/members'); }
+export function setAdminMemberStatus(userId: string, status: 'approved' | 'pending' | 'suspended'): Promise<{ updated: boolean; userId: string; status: string }> {
   return authenticatedRequest('/api/admin/members', { method: 'PATCH', body: JSON.stringify({ userId, status }) });
 }
-
-
-export type CompanyPaymentAddress = {
-  configured: boolean;
-  receivingAddress: string | null;
-  updatedAt: string | null;
-};
-export function getCompanyPaymentAddress(): Promise<CompanyPaymentAddress> {
-  return authenticatedRequest<CompanyPaymentAddress>('/api/company/payment-address');
-}
+export type CompanyPaymentAddress = { configured: boolean; receivingAddress: string | null; updatedAt: string | null };
+export function getCompanyPaymentAddress(): Promise<CompanyPaymentAddress> { return authenticatedRequest('/api/company/payment-address'); }
 export function saveCompanyPaymentAddress(receivingAddress: string): Promise<{ saved: boolean; configured: boolean; receivingAddress: string; updatedAt: string }> {
-  return authenticatedRequest('/api/company/payment-address', {
-    method: 'PUT',
-    body: JSON.stringify({ receivingAddress }),
-  });
+  return authenticatedRequest('/api/company/payment-address', { method: 'PUT', body: JSON.stringify({ receivingAddress }) });
 }
-
 
 export type MemberReferralProfile = {
   assigned: boolean;
+  referralLink?: string;
   referralCode?: string;
   sponsorUserId?: string;
   teamOwnerId?: string;
@@ -233,31 +129,16 @@ export type MemberNetwork = {
   teamCount: number;
   members: Array<{ memberId: string; sponsorId: string; role: string; joinedAt: string }>;
 };
-export function getMemberReferralProfile(): Promise<MemberReferralProfile> {
-  return authenticatedRequest('/api/referrals/me');
-}
+export function getMemberReferralProfile(): Promise<MemberReferralProfile> { return authenticatedRequest('/api/referrals/me'); }
 export function activateMemberReferral(referralCode: string): Promise<MemberReferralProfile> {
-  return authenticatedRequest('/api/referrals/activate', {
-    method: 'POST',
-    body: JSON.stringify({ referralCode }),
-  });
+  return authenticatedRequest('/api/referrals/activate', { method: 'POST', body: JSON.stringify({ referralCode }) });
 }
-export function getMemberNetwork(): Promise<MemberNetwork> {
-  return authenticatedRequest('/api/referrals/network');
-}
+export function getMemberNetwork(): Promise<MemberNetwork> { return authenticatedRequest('/api/referrals/network'); }
 
 export type IndependentLedgerEntry = { id: string; type: string; direction: 'debit' | 'credit'; amount: number; currency: string; referenceId: string; createdAt: string };
-export function getIndependentFinancialLedger(): Promise<{ entries: IndependentLedgerEntry[] }> {
-  return authenticatedRequest('/api/finance/ledger');
-}
+export function getIndependentFinancialLedger(): Promise<{ entries: IndependentLedgerEntry[] }> { return authenticatedRequest('/api/finance/ledger'); }
 export type IndependentCommission = { id: string; type: string; level: number | null; amount: number; currency: string; status: string; sourceUserId: string; referenceId: string; createdAt: string };
-export function getIndependentCommissions(): Promise<{ commissions: IndependentCommission[] }> {
-  return authenticatedRequest('/api/finance/commissions');
-}
-
+export function getIndependentCommissions(): Promise<{ commissions: IndependentCommission[] }> { return authenticatedRequest('/api/finance/commissions'); }
 export function provisionCompanyOwner(userId: string): Promise<{ ownerCreated: boolean; teamOwnerId: string; referralCode: string }> {
-  return authenticatedRequest('/api/company/owners', {
-    method: 'POST',
-    body: JSON.stringify({ userId }),
-  });
+  return authenticatedRequest('/api/company/owners', { method: 'POST', body: JSON.stringify({ userId }) });
 }
