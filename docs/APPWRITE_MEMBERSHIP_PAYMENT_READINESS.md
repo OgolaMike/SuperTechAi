@@ -2,10 +2,9 @@
 
 ## Scope and release boundary
 
-This document defines the next business-side implementation for the independent Appwrite edition only.
+This document defines the business-side implementation for the independent Appwrite edition only.
 
 - Base application: `appwrite-membership-approval`
-- This work is stacked on the referral-link foundation branch.
 - Do not modify the Supabase/Bolt edition.
 - Do not change login, email verification, password recovery, trading signals, broker connections, or automation.
 - Follow the owner's standing instruction: merge and deploy routine completed work after all required checks pass. Stop only for unresolved security, financial-integrity, infrastructure-cost, or live-trading risks.
@@ -17,6 +16,7 @@ This document defines the next business-side implementation for the independent 
 | --- | --- |
 | Standard membership | USDT 300; automation is not included |
 | Automation membership | USDT 500; automation is included |
+| Commissionable base | The full, successfully verified package payment: USDT 300 or USDT 500 |
 | Direct referral allocation | 30% |
 | Infinity allocation | 20%; begins from the third direct referral; qualification uses the agreed 2-by-2 matrix |
 | Unilevel allocation | 10%; five levels at 2% each |
@@ -24,13 +24,27 @@ This document defines the next business-side implementation for the independent 
 | Company allocation | 35% |
 | Withdrawal transaction fee | 15% |
 
-The allocations total 100%. Do not silently change these percentages.
+The allocations total 100%. The commissionable base is the full package amount, as confirmed by the company owner. Do not deduct the company allocation, payment fee, or any other amount before calculating these percentages unless a later written company policy explicitly changes the rule.
 
-The exact commissionable base, rounding policy, treatment of refunds/chargebacks, and detailed Infinity matrix qualification/placement rules must be confirmed against the existing company policy before commission calculation is enabled. Do not infer these rules from package prices.
+### Allocation amounts
+
+| Allocation | Rate | USDT 300 package | USDT 500 package |
+| --- | ---: | ---: | ---: |
+| Direct referral | 30% | 90 | 150 |
+| Infinity | 20% | 60 | 100 |
+| Unilevel — each of 5 levels | 2% each | 6 per level | 10 per level |
+| Unilevel — total | 10% | 30 | 50 |
+| Just 4 You | 5% | 15 | 25 |
+| Company | 35% | 105 | 175 |
+| **Total** | **100%** | **300** | **500** |
+
+These figures define the allocation schedule, not automatic recipient entitlement. Direct, Infinity, Unilevel, and Just 4 You recipients must still satisfy the company's qualification and timing rules. Infinity placement/qualification and the detailed Just 4 You eligibility rules must not be guessed. No event is payable merely because a percentage can be calculated.
+
+The 15% withdrawal transaction fee is separate from the package allocation and must not be subtracted from the package commissionable base.
 
 ## Existing implementation discovered
 
-- The Appwrite company-payment-address endpoint already allows authenticated users to read the address and restricts updates to configured company administrators.
+- The Appwrite company-payment-address endpoint allows authenticated users to read the address and restricts updates to configured company administrators.
 - The address is validated as a TRON address before saving.
 - The finance endpoints currently read ledger and commission rows only.
 - The financial ledger and commission table bindings are intentionally not configured until the private schemas are provisioned.
@@ -44,7 +58,7 @@ The exact commissionable base, rounding policy, treatment of refunds/chargebacks
 3. The member submits the transaction hash and confirms the selected package. The server creates a pending payment record; a submitted hash alone never activates access.
 4. The member sees a clear pending-review state and can see the selected package and submission reference.
 5. An authorized company administrator reviews the payment. The first release should use manual review; no unconfigured third-party verification provider should be assumed.
-6. The reviewer records the decision and reason. Approval must be idempotent and must activate the correct package only after the payment is verified.
+6. The reviewer records the decision and reason. Approval must be idempotent and must activate the correct package only after payment is independently verified.
 7. Only after successful payment confirmation may the commission events and financial ledger postings be created.
 8. Rejected, duplicate, incomplete, or mismatched payments must not activate membership or create commissions.
 
@@ -60,7 +74,7 @@ A transaction hash is an untrusted reference until independently checked. The re
 - The transaction timestamp and confirmation/finality meet the company's review policy.
 - The transfer is not reversed, failed, or otherwise invalid.
 
-The server must not accept a member-entered amount, token name, recipient, or hash as proof of receipt. The reviewer should see independently obtained transaction facts before approving.
+The server must not accept a member-entered amount, token name, recipient, or hash as proof of receipt. The reviewer must record independently obtained transaction facts before approving.
 
 ## Proposed Appwrite data model (provision and validate before binding)
 
@@ -89,19 +103,19 @@ Use server-generated row IDs. Enforce duplicate transaction protection with a un
 
 ### `commission_events`
 
-Immutable, idempotent commission records created only from an approved payment order. Suggested attributes:
+Immutable, idempotent commission records created only from an approved payment order:
 
 - `source_order_id`
 - `beneficiary_user_id`
 - `commission_type` — direct, infinity, unilevel, or just4you
 - `level` — nullable; 1–5 for unilevel
 - `rate_basis_points`
-- `commissionable_amount_usdt_micros`
+- `commissionable_amount_usdt_micros` — full verified package amount
 - `amount_usdt_micros`
 - `status` — pending, payable, paid, reversed
 - `created_at`
 
-A deterministic event ID derived from source order, beneficiary, commission type, and level should prevent duplicate postings. The exact event-ID strategy must be tested against Appwrite row-ID constraints.
+A deterministic event ID derived from source order, beneficiary, commission type, and level should prevent duplicate postings. The exact event-ID strategy must be tested against Appwrite row-ID constraints. A commission event must not be generated for an unqualified recipient.
 
 ### `financial_ledger`
 
@@ -118,7 +132,7 @@ Do not edit or delete historical financial entries to correct a mistake. Use com
 
 ### `membership_payment_audit`
 
-Append-only review and state-transition records with payment order ID, actor ID, action, prior state, new state, reason, timestamp, and relevant verified transaction facts. Do not store secrets.
+Append-only review and state-transition records with payment order ID, actor ID, action, prior state, new state, reason, timestamp, and relevant independently verified transaction facts. Do not store secrets.
 
 ## Authorization and state-transition rules
 
@@ -143,8 +157,9 @@ Append-only review and state-transition records with payment order ID, actor ID,
 7. Add tests for ownership, unauthorized approval, duplicate hashes, wrong amount, wrong recipient, wrong token, failed transactions, repeat approvals, and $300/$500 entitlements.
 8. Merge and deploy the completed implementation automatically once all required checks pass and the financial, security, and release gates are satisfied.
 
-## Release blockers
+## Remaining release blockers
 
-- Appwrite payment tables and their exact schemas have not yet been provisioned/verified.
-- No TRON transaction verification provider or credentials have been configured.
-- The commissionable base, rounding/refund rules, and full Infinity qualification logic need to match the company's definitive written policy.
+- The payment-order, audit, financial-ledger, and commission tables and their exact schemas have not yet been provisioned/verified in the Appwrite project.
+- No independently verifiable TRON transaction data source or provider credentials are configured for automated verification. Manual review still requires a trusted, independently checked source and recorded transaction facts.
+- Detailed Infinity 2-by-2 placement/qualification and Just 4 You weekly eligibility rules must be documented before assigning those allocations to recipients.
+- The company receiving wallet must be configured by the authorized company account before payment instructions can be shown to members.
