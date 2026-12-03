@@ -65,21 +65,26 @@ catch (error) {
 }
 const tablePath = "/" + encodeURIComponent(tableId);
 
-if ((current.$permissions || []).length || current.rowSecurity !== true) {
-  // Before enabling row security, prove that existing rows do not carry client permissions.
-  // If any row has permissions, stop for manual review rather than changing its visibility.
-  for (let offset = 0; offset < 10000; offset += 100) {
-    const limitQuery = encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }));
-    const offsetQuery = encodeURIComponent(JSON.stringify({ method: "offset", values: [offset] }));
-    const result = await request(tablePath + "/rows?queries[]=" + limitQuery + "&queries[]=" + offsetQuery);
-    const rows = Array.isArray(result.rows) ? result.rows : [];
-    const exposed = rows.filter(row => Array.isArray(row.$permissions) && row.$permissions.length > 0);
-    if (exposed.length) {
-      throw new Error("Existing member_network rows have row-level permissions. Refusing to enable row security until those rows are reviewed.");
-    }
-    if (rows.length < 100) break;
-    if (offset === 9900) throw new Error("member_network row scan exceeded 10,000 rows; manual security review required.");
+// Confirm all existing rows are private and contain the fields the Worker relies on.
+for (let offset = 0; offset < 10000; offset += 100) {
+  const limitQuery = encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }));
+  const offsetQuery = encodeURIComponent(JSON.stringify({ method: "offset", values: [offset] }));
+  const result = await request(tablePath + "/rows?queries[]=" + limitQuery + "&queries[]=" + offsetQuery);
+  const rows = Array.isArray(result.rows) ? result.rows : [];
+  const exposed = rows.filter(row => Array.isArray(row.$permissions) && row.$permissions.length > 0);
+  if (exposed.length) {
+    throw new Error("Existing member_network rows have row-level permissions. Refusing automatic provisioning until those rows are reviewed.");
   }
+  const incomplete = rows.filter(row => ["row_type", "user_id", "email", "referral_code", "sponsor_user_id", "team_owner_id", "role", "status", "created_at"]
+    .some(key => typeof row[key] !== "string" || !row[key].trim()));
+  if (incomplete.length) {
+    throw new Error("Existing member_network rows are missing required Worker fields. Refusing automatic provisioning until those rows are reviewed.");
+  }
+  if (rows.length < 100) break;
+  if (offset === 9900) throw new Error("member_network row scan exceeded 10,000 rows; manual security review required.");
+}
+
+if ((current.$permissions || []).length || current.rowSecurity !== true) {
   await request(tablePath, "PUT", {
     name: current.name || "Member Network",
     permissions: [],
@@ -105,9 +110,10 @@ for (const definition of definitions) {
   let columns = await list(tablePath + "/columns?limit=100", "columns");
   const existing = columns.find(column => column.key === definition.key);
   if (existing) {
-    if (!sameColumnType(existing.type, definition.type) || existing.required !== true || (definition.size && existing.size !== definition.size)) {
+    if (!sameColumnType(existing.type, definition.type) || (definition.size && existing.size !== definition.size)) {
       throw new Error("Existing " + definition.key + " column does not match; expected " + JSON.stringify({ type: definition.type, required: true, size: definition.size ?? null }) + "; found " + JSON.stringify({ type: existing.type, required: existing.required, size: existing.size ?? null, status: existing.status }) + ". Refusing to modify it.");
     }
+    if (existing.required !== true) console.log("Preserving optional requiredness for existing " + definition.key + "; Worker validates this field before use.");
     if (existing.status !== "available") {
       await waitFor(async () => {
         columns = await list(tablePath + "/columns?limit=100", "columns");
