@@ -54,10 +54,17 @@ async function createRow(env: Env, rowId: string, data: Omit<NetworkRow, "$id">)
   if (!response.ok) throw new Error("network_member_create_failed");
   return await response.json() as NetworkRow;
 }
-function safeMember(row: NetworkRow, origin: string) {
-  const base = origin.replace(/\/$/, "");
+function publicAppOrigin(request: Request, env: Env): string | null {
+  const allowed = (env.ALLOWED_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean);
+  const requestOrigin = request.headers.get("origin") || "";
+  if (requestOrigin && allowed.includes(requestOrigin)) return requestOrigin;
+  return allowed[0] || null;
+}
+
+function safeMember(row: NetworkRow, appOrigin: string | null) {
+  const base = appOrigin?.replace(/\/$/, "");
   return {
-    referralLink: `${base}/?ref=${encodeURIComponent(row.referral_code)}`,
+    referralLink: base ? `${base}/?ref=${encodeURIComponent(row.referral_code)}` : null,
     referralCode: row.referral_code,
     sponsorUserId: row.sponsor_user_id,
     teamOwnerId: row.team_owner_id,
@@ -114,11 +121,11 @@ export async function handleReferralRequest(request: Request, env: Env, account:
     if (url.pathname === "/api/referrals/me" && request.method === "GET") {
       const row = await getRow(env, account.$id);
       if (!row) return json({ assigned: false, reason: "upline_required" }, 200);
-      return json({ assigned: true, ...safeMember(row, url.origin) });
+      return json({ assigned: true, ...safeMember(row, publicAppOrigin(request, env)) });
     }
     if (url.pathname === "/api/referrals/activate" && request.method === "POST") {
       const existing = await getRow(env, account.$id);
-      if (existing) return json({ assigned: true, ...safeMember(existing, url.origin) });
+      if (existing) return json({ assigned: true, ...safeMember(existing, publicAppOrigin(request, env)) });
       const body = await request.json().catch(() => null) as { referralCode?: string } | null;
       const referralCode = typeof body?.referralCode === "string" ? body.referralCode.trim().toLowerCase() : "";
       if (!/^[a-f0-9]{36}$/.test(referralCode)) return json({ error: "valid_upline_required" }, 400);
@@ -135,7 +142,7 @@ export async function handleReferralRequest(request: Request, env: Env, account:
         status: "active",
         created_at: new Date().toISOString(),
       });
-      return json({ assigned: true, ...safeMember(row, url.origin) }, 201);
+      return json({ assigned: true, ...safeMember(row, publicAppOrigin(request, env)) }, 201);
     }
     if (url.pathname === "/api/referrals/network" && request.method === "GET") {
       const current = await getRow(env, account.$id);
