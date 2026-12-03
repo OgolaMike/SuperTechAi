@@ -1,5 +1,6 @@
 // SuperTech AI service worker. Version bump clears stale shell caches after releases.
-const CACHE_NAME = 'supertech-ai-shell-v6';
+// v7: force existing installed PWAs to retire their prior shell cache after the News Intelligence release.
+const CACHE_NAME = 'supertech-ai-shell-v7';
 const CACHE_PREFIX = 'supertech-ai-shell-';
 const BRAND_LOGO = '/supertechai-icon.png?v=5752d4b0';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', BRAND_LOGO, '/supertechai-logo.png?v=32bbfde1'];
