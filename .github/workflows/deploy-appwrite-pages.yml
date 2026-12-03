@@ -7,7 +7,6 @@ on:
       - "src/**"
       - "public/**"
       - "functions/**"
-      - "scripts/inject-appwrite-worker.mjs"
       - "index.html"
       - "vite.config.ts"
       - "package.json"
@@ -60,14 +59,24 @@ jobs:
           VITE_APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
           VITE_INDEPENDENT_API_URL: https://supertechai-independent-api.mikedavid45.workers.dev
 
-      - name: Verify Cloudflare Pages Advanced Mode worker
+      - name: Verify Cloudflare Pages Functions routes
         run: |
           set -euo pipefail
-          test -s dist/_worker.js
           test -f dist/_routes.json
-          grep -q "pages-worker" dist/_worker.js
-          node --check dist/_worker.js
-          node --input-type=module -e "import fs from 'node:fs'; const routes=JSON.parse(fs.readFileSync('dist/_routes.json','utf8')); if (!routes.include?.includes('/*')) throw new Error('Advanced Mode worker must receive all routes'); console.log('Verified Advanced Mode worker receives all routes')"
+          npx --yes wrangler pages functions build functions --outfile /tmp/supertechai-pages-functions.js
+          test -s /tmp/supertechai-pages-functions.js
+          node --check /tmp/supertechai-pages-functions.js
+          grep -q "X-SuperTech-Appwrite-Proxy" /tmp/supertechai-pages-functions.js
+          grep -q "X-SuperTech-News-Route" /tmp/supertechai-pages-functions.js
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const routes = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
+          const required = ['/appwrite', '/appwrite/*', '/api/*', '/_worker-health'];
+          for (const route of required) {
+            if (!routes.include.includes(route)) throw new Error('Missing Pages Function route: ' + route);
+          }
+          console.log('Verified scoped Pages Function routes and compiled handlers.');
+          NODE
 
       - name: Require Cloudflare deployment credentials
         env:
@@ -114,6 +123,7 @@ jobs:
           echo "Health response body:"
           cat /tmp/appwrite-worker-health.json
           test "$HEALTH_CODE" = "200"
+          grep -qi '^x-supertech-worker-runtime: pages-functions' /tmp/appwrite-worker-health-headers.txt
 
           set +e
           SESSION_CODE=$(curl -sS --max-time 30 -D /tmp/appwrite-session-headers.txt -o /tmp/appwrite-session.json -w '%{http_code}' \
@@ -130,7 +140,7 @@ jobs:
           cat /tmp/appwrite-session.json 2>/dev/null || true
           test "$SESSION_CURL_EXIT" = "0"
           echo "Appwrite email-session route returned HTTP $SESSION_CODE"
-          grep -Eqi '^x-supertech-appwrite-proxy: (pages-worker|pages-function)' /tmp/appwrite-session-headers.txt
+          grep -qi '^x-supertech-appwrite-proxy: pages-function' /tmp/appwrite-session-headers.txt
           grep -qi '^x-supertech-appwrite-upstream-status:' /tmp/appwrite-session-headers.txt
           test "$SESSION_CODE" != "405"
           test "${SESSION_CODE:0:1}" != "5"
@@ -140,7 +150,7 @@ jobs:
             -H 'X-Appwrite-Project: 6b06de46003dde834eb6')
           echo "Appwrite account route returned HTTP $ACCOUNT_CODE"
           grep -iE '^(HTTP/|content-type:|x-supertech-appwrite-|allow:|server:)' /tmp/appwrite-account-headers.txt || true
-          grep -Eqi '^x-supertech-appwrite-proxy: (pages-worker|pages-function)' /tmp/appwrite-account-headers.txt
+          grep -qi '^x-supertech-appwrite-proxy: pages-function' /tmp/appwrite-account-headers.txt
           grep -qi '^content-type: application/json' /tmp/appwrite-account-headers.txt
           test "$ACCOUNT_CODE" != "405"
           test "${ACCOUNT_CODE:0:1}" != "5"
