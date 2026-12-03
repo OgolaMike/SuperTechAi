@@ -109,8 +109,12 @@ jobs:
           BASE="https://main.supertechai.pages.dev/appwrite"
           HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://main.supertechai.pages.dev/_worker-health")
           echo "Advanced Mode worker health route returned HTTP $HEALTH_CODE"
-          grep -qi '^x-supertech-worker-runtime: pages-advanced-mode' /tmp/appwrite-worker-health-headers.txt
+          echo "Health response headers:"
+          cat /tmp/appwrite-worker-health-headers.txt
+          echo "Health response body:"
+          cat /tmp/appwrite-worker-health.json
           test "$HEALTH_CODE" = "200"
+          grep -qi '^x-supertech-worker-runtime: pages-advanced-mode' /tmp/appwrite-worker-health-headers.txt
 
           set +e
           SESSION_CODE=$(curl -sS --max-time 30 -D /tmp/appwrite-session-headers.txt -o /tmp/appwrite-session.json -w '%{http_code}' \
