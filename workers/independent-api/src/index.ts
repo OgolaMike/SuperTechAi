@@ -1,6 +1,6 @@
 import { handleCompanyPaymentAddress } from "./company-payment-address";
 import { handleCompanyOwnerRequest, handleReferralRequest } from "./referrals";
-import { handleBusinessFinanceRequest } from "./business-finance";
+import { handleAdminPaymentOrders, handleBusinessFinanceRequest } from "./business-finance";
 
 export interface Env {
   APPWRITE_ENDPOINT: string;
@@ -21,7 +21,7 @@ export interface Env {
   FINANCIAL_LEDGER_TABLE_ID?: string;
   COMMISSION_EVENTS_TABLE_ID?: string;
   MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID?: string;
-  MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID?: string;
+  MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID?: string;\n  TRONGRID_API_KEY?: string;
 }
 
 type AppwriteAccount = {
@@ -1194,6 +1194,14 @@ export default {
       } catch {
         return json({ error: "company_owner_authorization_failed" }, 503, cors);
       }
+    }
+
+    if (url.pathname === "/api/admin/payment-orders") {
+      const account = await authenticate(request, env);
+      if (!account) return json({ error: "unauthorized" }, 401, cors);
+      if (!isConfiguredAdmin(account, env)) return json({ error: "admin_required" }, 403, cors);
+      const response = await handleAdminPaymentOrders(request, env, account.$id);
+      if (response) return withCors(response, cors);
     }
 
     if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions" || url.pathname === "/api/finance/payment-orders") {
