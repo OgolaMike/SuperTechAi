@@ -36,19 +36,20 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
-      - name: Verify Appwrite Advanced Mode worker routes
+      - name: Verify Appwrite Pages Functions routes
         run: |
-          test -s dist/_worker.js
-          node --check dist/_worker.js
+          set -euo pipefail
+          npx --yes wrangler pages functions build functions --outfile /tmp/supertechai-pages-functions.js
+          test -s /tmp/supertechai-pages-functions.js
+          node --check /tmp/supertechai-pages-functions.js
+          grep -q "X-SuperTech-Appwrite-Proxy" /tmp/supertechai-pages-functions.js
+          grep -q "X-SuperTech-News-Route" /tmp/supertechai-pages-functions.js
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const manifest = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
-          if (!manifest.include.includes('/*')) {
-            throw new Error('Cloudflare Pages Advanced Mode worker must receive all routes through /*.');
+          const required = ['/appwrite', '/appwrite/*', '/api/*', '/_worker-health'];
+          for (const route of required) {
+            if (!manifest.include.includes(route)) throw new Error('Missing Pages Function route: ' + route);
           }
-          const worker = fs.readFileSync('dist/_worker.js', 'utf8');
-          for (const marker of ["pathname === '/appwrite'", "pathname.startsWith('/appwrite/')", "APPWRITE_ORIGIN", "pathname === '/api/news-intelligence'", "independent-api"]) {
-            if (!worker.includes(marker)) throw new Error(`Advanced Mode worker is missing Appwrite proxy route marker: ${marker}`);
-          }
-          console.log('Appwrite proxy routes are covered by the Advanced Mode worker.');
+          console.log('Appwrite authentication, news, and market proxy routes compile and are included.');
           NODE
