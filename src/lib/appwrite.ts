@@ -53,10 +53,18 @@ export async function appwriteRequest<T>(
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const message = payload && typeof payload.message === 'string' ? payload.message : `Appwrite request failed (${response.status}).`;
-    const error = new Error(message) as Error & { code?: string; type?: string; response?: unknown };
+    // Preserve safe routing metadata so intermittent 405s can be attributed
+    // to the Pages proxy or the Appwrite upstream instead of guessing.
+    const proxy = response.headers.get('x-supertech-appwrite-proxy') || 'missing';
+    const upstreamStatus = response.headers.get('x-supertech-appwrite-upstream-status') || 'missing';
+    const diagnostic = ` [auth-route proxy=${proxy}; upstream=${upstreamStatus}; http=${response.status}]`;
+    const error = new Error(`${message}${diagnostic}`) as Error & { code?: string; type?: string; response?: unknown; proxy?: string; upstreamStatus?: string; httpStatus?: number };
     error.code = payload?.code;
     error.type = payload?.type;
     error.response = payload;
+    error.proxy = proxy;
+    error.upstreamStatus = upstreamStatus;
+    error.httpStatus = response.status;
     throw error;
   }
   return payload as T;
