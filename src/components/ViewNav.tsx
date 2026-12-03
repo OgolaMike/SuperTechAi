@@ -134,7 +134,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
               <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-3">{group.title}</p>
               <div className="grid grid-cols-2 gap-2">{items.map(({ id, label: itemLabel, icon: ItemIcon }) => (
                 <button key={id} type="button" onClick={() => choose(id)} className={`flex min-h-12 items-center gap-2 rounded-xl border border-line/10 px-3 py-2 text-left text-xs font-medium ${view === id ? 'bg-surface/[0.12] text-ink' : 'bg-surface/[0.035] text-ink-2'}`}>
-                  <ItemIcon className="h-4 w-4 shrink-0" /><span>{itemLabel}</span>
+                  <ItemIcon className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words leading-snug">{itemLabel}</span>
                 </button>
               ))}</div>
             </div> : null;
