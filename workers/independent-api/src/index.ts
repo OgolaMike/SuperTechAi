@@ -99,6 +99,19 @@ function isConfiguredAdmin(account: AppwriteAccount, env: Env): boolean {
   return ids.includes(account.$id) || emails.includes(account.email.toLowerCase());
 }
 
+async function isApprovedMember(account: AppwriteAccount, env: Env): Promise<boolean> {
+  if (isConfiguredAdmin(account, env)) return true;
+  if (!databaseReady(env)) throw new Error("membership_service_not_configured");
+  const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(account.$id)}`;
+  const response = await fetch(profileUrl, {
+    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
+  });
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error("membership_status_unavailable");
+  const profile = await response.json() as { user_id?: string; onboarding_status?: string };
+  return profile.user_id === account.$id && profile.onboarding_status === "approved";
+}
+
 async function profileRequest(
   env: Env,
   account: AppwriteAccount,
@@ -1222,6 +1235,13 @@ export default {
     if (url.pathname.startsWith("/api/referrals/")) {
       const account = await authenticate(request, env);
       if (!account) return json({ error: "unauthorized" }, 401, cors);
+      try {
+        if (!(await isApprovedMember(account, env))) {
+          return json({ error: "membership_approval_required" }, 403, cors);
+        }
+      } catch {
+        return json({ error: "membership_verification_unavailable" }, 503, cors);
+      }
       const response = await handleReferralRequest(request, env, account);
       if (response) return withCors(response, cors);
     }
