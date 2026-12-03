@@ -61,8 +61,8 @@ jobs:
             const names = new Set(secrets.map((item) => item.name));
             const required = ['APPWRITE_API_KEY', 'OPENAI_API_KEY', 'GENESIS_ACCOUNT_ID', 'TRONGRID_API_KEY'];
             console.log('Configured Worker secret names:', [...names].sort().join(', ') || '(none)');
-            console.log('Required capability secret status:', JSON.stringify(Object.fromEntries(required.map((name) => [name, names.has(name) ? 'present' : 'missing'])));
-            NODE
+            console.log('Required capability secret status:', JSON.stringify(Object.fromEntries(required.map((name) => [name, names.has(name) ? 'present' : 'missing']))));
+          NODE
           else
             echo "::warning::Worker secret metadata could not be listed with the current Cloudflare token."
           fi
