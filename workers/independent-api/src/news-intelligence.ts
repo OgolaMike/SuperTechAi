@@ -17,7 +17,10 @@ function parseGoogleNews(xml: string, topic: string) {
     try { url = new URL(rawLink); } catch { return []; }
     if (url.protocol !== "https:") return [];
     const publishedAt = pubDate && Number.isFinite(Date.parse(pubDate)) ? new Date(pubDate).toISOString() : null;
-    const source = field("source") || url.hostname;
+    const sourceTag = block.match(/<source\b[^>]*>([\s\S]*?)<\/source>/i)?.[1] || "";
+    const source = xmlText(sourceTag.replace(/<[^>]+>/g, "")) || url.hostname;
+    const now = Date.now();
+    if (publishedAt && (Date.parse(publishedAt) < now - 72 * 60 * 60 * 1000 || Date.parse(publishedAt) > now + 10 * 60 * 1000)) return [];
     return [{ id: url.href, title: title.slice(0, 320), url: url.href, publishedAt, source: source.slice(0,120), country: "", image: null, category: topic,
       analysis: { explanation: "This is a news headline from a backup public feed. Open the report and verify it against another reliable source; a headline alone does not establish market direction.", impact: "neutral", confidence: "low", affectedAssets: [], tradingBias: "WAIT", catalysts: ["Read the full report", "Confirm the live price reaction"], riskNote: "Backup headline feed. No directional trading edge is established." } }];
   });
@@ -99,7 +102,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
         let parsed: URL; try { parsed = new URL(item.url); } catch { return []; }
         if (parsed.protocol !== "https:" || seen.has(parsed.href)) return [];
         seen.add(parsed.href);
-        const publishedAt = item.seendate && /^\\d{14}$/.test(item.seendate) ? `${item.seendate.slice(0,4)}-${item.seendate.slice(4,6)}-${item.seendate.slice(6,8)}T${item.seendate.slice(8,10)}:${item.seendate.slice(10,12)}:${item.seendate.slice(12,14)}Z` : null;
+        const publishedAt = item.seendate && /^\d{14}$/.test(item.seendate) ? `${item.seendate.slice(0,4)}-${item.seendate.slice(4,6)}-${item.seendate.slice(6,8)}T${item.seendate.slice(8,10)}:${item.seendate.slice(10,12)}:${item.seendate.slice(12,14)}Z` : null;
         return [{ id: parsed.href, title: item.title.slice(0,320), url: parsed.href, publishedAt, source: (item.domain || parsed.hostname).slice(0,120), country: (item.sourcecountry || "").slice(0,80), image: item.socialimage?.startsWith("https://") ? item.socialimage : null, category: topic, analysis: { explanation: "Review the linked report and confirm the details against another reliable source. A headline alone does not establish the likely direction or size of a market move.", impact: "neutral", confidence: "low", affectedAssets: [], tradingBias: "WAIT", catalysts: ["Verify the full report", "Check live price reaction and liquidity"], riskNote: "Headline-only assessment. No directional edge is established." } }];
       }).sort((a,b) => (b.publishedAt ? Date.parse(b.publishedAt) : 0) - (a.publishedAt ? Date.parse(a.publishedAt) : 0)).slice(0,25);
       if (articles.length) return { articles, source: "GDELT", error: null as string | null };
@@ -108,6 +111,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
       try {
         const rss = new URL("https://news.google.com/rss/search");
         rss.searchParams.set("q", topic === "crypto" ? "cryptocurrency bitcoin ethereum markets" : topic === "forex" ? "forex currency central bank markets" : topic === "macro" ? "inflation interest rates central bank economy" : "financial markets forex crypto gold economy");
+        rss.searchParams.set("q", (rss.searchParams.get("q") || "financial markets") + " when:1d");
         rss.searchParams.set("hl", "en-US"); rss.searchParams.set("gl", "US"); rss.searchParams.set("ceid", "US:en");
         const response = await fetch(rss, { headers: { accept: "application/rss+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(7000) });
         if (!response.ok) throw new Error(`Backup news feed returned ${response.status}`);
