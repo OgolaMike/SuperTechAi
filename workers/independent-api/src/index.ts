@@ -21,7 +21,8 @@ export interface Env {
   FINANCIAL_LEDGER_TABLE_ID?: string;
   COMMISSION_EVENTS_TABLE_ID?: string;
   MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID?: string;
-  MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID?: string;\n  TRONGRID_API_KEY?: string;
+  MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID?: string;
+  TRONGRID_API_KEY?: string;
 }
 
 type AppwriteAccount = {
