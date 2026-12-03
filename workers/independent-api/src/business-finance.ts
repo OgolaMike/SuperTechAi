@@ -8,7 +8,8 @@ const tableUrl = (env: Env, id: string) => `${env.APPWRITE_ENDPOINT.replace(/\/$
 
 export async function handleBusinessFinanceRequest(request: Request, env: Env, userId: string): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname === "/api/finance/payment-orders") return handlePaymentOrders(request, env, userId);\n  const ledger = url.pathname === "/api/finance/ledger";
+  if (url.pathname === "/api/finance/payment-orders") return handlePaymentOrders(request, env, userId);
+  const ledger = url.pathname === "/api/finance/ledger";
   const commissions = url.pathname === "/api/finance/commissions";
   if (!ledger && !commissions) return null;
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
@@ -49,11 +50,11 @@ type PaymentOrderRow = {
   currency: string; network: string; token_standard: string; receiving_address_snapshot: string;
   transaction_hash: string; status: string; created_at: string; submitted_at?: string;
 };
-const paymentTableUrl = (env: Env) => `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID}/rows`;
+const paymentTableUrl = (env: Env) => `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID}/rows`;
 
 async function readCompanyReceivingAddress(env: Env): Promise<string | null> {
   if (!env.COMPANY_SETTINGS_TABLE_ID || !env.APPWRITE_API_KEY) return null;
-  const url = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.COMPANY_SETTINGS_TABLE_ID}/rows/company-payment-address`;
+  const url = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.COMPANY_SETTINGS_TABLE_ID}/rows/company-payment-address`;
   const response = await fetch(url, { headers: headers(env) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("company_payment_address_unavailable");
@@ -64,7 +65,7 @@ async function readCompanyReceivingAddress(env: Env): Promise<string | null> {
 
 async function createPaymentAudit(env: Env, orderId: string, userId: string, status: string, reason?: string): Promise<boolean> {
   if (!env.MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID) return false;
-  const url = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID}/rows`;
+  const url = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID}/rows`;
   const response = await fetch(url, {
     method: "POST", headers: { ...headers(env), "Content-Type": "application/json" },
     body: JSON.stringify({ rowId: crypto.randomUUID(), data: {
@@ -108,7 +109,7 @@ async function handlePaymentOrders(request: Request, env: Env, userId: string): 
     const orderId = crypto.randomUUID();
     const amount = packageCode === "standard_300" ? 300_000_000 : 500_000_000;
     const networkResponse = env.MEMBER_NETWORK_TABLE_ID
-      ? await fetch(`${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_NETWORK_TABLE_ID}/rows/${encodeURIComponent(userId)}`, { headers: headers(env) })
+      ? await fetch(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_NETWORK_TABLE_ID}/rows/${encodeURIComponent(userId)}`, { headers: headers(env) })
       : null;
     let sponsorUserId: string | null = null, teamOwnerId: string | null = null;
     if (networkResponse?.ok) {
