@@ -26,26 +26,26 @@ function parseGoogleNews(xml: string, topic: string) {
 const json = (body: unknown, status = 200, cors: HeadersInit = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store", "x-content-type-options": "nosniff", ...cors } });
 
 export async function handleNewsIntelligence(request: Request, env: NewsEnv, cors: HeadersInit): Promise<Response> {
-  const cookie = request.headers.get("cookie") || "";
-  if (!cookie) return json({ error: "sign_in_required", detail: "Please sign in again to view member news." }, 401, cors);
-  const endpoint = env.APPWRITE_ENDPOINT.replace(/\/$/, "");
+  const authorization = request.headers.get("authorization") || "";
+  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  if (!match) return json({ error: "sign_in_required", detail: "Please sign in again to view member news." }, 401, cors);
+  const endpoint = env.APPWRITE_ENDPOINT.replace(/\\/$/, "");
   let accountResponse: Response;
   try {
-    accountResponse = await fetch(`${endpoint}/account`, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, cookie, accept: "application/json" }, signal: AbortSignal.timeout(7000) });
+    accountResponse = await fetch(`${endpoint}/account`, {
+      headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-JWT": match[1], accept: "application/json" },
+      signal: AbortSignal.timeout(7000),
+    });
   } catch { return json({ error: "membership_verification_unavailable" }, 503, cors); }
-  if (!accountResponse.ok) return json({ error: "sign_in_required", detail: "Please sign in again to view member news." }, 401, cors);
+  if (!accountResponse.ok) return json({ error: "sign_in_required", detail: "Your sign-in could not be verified. Please sign in again." }, 401, cors);
   const account = await accountResponse.json() as { $id?: string };
   if (!account.$id) return json({ error: "sign_in_required" }, 401, cors);
-  let jwtResponse: Response;
-  try {
-    jwtResponse = await fetch(`${endpoint}/account/jwts`, { method: "POST", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, cookie, "content-type": "application/json", accept: "application/json" }, body: "{}", signal: AbortSignal.timeout(7000) });
-  } catch { return json({ error: "membership_verification_unavailable" }, 503, cors); }
-  if (!jwtResponse.ok) return json({ error: "membership_verification_unavailable" }, 503, cors);
-  const jwt = await jwtResponse.json() as { jwt?: string };
-  if (!jwt.jwt) return json({ error: "membership_verification_unavailable" }, 503, cors);
   let membershipResponse: Response;
   try {
-    membershipResponse = await fetch("https://supertechai-independent-api.mikedavid45.workers.dev/api/membership/status", { headers: { authorization: `Bearer ${jwt.jwt}`, accept: "application/json" }, signal: AbortSignal.timeout(7000) });
+    membershipResponse = await fetch("https://supertechai-independent-api.mikedavid45.workers.dev/api/membership/status", {
+      headers: { authorization: `Bearer ${match[1]}`, accept: "application/json" },
+      signal: AbortSignal.timeout(7000),
+    });
   } catch { return json({ error: "membership_verification_unavailable" }, 503, cors); }
   if (!membershipResponse.ok) return json({ error: "membership_verification_unavailable" }, 503, cors);
   const membership = await membershipResponse.json() as { approved?: boolean; status?: string };
