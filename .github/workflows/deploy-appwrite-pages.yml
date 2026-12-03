@@ -145,12 +145,18 @@ jobs:
           set -euo pipefail
           BASE="https://appwrite-membership-approval.supertechai.pages.dev/appwrite"
           HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://appwrite-membership-approval.supertechai.pages.dev/_worker-health")
-          echo "Advanced Mode worker health route returned HTTP $HEALTH_CODE"
+          echo "Pages Functions health route returned HTTP $HEALTH_CODE"
           echo "Health response headers:"
           cat /tmp/appwrite-worker-health-headers.txt
           echo "Health response body:"
           cat /tmp/appwrite-worker-health.json
           test "$HEALTH_CODE" = "200"
+          grep -qi '^x-supertech-worker-runtime: pages-functions' /tmp/appwrite-worker-health-headers.txt
+          grep -qi '^content-type: application/json' /tmp/appwrite-worker-health-headers.txt
+          NEWS_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-news-headers.txt -o /tmp/appwrite-news.json -w '%{http_code}' "https://appwrite-membership-approval.supertechai.pages.dev/api/news-intelligence?topic=all")
+          echo "Pages News route returned HTTP $NEWS_CODE without credentials (401 expected)"
+          test "$NEWS_CODE" = "401"
+          grep -qi '^x-supertech-news-route: independent-api' /tmp/appwrite-news-headers.txt
 
           set +e
           SESSION_CODE=$(curl -sS --max-time 30 -D /tmp/appwrite-session-headers.txt -o /tmp/appwrite-session.json -w '%{http_code}' \
