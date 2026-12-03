@@ -10,6 +10,66 @@ type Article = {
 type CalendarEvent = { ts: number; time: string; currency: string; impact: 'high' | 'medium' | 'low' | 'holiday' | string; title: string; forecast: string; previous: string; actual: string; id: string; status: string; moved_from?: string; period?: string; confidence?: string };
 type CalendarSignal = { eventId: string; bias: 'BUY' | 'SELL' | 'WAIT'; confidence: 'low' | 'medium' | 'high'; affectedAssets: string[]; explanation: string; surprise: string; caution: string };
 type Feed = { articles: Article[]; marketSummary: string; aiAvailable: boolean; fetchedAt: string; disclaimer: string; newsSource?: string; feedError?: string | null; calendar?: { events: CalendarEvent[]; signals: CalendarSignal[]; aiAvailable: boolean; fetchedAt: string | null; error: string | null; timezone: string; signalNote: string } };
+const CURRENCY_REGIONS: Record<string, { name: string; flag: string }> = {
+  USD: { name: 'United States', flag: '🇺🇸' }, EUR: { name: 'Euro area', flag: '🇪🇺' },
+  GBP: { name: 'United Kingdom', flag: '🇬🇧' }, JPY: { name: 'Japan', flag: '🇯🇵' },
+  CHF: { name: 'Switzerland', flag: '🇨🇭' }, CAD: { name: 'Canada', flag: '🇨🇦' },
+  AUD: { name: 'Australia', flag: '🇦🇺' }, NZD: { name: 'New Zealand', flag: '🇳🇿' },
+  CNY: { name: 'China', flag: '🇨🇳' }, SEK: { name: 'Sweden', flag: '🇸🇪' },
+  NOK: { name: 'Norway', flag: '🇳🇴' }, MXN: { name: 'Mexico', flag: '🇲🇽' },
+  ZAR: { name: 'South Africa', flag: '🇿🇦' }, TRY: { name: 'Türkiye', flag: '🇹🇷' },
+};
+function eventGuide(title: string, currency: string) {
+  const name = title.toLowerCase();
+  if (/jobless claims|unemployment claims|initial claims|continuing claims/.test(name)) return {
+    category: 'Labour market', units: 'People / claims',
+    description: 'Measures the number of people claiming unemployment benefits. It is used to assess the strength of the labour market.',
+    higher: 'More claims than expected can indicate a weakening labour market and may weigh on the currency.',
+    lower: 'Fewer claims than expected can indicate a stronger labour market and may support the currency.',
+  };
+  if (/consumer price|\bcpi\b|inflation|producer price|\bppi\b/.test(name)) return {
+    category: 'Inflation', units: 'Index / percentage',
+    description: 'Tracks changes in prices paid by consumers or producers and helps markets assess inflation pressure and likely interest-rate decisions.',
+    higher: 'A higher reading can lift interest-rate expectations and support the currency, although the market reaction depends on the central bank outlook.',
+    lower: 'A lower reading can reduce rate expectations and weigh on the currency, depending on the wider inflation trend.',
+  };
+  if (/pmi|purchasing managers/.test(name)) return {
+    category: 'Business activity', units: 'Index',
+    description: 'Surveys businesses about activity, orders, employment and confidence. Readings above 50 generally indicate expansion; below 50 indicate contraction.',
+    higher: 'A stronger reading than expected can point to improving activity and may support the currency.',
+    lower: 'A weaker reading than expected can point to slowing activity and may weigh on the currency.',
+  };
+  if (/gross domestic product|\bgdp\b/.test(name)) return {
+    category: 'Economic growth', units: 'Percentage change',
+    description: 'Measures the change in the total value of goods and services produced by an economy.',
+    higher: 'Stronger growth than expected can support the currency by improving the economic outlook.',
+    lower: 'Weaker growth than expected can weigh on the currency by raising concerns about economic momentum.',
+  };
+  if (/retail sales/.test(name)) return {
+    category: 'Consumer spending', units: 'Percentage change',
+    description: 'Measures changes in sales at retailers and provides a view of household spending.',
+    higher: 'Stronger sales can indicate resilient consumer demand and may support the currency.',
+    lower: 'Weaker sales can signal softer demand and may weigh on the currency.',
+  };
+  if (/interest rate|rate decision|monetary policy/.test(name)) return {
+    category: 'Central bank policy', units: 'Rate / decision',
+    description: 'Reports a central bank decision or policy update. Markets compare the decision and guidance with what was already expected.',
+    higher: 'A more restrictive rate decision or guidance can support the currency, but surprises and forward guidance matter.',
+    lower: 'A less restrictive decision or guidance can weigh on the currency, but the full statement matters.',
+  };
+  if (/speech|press conference|minutes/.test(name)) return {
+    category: 'Central bank communication', units: 'Commentary',
+    description: 'Central bank communication can change expectations for future interest rates. The wording and tone matter more than a numerical surprise.',
+    higher: 'There is no simple higher/lower reading. Watch for more restrictive language than markets expect.',
+    lower: 'There is no simple higher/lower reading. Watch for more accommodative language than markets expect.',
+  };
+  return {
+    category: 'Economic indicator', units: 'As reported by provider',
+    description: 'This release provides information about the economy. Compare the actual figure with consensus and the previous release before interpreting it.',
+    higher: 'A higher result is not automatically positive or negative; the meaning depends on what the indicator measures.',
+    lower: 'A lower result is not automatically positive or negative; the meaning depends on what the indicator measures.',
+  };
+}
 const CATEGORIES = [
   { id: 'all', label: 'All markets' }, { id: 'crypto', label: 'Crypto' }, { id: 'forex', label: 'Forex' },
   { id: 'macro', label: 'Economy' }, { id: 'equities', label: 'Stocks' }, { id: 'commodities', label: 'Commodities' },
@@ -62,6 +122,7 @@ export function NewsIntelligence() {
   const [calendarCurrency, setCalendarCurrency] = useState('all');
   const [calendarSearch, setCalendarSearch] = useState('');
   const [calendarRange, setCalendarRange] = useState<'all' | 'today' | 'tomorrow' | 'week'>('week');
+  const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 30000);
@@ -109,6 +170,7 @@ export function NewsIntelligence() {
   }).sort((a, b) => calendarMode === 'upcoming' ? a.ts - b.ts : b.ts - a.ts);
   const calendarCurrencies = [...new Set(calendarEvents.map((event) => event.currency).filter(Boolean))].sort();
   const signalByEvent = new Map(calendarSignals.map((signal) => [signal.eventId, signal]));
+  const latestReleaseFor = (event: CalendarEvent) => calendarEvents.filter((item) => item.currency === event.currency && item.title.trim().toLowerCase() === event.title.trim().toLowerCase() && item.ts * 1000 < clock && Boolean(item.actual)).sort((a, b) => b.ts - a.ts)[0];
   const bullish = feed?.articles.filter((item) => item.analysis.impact === 'bullish').length ?? 0;
   const bearish = feed?.articles.filter((item) => item.analysis.impact === 'bearish').length ?? 0;
   const headlineText = (feed?.articles ?? []).map((item) => item.title.toLowerCase()).join(' ');
@@ -162,23 +224,6 @@ export function NewsIntelligence() {
         <p className="mt-3 text-[10px] leading-relaxed text-ink-3">Risk control: wait for the actual event result, compare it with consensus, then confirm the market reaction and technical structure before considering a trade.</p>
       </section>
 
-      <section className="rounded-3xl border border-accent/20 bg-surface/[.035] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Market analysis</p><h2 className="mt-1 text-lg font-bold text-ink">What deserves attention now</h2></div>
-          <span className="rounded-full border border-amber-400/25 bg-amber-400/[.06] px-3 py-1.5 text-[10px] font-bold text-amber-300">Directional stance: WAIT</span>
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-ink-3">This is an evidence summary of available headlines and scheduled events, not an AI-generated prediction. Headlines alone cannot establish BUY or SELL direction.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Headline coverage</p><p className="mt-1 text-xl font-black text-ink">{loading ? '…' : (feed?.articles.length ?? 0)}</p><p className="mt-1 text-[10px] text-ink-3">{feed?.newsSource ?? 'Waiting for feed'}</p></div>
-          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">High-impact events</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.filter((event) => event.impact === 'high' && event.ts * 1000 > clock).length}</p><p className="mt-1 text-[10px] text-ink-3">Upcoming · EAT</p></div>
-          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Calendar coverage</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.length}</p><p className="mt-1 text-[10px] text-ink-3">Scheduled and released events</p></div>
-        </div>
-        <div className="mt-4">
-          <p className="text-xs font-bold text-ink">Headline themes</p>
-          {analysisThemes.length ? <div className="mt-2 grid gap-2 md:grid-cols-3">{analysisThemes.map((theme) => <article key={theme.label} className="rounded-xl border border-line/10 bg-surface/[.025] p-3"><div className="flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-ink">{theme.label}</h3><span className="text-[10px] font-bold text-accent">{theme.mentions} mentions</span></div><p className="mt-2 text-[11px] leading-relaxed text-ink-3">{theme.note}</p></article>)}</div> : <p className="mt-2 rounded-xl border border-line/10 bg-surface/[.025] p-3 text-xs text-ink-3">{loading ? 'Collecting headlines for analysis…' : feed?.articles.length ? 'No dominant theme detected in the current headlines.' : feed?.feedError || 'No headlines are available yet. Calendar risk remains visible below.'}</p>}
-        </div>
-        <p className="mt-3 text-[10px] leading-relaxed text-ink-3">Risk control: wait for the actual event result, compare it with consensus, then confirm the market reaction and technical structure before considering a trade.</p>
-      </section>
 
       {feed && <section className="rounded-2xl border border-accent/20 bg-accent/[.045] p-4 sm:p-5">
         <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /><p className="text-xs font-bold uppercase tracking-wider text-accent">Market briefing</p><span className={`ml-auto rounded-full border px-2.5 py-1 text-[10px] font-bold ${feed.aiAvailable ? 'border-emerald-400/25 text-emerald-300' : 'border-amber-400/25 text-amber-300'}`}>{feed.aiAvailable ? 'AI analysis' : 'Headline-only mode'}</span></div>
@@ -210,35 +255,38 @@ export function NewsIntelligence() {
           {visibleCalendarEvents.map((event) => {
             const signal = signalByEvent.get(event.id);
             const released = event.ts * 1000 <= clock;
-            return <article key={event.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md border border-accent/20 bg-accent/[.07] px-2 py-1 text-[10px] font-black text-accent">{event.currency}</span>
-                  <span className={'rounded-full border px-2 py-1 text-[9px] font-bold uppercase ' + calendarImpactClass(event.impact)}>{event.impact} impact</span>
-                  {event.status === 'moved' && <span className="text-[9px] font-semibold text-amber-300">Time changed</span>}
-                  {event.status === 'tentative' && <span className="text-[9px] font-semibold text-amber-300">Tentative time</span>}
-                  {event.confidence === 'official' && <span className="text-[9px] text-emerald-300">Official time</span>}
-                </div>
-                <h3 className="mt-2 text-sm font-bold leading-snug text-ink">{event.title}</h3>
-                <p className="mt-1 text-[11px] text-ink-3">{calendarTime(event.time)}{event.period ? ' · Period ' + event.period : ''}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
-                  <span className="text-ink-3">Previous: <b className="text-ink-2">{event.previous || '—'}</b></span>
-                  <span className="text-ink-3">Forecast: <b className="text-ink-2">{event.forecast || '—'}</b></span>
-                  <span className="text-ink-3">Actual: <b className={event.actual ? 'text-emerald-300' : 'text-ink-2'}>{event.actual || 'Pending'}</b></span>
-                </div>
-                {signal && <div className="mt-3 rounded-xl border border-accent/15 bg-accent/[.04] p-3">
-                  <div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-accent"><TrendingUp className="h-3 w-3" /> News signal</span><span className={'rounded-full border px-2 py-1 text-[10px] font-bold ' + (signal.bias === 'BUY' ? 'border-emerald-400/25 text-emerald-300' : signal.bias === 'SELL' ? 'border-rose-400/25 text-rose-300' : 'border-line/15 text-ink-2')}>{signal.bias}</span><span className="text-[10px] text-ink-3">{signal.confidence} confidence</span></div>
-                  <p className="mt-2 text-xs font-semibold text-ink-2">{signal.surprise}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-2">{signal.explanation}</p>
-                  {signal.affectedAssets.length > 0 && <p className="mt-2 text-[10px] text-ink-3">Watch: <b className="text-ink-2">{signal.affectedAssets.join(' · ')}</b></p>}
-                  <p className="mt-2 text-[10px] leading-relaxed text-amber-200/80">{signal.caution}</p>
-                </div>}
-                {released && !event.actual && <p className="mt-2 text-[10px] text-amber-300">Release time passed — waiting for the provider to publish the actual figure.</p>}
+            const prior = latestReleaseFor(event);
+            const region = CURRENCY_REGIONS[event.currency] ?? { name: event.currency, flag: '🌐' };
+            const guide = eventGuide(event.title, event.currency);
+            const expanded = expandedEventId === event.id;
+            return <article key={event.id} className="border-b border-line/10 p-4 last:border-b-0 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2"><span className="text-lg">{region.flag}</span><span>{region.name}</span><span className="text-ink-3">· Symbol: <b className="text-ink">{event.currency}</b></span></div>
+                <span className={'rounded-md border px-3 py-1.5 text-xs font-bold ' + calendarImpactClass(event.impact)}>{event.impact.toUpperCase()} IMPACT</span>
               </div>
-              <div className="flex items-center justify-between gap-3 sm:min-w-32 sm:flex-col sm:items-end">
-                <span className={'text-xs font-bold tabular-nums ' + (released ? 'text-ink-3' : 'text-sky-300')}>{eventCountdown(event.ts, clock)}</span>
-                {event.moved_from && <span className="text-[9px] text-ink-3">Was {calendarTime(event.moved_from)}</span>}
+              <button type="button" onClick={() => setExpandedEventId(expanded ? null : event.id)} aria-expanded={expanded} className="mt-3 flex w-full flex-wrap items-center justify-between gap-3 text-left">
+                <span><span className="block text-base font-bold text-ink">{event.title}</span><span className="mt-1 block text-xs text-ink-3">{guide.category} · {calendarTime(event.time)}{event.period ? ' · Period ' + event.period : ''}</span></span>
+                <span className="text-right"><span className={'block text-sm font-black tabular-nums ' + (released ? 'text-ink-3' : 'text-sky-300')}>{released ? 'Released' : eventCountdown(event.ts, clock)}</span><span className="mt-1 block text-[10px] text-ink-3">{released ? 'Release status' : 'Time until release'} · {expanded ? 'Hide details' : 'View event details'}</span></span>
+              </button>
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-line/10 bg-surface/[.035] p-3">
+                  <p className="text-xs font-bold text-ink">Latest release</p>
+                  <p className="mt-1 text-[10px] text-ink-3">{prior ? calendarTime(prior.time) : 'Previous published result not available in this feed window'}</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{prior?.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{prior?.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={prior?.actual ? 'text-emerald-300' : 'text-ink-2'}>{prior?.actual || '—'}</b></div></div>
+                </div>
+                <div className="rounded-xl border border-sky-300/15 bg-sky-300/[.035] p-3">
+                  <p className="text-xs font-bold text-ink">Next release</p><p className="mt-1 text-[10px] text-ink-3">{calendarTime(event.time)}</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{event.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{event.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={event.actual ? 'text-emerald-300' : 'text-ink-2'}>{event.actual || 'Pending'}</b></div></div>
+                </div>
               </div>
+              {expanded && <div className="mt-3 space-y-3 rounded-xl border border-accent/15 bg-accent/[.035] p-4">
+                <div><p className="text-xs font-bold text-ink">What this indicator measures</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.description}</p><p className="mt-1 text-[10px] text-ink-3">Category: {guide.category} · Typical units: {guide.units}</p></div>
+                <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-lg bg-rose-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-rose-300">If higher than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.higher}</p></div><div className="rounded-lg bg-emerald-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-emerald-300">If lower than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.lower}</p></div></div>
+                {signal && <div className="rounded-lg border border-accent/15 p-3"><div className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-black uppercase text-accent">Fundamental context</span><span className="rounded-full border border-line/15 px-2 py-1 text-[10px] font-bold text-ink-2">{signal.bias} · {signal.confidence}</span></div><p className="mt-1 text-xs leading-relaxed text-ink-2">{signal.explanation}</p><p className="mt-1 text-[10px] text-amber-200/80">{signal.caution}</p></div>}
+                <p className="text-[10px] leading-relaxed text-ink-3">This is an indicator guide, not a prediction. The actual market response can differ from the typical relationship shown.</p>
+              </div>}
+              {event.status === 'moved' && <p className="mt-2 text-[10px] text-amber-300">Release time changed{event.moved_from ? ' from ' + calendarTime(event.moved_from) : ''}.</p>}
+              {released && !event.actual && <p className="mt-2 text-[10px] text-amber-300">Release time passed — waiting for the provider to publish the actual figure.</p>}
             </article>;
           })}
         </div>
