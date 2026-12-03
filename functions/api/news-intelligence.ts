@@ -1,6 +1,9 @@
 type NewsEnv = { OPENAI_API_KEY?: string; OPENAI_NEWS_MODEL?: string; APPWRITE_PROJECT_ID?: string };
 type GdeltArticle = { url?: string; title?: string; seendate?: string; domain?: string; sourcecountry?: string; language?: string; socialimage?: string };
 type NewsItem = { id: string; title: string; url: string; publishedAt: string | null; source: string; country: string; image: string | null; category: string; };
+type CalendarEvent = { ts: number; time: string; currency: string; impact: 'high' | 'medium' | 'low' | 'holiday' | string; title: string; forecast: string; previous: string; actual: string; id: string; status: string; moved_from?: string; period?: string; confidence?: string };
+type CalendarSignal = { eventId: string; bias: 'BUY' | 'SELL' | 'WAIT'; confidence: 'low' | 'medium' | 'high'; affectedAssets: string[]; explanation: string; surprise: string; caution: string };
+
 const APPWRITE_ENDPOINT = 'https://fra.cloud.appwrite.io/v1';
 const DEFAULT_PROJECT = '6b06de46003dde834eb6';
 const TOPICS: Record<string, string> = {
@@ -42,6 +45,39 @@ async function explainWithAI(items: NewsItem[], apiKey: string, model: string): 
     tradingBias: String(entry.tradingBias || 'WAIT'), catalysts: Array.isArray(entry.catalysts) ? entry.catalysts.slice(0, 4).map(String) : [],
     riskNote: String(entry.riskNote || 'Headline-based analysis; confirm the full source and live market response.').slice(0, 400),
   })) };
+}
+async function analyzeReleasedCalendarEvents(events: CalendarEvent[], apiKey: string, model: string): Promise<CalendarSignal[]> {
+  const eligible = events.filter((event) => event.actual?.trim() && event.forecast?.trim() && event.impact !== 'holiday').slice(0, 12);
+  if (!eligible.length) return [];
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      temperature: 0.1,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: 'You are a cautious macroeconomic news analyst. Analyze ONLY events with a published actual and forecast. Compare actual with forecast, consider what the indicator measures (for example, higher inflation is not automatically bullish for a currency), the previous value, and likely first-order currency implications. Return JSON {signals:[{eventId,bias,confidence,affectedAssets,explanation,surprise,caution}]}. bias must be BUY, SELL, or WAIT and means directional fundamental bias for the named assets, not an entry instruction. Map currencies to common liquid symbols where defensible (USD: EURUSD, GBPUSD, USDJPY, XAUUSD; EUR: EURUSD, EURJPY; GBP: GBPUSD, EURGBP; JPY: USDJPY, EURJPY; AUD: AUDUSD, AUDJPY; NZD: NZDUSD; CAD: USDCAD, CADJPY; CHF: USDCHF, EURCHF; CNY: USDCNH). If the result is ambiguous, mixed, already priced in, or lacks a defensible interpretation, return WAIT and low confidence. Do not invent prices, entry levels, stop losses, targets, or market reactions. Explain the surprise versus consensus in plain language. Keep each explanation and caution concise.' },
+        { role: 'user', content: JSON.stringify(eligible.map((event) => ({ eventId: event.id, title: event.title, currency: event.currency, impact: event.impact, actual: event.actual, forecast: event.forecast, previous: event.previous, period: event.period, releasedAt: event.time }))) },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error(`Calendar AI unavailable (${response.status})`);
+  const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+  const content = payload.choices?.[0]?.message?.content;
+  if (!content) throw new Error('Calendar AI returned no analysis.');
+  const parsed = JSON.parse(content) as { signals?: Array<Partial<CalendarSignal>> };
+  if (!Array.isArray(parsed.signals)) throw new Error('Calendar AI returned an incomplete response.');
+  const allowed = new Set(eligible.map((event) => event.id));
+  return parsed.signals.filter((signal) => typeof signal.eventId === 'string' && allowed.has(signal.eventId)).map((signal) => ({
+    eventId: signal.eventId!,
+    bias: signal.bias === 'BUY' || signal.bias === 'SELL' ? signal.bias : 'WAIT',
+    confidence: signal.confidence === 'high' || signal.confidence === 'medium' ? signal.confidence : 'low',
+    affectedAssets: Array.isArray(signal.affectedAssets) ? signal.affectedAssets.slice(0, 5).map(String) : [],
+    explanation: String(signal.explanation || 'The release does not establish a clear directional edge.').slice(0, 700),
+    surprise: String(signal.surprise || 'Not established').slice(0, 180),
+    caution: String(signal.caution || 'Wait for the live market reaction and technical confirmation.').slice(0, 300),
+  }));
 }
 function fallbackExplanation(items: NewsItem[]) {
   const articles = items.map((item) => ({
@@ -103,6 +139,26 @@ export const onRequestGet: PagesFunction<NewsEnv> = async ({ request, env }) => 
     return json({ error: 'approved_membership_required' }, 403);
   }
 
+  let calendarEvents: CalendarEvent[] = [];
+  let calendarError = '';
+  let calendarFetchedAt = '';
+  try {
+    const calendarUrl = new URL('https://showmytrades.com/api/public/calendar/v1');
+    calendarUrl.searchParams.set('impact', 'high,medium,low');
+    calendarUrl.searchParams.set('days', '7');
+    calendarUrl.searchParams.set('format', 'json');
+    const calendarResponse = await fetch(calendarUrl.toString(), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
+    if (!calendarResponse.ok) throw new Error(`Calendar provider returned ${calendarResponse.status}.`);
+    const calendarPayload = await calendarResponse.json() as { events?: CalendarEvent[]; generated_at?: string; server_time?: number };
+    calendarEvents = (Array.isArray(calendarPayload.events) ? calendarPayload.events : []).filter((event) =>
+      typeof event.id === 'string' && typeof event.ts === 'number' && typeof event.title === 'string' && typeof event.currency === 'string'
+    ).sort((left, right) => left.ts - right.ts).slice(0, 250);
+    calendarFetchedAt = calendarPayload.generated_at || new Date().toISOString();
+  } catch (error) {
+    calendarError = error instanceof Error ? error.message : 'Economic calendar is temporarily unavailable.';
+    console.error('Economic calendar fetch failed:', error);
+  }
+
   const topic = (url.searchParams.get('topic') || 'all').toLowerCase();
   const query = TOPICS[topic] || TOPICS.all;
   const gdeltUrl = new URL('https://api.gdeltproject.org/api/v2/doc/doc');
@@ -148,8 +204,27 @@ export const onRequestGet: PagesFunction<NewsEnv> = async ({ request, env }) => 
   }
   const byId = new Map((analysis.articles || []).map((entry) => [entry.id, entry]));
   const articles = items.map((item) => ({ ...item, analysis: byId.get(item.id) || fallbackExplanation([item]).articles[0] }));
+  let calendarSignals: CalendarSignal[] = [];
+  let calendarAiAvailable = false;
+  if (env.OPENAI_API_KEY && calendarEvents.length) {
+    try {
+      calendarSignals = await analyzeReleasedCalendarEvents(calendarEvents, env.OPENAI_API_KEY, env.OPENAI_NEWS_MODEL || 'gpt-4.1-mini');
+      calendarAiAvailable = true;
+    } catch (error) {
+      console.error('Released calendar analysis failed:', error);
+    }
+  }
   return json({
     articles,
+    calendar: {
+      events: calendarEvents,
+      signals: calendarSignals,
+      aiAvailable: calendarAiAvailable,
+      fetchedAt: calendarFetchedAt || null,
+      error: calendarError || null,
+      timezone: 'Africa/Nairobi',
+      signalNote: 'News signals are fundamental bias only. They do not include entry, stop-loss or take-profit levels and require live price-action confirmation.',
+    },
     marketSummary: analysis.marketSummary || 'Review the latest reports and wait for price confirmation.',
     aiAvailable,
     provider: 'GDELT',
