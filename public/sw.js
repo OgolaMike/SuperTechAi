@@ -1,5 +1,5 @@
 // SuperTech AI service worker. Version bump clears stale shell caches after releases.
-const CACHE_NAME = 'supertech-ai-shell-v5';
+const CACHE_NAME = 'supertech-ai-shell-v6';
 const CACHE_PREFIX = 'supertech-ai-shell-';
 const BRAND_LOGO = '/supertechai-icon.png?v=5752d4b0';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', BRAND_LOGO, '/supertechai-logo.png?v=32bbfde1'];
@@ -24,10 +24,16 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  const requestedUrl = (event.notification.data && event.notification.data.url) || '/';
+  const parsedTarget = new URL(requestedUrl, self.location.origin);
+  const target = (parsedTarget.origin === self.location.origin ? parsedTarget : new URL('/', self.location.origin)).href;
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
     const existing = windows.find((client) => client.url.startsWith(self.location.origin));
-    if (existing) { await existing.focus(); return; }
+    if (existing) {
+      if (typeof existing.navigate === 'function') await existing.navigate(target);
+      await existing.focus();
+      return;
+    }
     await self.clients.openWindow(target);
   }));
 });
