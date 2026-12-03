@@ -99,7 +99,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
                 <p className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-3">{group.title}</p>
                 <div className="grid gap-1">{items.map(({ id, label: itemLabel, icon: ItemIcon }) => (
                   <button key={id} type="button" onClick={() => choose(id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors ${view === id ? 'bg-surface/[0.12] text-ink' : 'text-ink-2 hover:bg-surface/[0.07] hover:text-ink'}`}>
-                    <ItemIcon className="h-4 w-4" />{itemLabel}
+                    <ItemIcon className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words leading-snug">{itemLabel}</span>
                   </button>
                 ))}</div>
               </div> : null;
@@ -109,18 +109,18 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
       </nav>
 
       <nav className="fixed inset-x-0 bottom-0 z-[60] border-t border-line/15 bg-canvas/95 px-2 pb-[max(env(safe-area-inset-bottom),0.45rem)] pt-2 shadow-[0_-12px_36px_rgba(0,0,0,0.18)] backdrop-blur-xl lg:hidden" aria-label="Main navigation">
-        <div className="mx-auto grid max-w-xl grid-cols-8 gap-1">
+        <div className="mx-auto grid max-w-xl grid-cols-4 gap-x-1 gap-y-1.5">
           {PRIMARY.map(({ id, label, mobileLabel, icon: Icon }) => (
             <button key={id} type="button" onClick={() => choose(id)} aria-current={primaryActive(id) ? 'page' : undefined}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors ${primaryActive(id) ? 'text-accent' : 'text-ink-3'}`}>
-              <span className={`flex h-8 w-10 items-center justify-center rounded-xl ${primaryActive(id) ? 'bg-accent/10' : ''}`}><Icon className="h-[19px] w-[19px]" /></span>
-              <span className="truncate">{mobileLabel ?? label}</span>
+              className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors ${primaryActive(id) ? 'text-accent' : 'text-ink-3'}`}>
+              <span className={`flex h-7 w-full items-center justify-center rounded-xl ${primaryActive(id) ? 'bg-accent/10' : ''}`}><Icon className="h-[19px] w-[19px]" /></span>
+              <span className="flex min-h-[2rem] w-full items-center justify-center whitespace-normal break-words px-0.5 text-center text-[10px] leading-tight">{mobileLabel ?? label}</span>
             </button>
           ))}
           <button type="button" onClick={() => setMoreOpen((open) => !open)} aria-expanded={moreOpen}
             className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold ${isMoreActive || moreOpen ? 'text-accent' : 'text-ink-3'}`}>
-            <span className={`flex h-8 w-10 items-center justify-center rounded-xl ${isMoreActive || moreOpen ? 'bg-accent/10' : ''}`}><MoreHorizontal className="h-[19px] w-[19px]" /></span>
-            <span>Services</span>
+            <span className={`flex h-7 w-full items-center justify-center rounded-xl ${isMoreActive || moreOpen ? 'bg-accent/10' : ''}`}><MoreHorizontal className="h-[19px] w-[19px]" /></span>
+            <span className="flex min-h-[2rem] w-full items-center justify-center text-center text-[10px] leading-tight">Services</span>
           </button>
         </div>
         {moreOpen && <div className="absolute inset-x-3 bottom-full mb-2 max-h-[65vh] overflow-y-auto rounded-2xl border border-line/15 bg-canvas p-4 shadow-2xl">
