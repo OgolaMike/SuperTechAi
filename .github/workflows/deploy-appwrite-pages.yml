@@ -89,6 +89,25 @@ jobs:
             exit 1
           fi
 
+      - name: Inspect Cloudflare account plan metadata (no billing changes)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/subscriptions" > /tmp/cloudflare-subscriptions.json; then
+            node --input-type=module <<'NODE'
+            import fs from 'node:fs';
+            const data = JSON.parse(fs.readFileSync('/tmp/cloudflare-subscriptions.json', 'utf8'));
+            const subscriptions = Array.isArray(data.result) ? data.result : [];
+            console.log('Cloudflare plan metadata:', JSON.stringify(subscriptions.map((item) => ({
+              plan: item.rate_plan?.public_name || item.rate_plan?.name || item.rate_plan?.id || 'unknown',
+              state: item.state || 'unknown',
+            }))));
+            NODE
+          else
+            echo "::warning::Cloudflare account plan metadata is not available to this API token."
+          fi
+
       - name: Inspect Pages project deployment target
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
