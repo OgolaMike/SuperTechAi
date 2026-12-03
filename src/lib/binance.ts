@@ -95,7 +95,54 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
       failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
     }
   }
-  throw new Error(`Unable to load ${symbol} ${timeframe.label} candle history from Binance. ${failures.join(' | ')}`);
+  // Binance REST can be unavailable from some regions or edge networks.
+  // Fall back to OKX public spot candles for the same USDT pair; this is chart
+  // data only and does not alter the app's signal or execution engines.
+  const okxBars: Record<string, string> = {
+    M30: '30m', H1: '1H', H2: '2H', H3: '3H', H4: '4H',
+    H6: '6H', H8: '8H', H12: '12H', D1: '1Dutc', W1: '1W',
+  };
+  const okxBar = okxBars[timeframe.label];
+  if (okxBar) {
+    try {
+      const instrument = symbol.endsWith('USDT') ? `${symbol.slice(0, -4)}-USDT` : '';
+      if (instrument) {
+        const target = new URL('https://www.okx.com/api/v5/market/candles');
+        target.searchParams.set('instId', instrument);
+        target.searchParams.set('bar', okxBar);
+        target.searchParams.set('limit', String(Math.min(300, count)));
+        const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(target.toString())}`, {
+          headers: { accept: 'application/json' }, cache: 'no-store',
+        });
+        if (!response.ok) {
+          const diagnostic = await response.json().catch(() => null) as { error?: string; code?: string; msg?: string } | null;
+          failures.push(`OKX: HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : diagnostic?.msg ? ` (${diagnostic.code || 'error'}: ${diagnostic.msg})` : ''}`);
+        } else {
+          const payload = await response.json() as { code?: string; msg?: string; data?: unknown[] };
+          if (payload.code === '0' && Array.isArray(payload.data)) {
+            const candles = payload.data.flatMap((row): Candle[] => {
+              if (!Array.isArray(row) || row.length < 5) return [];
+              const epoch = Math.floor(Number(row[0]) / 1000);
+              const open = Number(row[1]), high = Number(row[2]), low = Number(row[3]), close = Number(row[4]);
+              if (!Number.isFinite(epoch) || epoch <= 0 || ![open, high, low, close].every(Number.isFinite) ||
+                  open <= 0 || high <= 0 || low <= 0 || close <= 0 || high < low) return [];
+              return [{ epoch, open, high, low, close, symbol }];
+            });
+            if (candles.length >= 2) return candles.sort((a, b) => a.epoch - b.epoch);
+            failures.push('OKX: fewer than two valid candles');
+          } else {
+            failures.push(`OKX: ${payload.code || 'invalid response'} ${payload.msg || ''}`.trim());
+          }
+        }
+      }
+    } catch (error) {
+      failures.push(`OKX: ${error instanceof Error ? error.message : 'request failed'}`);
+    }
+  } else {
+    failures.push(`OKX: no supported bar mapping for ${timeframe.label}`);
+  }
+
+  throw new Error(`Unable to load ${symbol} ${timeframe.label} candle history. ${failures.join(' | ')}`);
 }
 
 export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Promise<Array<{ epoch: number; price: number }>> {
