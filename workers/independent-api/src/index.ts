@@ -20,6 +20,8 @@ export interface Env {
   GENESIS_ADMIN_TOKEN?: string;
   FINANCIAL_LEDGER_TABLE_ID?: string;
   COMMISSION_EVENTS_TABLE_ID?: string;
+  MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID?: string;
+  MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID?: string;
 }
 
 type AppwriteAccount = {
@@ -1194,7 +1196,7 @@ export default {
       }
     }
 
-    if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions") {
+    if (url.pathname === "/api/finance/ledger" || url.pathname === "/api/finance/commissions" || url.pathname === "/api/finance/payment-orders") {
       const account = await authenticate(request, env);
       if (!account) return json({ error: "unauthorized" }, 401, cors);
       const response = await handleBusinessFinanceRequest(request, env, account.$id);

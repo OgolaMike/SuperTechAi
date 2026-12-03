@@ -101,7 +101,12 @@ for (const [label, condition] of [
   ['member network results are paginated', referrals.includes('method: "limit", values: [100]') && referrals.includes('method: "offset", values: [offset]')],
   ['member network table binding is configured', config.includes('MEMBER_NETWORK_TABLE_ID = "member_network"')],
   ['financial ledger and commission routes require Appwrite identity', worker.includes('handleBusinessFinanceRequest') && worker.includes('const account = await authenticate(request, env)')],
-  ['member financial endpoints remain read-only', businessFinance.includes('request.method !== "GET"') && !businessFinance.includes('method: "POST"')],
+  ['financial history endpoints remain read-only and payment submission is explicitly scoped', businessFinance.includes('request.method !== "GET"') && businessFinance.includes('/api/finance/payment-orders') && businessFinance.includes('request.method !== "POST"') && businessFinance.includes('membershipActivated: false') && businessFinance.includes('commissionsReleased: false')],
+  ['payment submission requires assigned sponsor and team owner', businessFinance.includes('verified_member_network_assignment_required') && businessFinance.includes('sponsor_user_id') && businessFinance.includes('team_owner_id')],
+  ['payment orders bind to company wallet snapshot and TRON USDT TRC20', businessFinance.includes('receiving_address_snapshot: receivingAddress') && businessFinance.includes('network: "TRON"') && businessFinance.includes('token_standard: "TRC20"')],
+  ['payment transaction hashes must be unique 64-character hex values', businessFinance.includes('/^[a-f0-9]{64}$/') && businessFinance.includes('transaction_hash_already_submitted')],
+  ['payment orders are private and audit events are recorded', businessFinance.includes('permissions: []') && businessFinance.includes('createPaymentAudit')],
+  ['membership payment tables are bound in Worker configuration', worker.includes('MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID?: string;') && config.includes('MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID = "membership_payment_orders"') && config.includes('MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID = "membership_payment_audit"')],
   ['Genesis secrets are not committed to Wrangler vars', !/^GENESIS_(ACCOUNT_ID|ADMIN_TOKEN)\\s*=/m.test(config)],
 
   ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],

@@ -261,3 +261,23 @@ export function provisionCompanyOwner(userId: string): Promise<{ ownerCreated: b
     body: JSON.stringify({ userId }),
   });
 }
+
+
+export type MembershipPaymentOrder = {
+  id: string; packageCode: "standard_300" | "automation_500"; amount: number;
+  currency: "USDT"; network: "TRON"; tokenStandard: "TRC20";
+  receivingAddress: string; transactionHash: string; status: string;
+  createdAt: string; submittedAt: string | null;
+};
+export function getMembershipPaymentOrders(): Promise<{ orders: MembershipPaymentOrder[] }> {
+  return authenticatedRequest("/api/finance/payment-orders");
+}
+export function submitMembershipPayment(packageCode: "standard_300" | "automation_500", transactionHash: string): Promise<{
+  submitted: boolean; orderId: string; packageCode: string; amount: number;
+  currency: string; network: string; tokenStandard: string; status: string;
+  auditRecorded: boolean; membershipActivated: false; commissionsReleased: false; message: string;
+}> {
+  return authenticatedRequest("/api/finance/payment-orders", {
+    method: "POST", body: JSON.stringify({ packageCode, transactionHash }),
+  });
+}
