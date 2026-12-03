@@ -24,6 +24,8 @@ export interface Env {
   MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID?: string;
   MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID?: string;
   TRONGRID_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_NEWS_MODEL?: string;
 }
 
 type AppwriteAccount = {
