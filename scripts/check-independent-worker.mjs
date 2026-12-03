@@ -8,6 +8,7 @@ const configPath = path.join(root, 'workers/independent-api/wrangler.toml');
 const companySettingsPath = path.join(root, 'workers/independent-api/src/company-payment-address.ts');
 const referralsPath = path.join(root, 'workers/independent-api/src/referrals.ts');
 const financePath = path.join(root, 'workers/independent-api/src/business-finance.ts');
+const newsIntelligencePath = path.join(root, 'workers/independent-api/src/news-intelligence.ts');
 const worker = fs.readFileSync(workerPath, 'utf8');
 const config = fs.readFileSync(configPath, 'utf8');
 const companySettings = fs.readFileSync(companySettingsPath, 'utf8');
