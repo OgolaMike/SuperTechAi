@@ -3,6 +3,8 @@ import { formatLocalDateTime } from '@/lib/localTime';
 import { AppwriteMembershipAdmin } from '@/components/AppwriteMembershipAdmin';
 import { MembershipPaymentPanel } from '@/components/MembershipPaymentPanel';
 import { MemberReferralsPanel } from '@/components/MemberReferralsPanel';
+import { IndependentFinancePanel } from '@/components/IndependentFinancePanel';
+import { AppwriteNetworkPanel } from '@/components/AppwriteNetworkPanel';
 import { SessionContext } from '@/lib/sessionContext';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { IndependentAssetSelector } from '@/components/IndependentAssetSelector';
@@ -113,7 +115,9 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {view==='admin'&&isAdmin&&<AppwriteMembershipAdmin/>}
       {view==='smart-community'&&<MembershipPaymentPanel/>}
       {view==='referrals'&&<MemberReferralsPanel userId={userId} email={email}/>}
-      {['personal-ai','academy','earnings','finance','marketing','governance','network'].includes(view)&&<section className="mt-8 rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h2 className="text-lg font-semibold">{view.replace(/-/g,' ')}</h2><p className="mt-2 text-sm text-ink-2">This member/business module is being connected separately from the trading engines.</p></section>}
+      {view==='earnings'&&<IndependentFinancePanel/>}
+      {view==='network'&&<AppwriteNetworkPanel/>}
+      {['personal-ai','academy','finance','marketing','governance'].includes(view)&&<section className="mt-8 rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h2 className="text-lg font-semibold">{view.replace(/-/g,' ')}</h2><p className="mt-2 text-sm text-ink-2">This member/business module is being connected separately from the trading engines.</p></section>}
      </div>
     </Suspense>
     <footer className="mt-10 rounded-2xl border border-line/10 bg-surface/[.03] p-5 text-xs leading-relaxed text-ink-2"><p className="font-medium text-ink">Trading involves risk. Past signals do not guarantee future results.</p><p className="mt-1">Signals and tracked ideas are not proof of broker execution.</p></footer>
