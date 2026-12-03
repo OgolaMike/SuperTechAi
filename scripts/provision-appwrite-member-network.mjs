@@ -63,11 +63,31 @@ catch (error) {
     current = await request("/" + encodeURIComponent(tableId));
   }
 }
-if ((current.$permissions || []).length || current.rowSecurity !== true) {
-  throw new Error("Existing member_network table is not private with row security enabled. Refusing to change it automatically.");
-}
-
 const tablePath = "/" + encodeURIComponent(tableId);
+
+if ((current.$permissions || []).length || current.rowSecurity !== true) {
+  // Before enabling row security, prove that existing rows do not carry client permissions.
+  // If any row has permissions, stop for manual review rather than changing its visibility.
+  for (let offset = 0; offset < 10000; offset += 100) {
+    const limitQuery = encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }));
+    const offsetQuery = encodeURIComponent(JSON.stringify({ method: "offset", values: [offset] }));
+    const result = await request(tablePath + "/rows?queries[]=" + limitQuery + "&queries[]=" + offsetQuery);
+    const rows = Array.isArray(result.rows) ? result.rows : [];
+    const exposed = rows.filter(row => Array.isArray(row.$permissions) && row.$permissions.length > 0);
+    if (exposed.length) {
+      throw new Error("Existing member_network rows have row-level permissions. Refusing to enable row security until those rows are reviewed.");
+    }
+    if (rows.length < 100) break;
+    if (offset === 9900) throw new Error("member_network row scan exceeded 10,000 rows; manual security review required.");
+  }
+  await request(tablePath, "PUT", {
+    name: current.name || "Member Network",
+    permissions: [],
+    rowSecurity: true,
+    enabled: true,
+  });
+  current = await request(tablePath);
+}
 const definitions = [
   { key: "row_type", type: "string", size: 16 },
   { key: "user_id", type: "string", size: 36 },
