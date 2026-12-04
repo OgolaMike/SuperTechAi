@@ -73,7 +73,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     if (mode === 'pop') setBurst(true);
     playBubbleSound(mode);
     setExitDirection(direction);
-    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 580 : 220);
+    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 1020 : 220);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -173,10 +173,12 @@ function SignalBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; 
       className={`signal-bubble ${gestures.burst ? 'is-popping' : ''} pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-0.5 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${buy ? 'border-up/80 bg-up/15 text-up shadow-up/40' : 'border-down/80 bg-down/15 text-down shadow-down/40'}`}
       style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
       {gestures.burst && <ConfettiBurst />}
-      {buy ? <ArrowUpRight className="h-7 w-7" strokeWidth={2.6} /> : <ArrowDownRight className="h-7 w-7" strokeWidth={2.6} />}
-      <span className="text-sm font-black tracking-wider">{toast.direction}</span>
-      <span className="text-[10px] font-bold tracking-[0.16em] opacity-85">{toast.kind === 'break-retest' ? 'BREAK & RETEST' : toast.timeframe}</span>
-      <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
+      <span className="bubble-face pointer-events-none relative z-10 flex flex-col items-center justify-center gap-0.5">
+        {buy ? <ArrowUpRight className="h-7 w-7" strokeWidth={2.6} /> : <ArrowDownRight className="h-7 w-7" strokeWidth={2.6} />}
+        <span className="text-sm font-black tracking-wider">{toast.direction}</span>
+        <span className="text-[10px] font-bold tracking-[0.16em] opacity-85">{toast.kind === 'break-retest' ? 'BREAK & RETEST' : toast.timeframe}</span>
+        <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
+      </span>
     </button>
     {open && <SignalDetails toast={toast} onClose={() => setOpen(false)} onDismiss={() => onDismiss(toast.id)} onOpenChart={() => onOpenChart(toast.symbol, toast.granularity, toast.chartTargetId, toast.id.startsWith('super:') ? toast.id.slice(6) : undefined)} />}
   </>;
@@ -195,9 +197,11 @@ function HitBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; ind
       className={`signal-bubble ${gestures.burst ? 'is-popping' : ''} pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-1 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isStop ? 'border-down/80 bg-down/15 text-down shadow-down/40' : 'border-warn/80 bg-warn/15 text-warn shadow-warn/40'}`}
       style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
       {gestures.burst && <ConfettiBurst />}
-      {isStop ? <ShieldAlert className="h-6 w-6" /> : <Target className="h-6 w-6" />}
-      <span className="text-xs font-black tracking-wider">{isStop ? 'STOP' : hitLabel}</span>
-      <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
+      <span className="bubble-face pointer-events-none relative z-10 flex flex-col items-center justify-center gap-1">
+        {isStop ? <ShieldAlert className="h-6 w-6" /> : <Target className="h-6 w-6" />}
+        <span className="text-xs font-black tracking-wider">{isStop ? 'STOP' : hitLabel}</span>
+        <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
+      </span>
     </button>
     {open && <HitDetails toast={toast} onClose={() => setOpen(false)} onDismiss={() => onDismiss(toast.id)} onOpenChart={() => onOpenChart(toast.symbol, toast.granularity, toast.chartTargetId)} />}
   </>;
