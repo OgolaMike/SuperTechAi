@@ -189,7 +189,7 @@ export function NewsIntelligence() {
   }).filter((theme) => theme.mentions > 0).sort((a, b) => b.mentions - a.mentions).slice(0, 3);
 
   return (
-    <main className="mt-8 space-y-6">
+    <main className="news-intelligence mt-6 space-y-7 sm:mt-8 sm:space-y-8">
       <section className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-br from-[#0a172b] via-[#0a1020] to-[#101426] p-5 shadow-[0_20px_70px_-40px_rgba(40,120,255,.5)] sm:p-7">
         <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -206,9 +206,9 @@ export function NewsIntelligence() {
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-ink-3">Reports in feed</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : feed?.articles.length ?? 0}</p></div>
-        <div className="rounded-2xl border border-emerald-400/15 bg-emerald-400/[.035] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Bullish reads</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : bullish}</p></div>
-        <div className="rounded-2xl border border-rose-400/15 bg-rose-400/[.035] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-rose-300">Bearish reads</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : bearish}</p></div>
+        <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4"><p className="text-xs font-bold uppercase tracking-wider text-ink-2">Reports in feed</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : feed?.articles.length ?? 0}</p></div>
+        <div className="rounded-2xl border border-emerald-400/15 bg-emerald-400/[.035] p-4"><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">Bullish reads</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : bullish}</p></div>
+        <div className="rounded-2xl border border-rose-400/15 bg-rose-400/[.035] p-4"><p className="text-xs font-bold uppercase tracking-wider text-rose-300">Bearish reads</p><p className="mt-1 text-2xl font-black text-ink">{loading ? '—' : bearish}</p></div>
       </section>
 
       <section className="rounded-3xl border border-accent/20 bg-surface/[.035] p-4 sm:p-5">
@@ -216,30 +216,30 @@ export function NewsIntelligence() {
           <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Market analysis</p><h2 className="mt-1 text-lg font-bold text-ink">What deserves attention now</h2></div>
           <span className="rounded-full border border-amber-400/25 bg-amber-400/[.06] px-3 py-1.5 text-[10px] font-bold text-amber-300">Directional stance: WAIT</span>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-ink-3">This is an evidence summary of available headlines and scheduled events, not an AI-generated prediction. Headlines alone cannot establish BUY or SELL direction.</p>
-        <div className="mt-3 rounded-xl border border-line/10 bg-surface/[.025] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-ink-3">Live feed briefing</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{feed?.marketSummary ?? (loading ? "Collecting the latest verified headlines and economic releases…" : "No market briefing is available yet.")}</p></div>
+        <p className="mt-2 text-sm leading-relaxed text-ink-2">This is an evidence summary of available headlines and scheduled events, not an AI-generated prediction. Headlines alone cannot establish BUY or SELL direction.</p>
+        <div className="mt-3 rounded-xl border border-line/10 bg-surface/[.025] p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-2">Live feed briefing</p><p className="mt-2 text-sm leading-relaxed text-ink">{feed?.marketSummary ?? (loading ? "Collecting the latest verified headlines and economic releases…" : "No market briefing is available yet.")}</p></div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Headline coverage</p><p className="mt-1 text-xl font-black text-ink">{loading ? '…' : (feed?.articles.length ?? 0)}</p><p className="mt-1 text-[10px] text-ink-3">{feed?.newsSource ?? 'Waiting for feed'}</p></div>
-          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">High-impact events</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.filter((event) => event.impact === 'high' && event.ts * 1000 > clock).length}</p><p className="mt-1 text-[10px] text-ink-3">Upcoming · EAT</p></div>
-          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Calendar coverage</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.length}</p><p className="mt-1 text-[10px] text-ink-3">Scheduled and released events</p></div>
+          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-ink-2">Headline coverage</p><p className="mt-1 text-xl font-black text-ink">{loading ? '…' : (feed?.articles.length ?? 0)}</p><p className="mt-1 text-xs text-ink-2">{feed?.newsSource ?? 'Waiting for feed'}</p></div>
+          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-ink-2">High-impact events</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.filter((event) => event.impact === 'high' && event.ts * 1000 > clock).length}</p><p className="mt-1 text-xs text-ink-2">Upcoming · EAT</p></div>
+          <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-ink-2">Calendar coverage</p><p className="mt-1 text-xl font-black text-ink">{calendarEvents.length}</p><p className="mt-1 text-xs text-ink-2">Scheduled and released events</p></div>
         </div>
         <div className="mt-4">
           <p className="text-xs font-bold text-ink">Headline themes</p>
-          {analysisThemes.length ? <div className="mt-2 grid gap-2 md:grid-cols-3">{analysisThemes.map((theme) => <article key={theme.label} className="rounded-xl border border-line/10 bg-surface/[.025] p-3"><div className="flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-ink">{theme.label}</h3><span className="text-[10px] font-bold text-accent">{theme.mentions} mentions</span></div><p className="mt-2 text-[11px] leading-relaxed text-ink-3">{theme.note} {theme.eventMentions > 0 ? `Calendar evidence: ${theme.eventMentions} matching events.` : 'Based on current headlines.'}</p></article>)}</div> : <p className="mt-2 rounded-xl border border-line/10 bg-surface/[.025] p-3 text-xs text-ink-3">{loading ? 'Collecting headlines for analysis…' : feed?.articles.length ? 'No dominant theme detected in the current headlines.' : feed?.feedError || 'No headlines are available yet. Calendar risk remains visible below.'}</p>}
+          {analysisThemes.length ? <div className="mt-2 grid gap-2 md:grid-cols-3">{analysisThemes.map((theme) => <article key={theme.label} className="rounded-xl border border-line/10 bg-surface/[.025] p-3"><div className="flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-ink">{theme.label}</h3><span className="text-[10px] font-bold text-accent">{theme.mentions} mentions</span></div><p className="mt-2 text-sm leading-relaxed text-ink-2">{theme.note} {theme.eventMentions > 0 ? `Calendar evidence: ${theme.eventMentions} matching events.` : 'Based on current headlines.'}</p></article>)}</div> : <p className="mt-2 rounded-xl border border-line/10 bg-surface/[.025] p-3 text-xs text-ink-3">{loading ? 'Collecting headlines for analysis…' : feed?.articles.length ? 'No dominant theme detected in the current headlines.' : feed?.feedError || 'No headlines are available yet. Calendar risk remains visible below.'}</p>}
         </div>
-        <p className="mt-3 text-[10px] leading-relaxed text-ink-3">Risk control: wait for the actual event result, compare it with consensus, then confirm the market reaction and technical structure before considering a trade.</p>
+        <p className="mt-3 text-sm leading-relaxed text-ink-2">Risk control: wait for the actual event result, compare it with consensus, then confirm the market reaction and technical structure before considering a trade.</p>
       </section>
 
 
       {feed && <section className="rounded-2xl border border-accent/20 bg-accent/[.045] p-4 sm:p-5">
         <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /><p className="text-xs font-bold uppercase tracking-wider text-accent">Market briefing</p><span className={`ml-auto rounded-full border px-2.5 py-1 text-[10px] font-bold ${feed.aiAvailable ? 'border-emerald-400/25 text-emerald-300' : 'border-amber-400/25 text-amber-300'}`}>{feed.aiAvailable ? 'AI analysis' : 'Headline-only mode'}</span></div>
-        <p className="mt-3 text-sm leading-relaxed text-ink">{feed.marketSummary}</p>
+        <p className="mt-3 text-base leading-relaxed text-ink">{feed.marketSummary}</p>
       </section>}
 
       <section className="overflow-hidden rounded-3xl border border-line/15 bg-surface/[.025]">
         <div className="border-b border-line/10 bg-gradient-to-r from-[#0b1930] to-[#101729] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-sky-300"><CalendarDays className="h-4 w-4" /> Economic calendar</p><h2 className="mt-1 text-xl font-bold text-white">Upcoming market-moving events</h2><p className="mt-1 text-xs text-slate-300">Live schedule · Nairobi time (EAT) · Previous, consensus and actual figures</p></div>
+            <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-sky-300"><CalendarDays className="h-4 w-4" /> Economic calendar</p><h2 className="mt-1 text-xl font-bold text-white">Upcoming market-moving events</h2><p className="mt-1 text-sm leading-relaxed text-slate-200">Nairobi time (EAT) · Previous, forecast and actual figures</p></div>
             <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1.5 text-[10px] font-bold text-sky-200">{calendarEvents.length} events loaded</span>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -257,9 +257,42 @@ export function NewsIntelligence() {
         </div>
         {feed?.calendar?.error && <p className="border-b border-amber-400/15 bg-amber-400/[.04] px-4 py-3 text-xs text-amber-200">Calendar temporarily unavailable: {feed.calendar.error}</p>}
         {!feed?.calendar?.error && visibleCalendarEvents.length === 0 && <div className="p-8 text-center"><CalendarDays className="mx-auto h-8 w-8 text-ink-3" /><p className="mt-3 text-sm font-semibold text-ink">{calendarMode === 'upcoming' ? 'No upcoming events in this impact filter' : 'No recent releases in this window'}</p><p className="mt-1 text-xs text-ink-3">The calendar refreshes automatically with News Intelligence.</p></div>}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-            <thead className="bg-[#0b1930] text-[10px] font-bold uppercase tracking-wider text-slate-300">
+        <div className="space-y-3 p-3 md:hidden">
+          {visibleCalendarEvents.map((event) => {
+            const expanded = expandedEventId === event.id;
+            const region = CURRENCY_REGIONS[event.currency] ?? { name: event.currency, flag: '🌐' };
+            const released = event.ts * 1000 <= clock;
+            const guide = eventGuide(event.title);
+            const signal = signalByEvent.get(event.id);
+            return <article key={`mobile-${event.id}`} className="rounded-2xl border border-line/15 bg-surface/[.045] p-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
+                <span className="font-semibold tabular-nums">{calendarTime(event.time)}</span>
+                <span aria-label={region.name}>{region.flag} {event.currency}</span>
+                <span className={'rounded-md border px-2 py-1 text-[11px] font-black uppercase ' + calendarImpactClass(event.impact)}>{event.impact}</span>
+                <span className="ml-auto text-xs font-semibold text-sky-300">{released ? 'Released' : eventCountdown(event.ts, clock)}</span>
+              </div>
+              <button type="button" onClick={() => setExpandedEventId(expanded ? null : event.id)} aria-expanded={expanded} className="mt-3 block w-full text-left">
+                <span className="block text-base font-bold leading-snug text-ink">{event.title}</span>
+                <span className="mt-1 block text-xs text-ink-3">{guide.category}{event.period ? ' · ' + event.period : ''} · {expanded ? 'Hide details' : 'View event details'}</span>
+              </button>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {[['Actual', event.actual || '—'], ['Forecast', event.forecast || '—'], ['Previous', event.previous || '—']].map(([label, value]) => <div key={label} className="min-w-0 rounded-xl bg-surface/[.06] p-2.5"><p className="text-[11px] font-semibold text-ink-3">{label}</p><p className="mt-1 break-words text-sm font-bold tabular-nums text-ink">{value}</p></div>)}
+              </div>
+              {expanded && <div className="mt-3 space-y-3 border-t border-line/10 pt-3">
+                <p className="text-sm leading-relaxed text-ink-2">{guide.description}</p>
+                <div className="grid gap-2">
+                  <div className="rounded-xl bg-rose-400/[.06] p-3"><p className="text-xs font-bold text-rose-300">If higher than expected</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{guide.higher}</p></div>
+                  <div className="rounded-xl bg-emerald-400/[.06] p-3"><p className="text-xs font-bold text-emerald-300">If lower than expected</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{guide.lower}</p></div>
+                </div>
+                {signal && <div className="rounded-xl border border-accent/15 p-3"><p className="text-xs font-bold text-accent">Fundamental context · {signal.bias} · {signal.confidence}</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{signal.explanation}</p><p className="mt-2 text-xs text-amber-200">{signal.caution}</p></div>}
+                <p className="text-xs leading-relaxed text-ink-3">Indicator guide only—not a prediction or trade instruction.</p>
+              </div>}
+            </article>;
+          })}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+            <thead className="bg-[#0b1930] text-xs font-bold uppercase tracking-wider text-slate-200">
               <tr>
                 <th className="px-3 py-3">Time (EAT)</th><th className="px-3 py-3">Currency</th><th className="px-3 py-3">Impact</th><th className="min-w-56 px-3 py-3">Event</th><th className="px-3 py-3">Actual</th><th className="px-3 py-3">Forecast</th><th className="px-3 py-3">Previous</th><th className="px-3 py-3 text-right">Countdown</th>
               </tr>
@@ -274,10 +307,10 @@ export function NewsIntelligence() {
                 const expanded = expandedEventId === event.id;
                 return <React.Fragment key={event.id}>
                   <tr className={expanded ? 'bg-accent/[.035]' : 'bg-transparent hover:bg-surface/[.045]'}>
-                    <td className="whitespace-nowrap px-3 py-3 text-[11px] tabular-nums text-ink-2">{calendarTime(event.time)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-ink-2">{calendarTime(event.time)}</td>
                     <td className="px-3 py-3"><span title={region.name} className="inline-flex items-center gap-1.5 font-bold text-ink"><span>{region.flag}</span>{event.currency}</span></td>
-                    <td className="px-3 py-3"><span className={'rounded-md border px-2 py-1 text-[9px] font-black uppercase ' + calendarImpactClass(event.impact)}>{event.impact}</span></td>
-                    <td className="px-3 py-3"><button type="button" onClick={() => setExpandedEventId(expanded ? null : event.id)} aria-expanded={expanded} className="text-left font-semibold leading-snug text-ink hover:text-accent">{event.title}<span className="mt-1 block text-[9px] font-normal text-ink-3">{guide.category}{event.status === 'tentative' ? ' · Tentative time' : ''}{event.period ? ' · ' + event.period : ''}</span></button></td>
+                    <td className="px-3 py-3"><span className={'rounded-md border px-2 py-1 text-[11px] font-black uppercase ' + calendarImpactClass(event.impact)}>{event.impact}</span></td>
+                    <td className="px-3 py-3"><button type="button" onClick={() => setExpandedEventId(expanded ? null : event.id)} aria-expanded={expanded} className="text-left font-semibold leading-snug text-ink hover:text-accent">{event.title}<span className="mt-1 block text-xs font-normal text-ink-3">{guide.category}{event.status === 'tentative' ? ' · Tentative time' : ''}{event.period ? ' · ' + event.period : ''}</span></button></td>
                     <td className={'whitespace-nowrap px-3 py-3 font-bold tabular-nums ' + (event.actual ? 'text-emerald-300' : 'text-ink-3')}>{event.actual || '—'}</td>
                     <td className="whitespace-nowrap px-3 py-3 tabular-nums text-ink-2">{event.forecast || '—'}</td>
                     <td className="whitespace-nowrap px-3 py-3 tabular-nums text-ink-2">{event.previous || '—'}</td>
@@ -316,7 +349,7 @@ export function NewsIntelligence() {
       </section>
       <section className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Latest reporting</p><h2 className="mt-1 text-xl font-bold text-ink">What the market is talking about</h2></div>
+          <div><p className="text-xs font-bold uppercase tracking-[.2em] text-accent">Latest reporting</p><h2 className="mt-1 text-xl font-bold text-ink">What the market is talking about</h2></div>
           <label className="relative block sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search headlines or assets" className="h-10 w-full rounded-xl border border-line/20 bg-surface/[.04] pl-9 pr-3 text-sm text-ink outline-none focus:border-accent" /></label>
         </div>
         {error && <div className="rounded-2xl border border-rose-400/25 bg-rose-400/[.06] p-4 text-sm text-rose-200"><AlertTriangle className="mr-2 inline h-4 w-4" />{error}<button type="button" onClick={() => void load()} className="ml-2 font-bold underline">Try again</button></div>}
@@ -329,17 +362,17 @@ export function NewsIntelligence() {
             const DirectionIcon = impact === 'bullish' ? ArrowUpRight : impact === 'bearish' ? ArrowDownRight : Activity;
             return <article key={item.id} className="overflow-hidden rounded-2xl border border-line/15 bg-surface/[.035] p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-ink-3"><span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{timeAgo(item.publishedAt)}</span><span>·</span><span>{item.source}</span>{item.country && <><span>·</span><span>{item.country}</span></>}</div>
-              <h3 className="mt-3 text-base font-bold leading-snug text-ink">{item.title}</h3>
+              <h3 className="mt-3 text-lg font-bold leading-snug text-ink">{item.title}</h3>
               <div className="mt-3 flex flex-wrap gap-2"><span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${impactClass(impact)}`}><DirectionIcon className="h-3 w-3" />{impact} impact</span><span className="rounded-full border border-line/15 px-2.5 py-1 text-[10px] font-semibold text-ink-2">{item.analysis.confidence} confidence</span><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${item.analysis.tradingBias === 'BUY' ? 'border-emerald-400/25 text-emerald-300' : item.analysis.tradingBias === 'SELL' ? 'border-rose-400/25 text-rose-300' : 'border-line/15 text-ink-2'}`}>Bias: {item.analysis.tradingBias || 'WAIT'}</span></div>
-              <p className="mt-3 text-sm leading-relaxed text-ink-2">{item.analysis.explanation}</p>
-              {item.analysis.affectedAssets?.length > 0 && <p className="mt-3 text-xs text-ink-3">Potentially affected: <span className="font-semibold text-ink-2">{item.analysis.affectedAssets.join(' · ')}</span></p>}
-              {item.analysis.catalysts?.length > 0 && <ul className="mt-3 space-y-1 text-xs text-ink-3">{item.analysis.catalysts.slice(0,3).map((catalyst) => <li key={catalyst}>• {catalyst}</li>)}</ul>}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/10 pt-3"><p className="max-w-[75%] text-[10px] leading-relaxed text-ink-3">{item.analysis.riskNote}</p><a href={item.url} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-accent/20 px-3 py-2 text-xs font-semibold text-accent hover:bg-accent/[.07]">Read source <ExternalLink className="h-3 w-3" /></a></div>
+              <p className="mt-3 text-base leading-relaxed text-ink-2">{item.analysis.explanation}</p>
+              {item.analysis.affectedAssets?.length > 0 && <p className="mt-3 text-sm text-ink-2">Potentially affected: <span className="font-semibold text-ink-2">{item.analysis.affectedAssets.join(' · ')}</span></p>}
+              {item.analysis.catalysts?.length > 0 && <ul className="mt-3 space-y-2 text-sm text-ink-2">{item.analysis.catalysts.slice(0,3).map((catalyst) => <li key={catalyst}>• {catalyst}</li>)}</ul>}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/10 pt-3"><p className="max-w-[75%] text-xs leading-relaxed text-ink-2">{item.analysis.riskNote}</p><a href={item.url} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-accent/20 px-3 py-2 text-xs font-semibold text-accent hover:bg-accent/[.07]">Read source <ExternalLink className="h-3 w-3" /></a></div>
             </article>;
           })}
         </div>
       </section>
-      <p className="flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/[.035] p-3 text-[11px] leading-relaxed text-ink-3"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />{feed?.disclaimer || 'Market news can be incomplete, delayed or misinterpreted. This feature is informational only and does not execute trades.'}</p>
+      <p className="flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/[.035] p-3 text-sm leading-relaxed text-ink-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />{feed?.disclaimer || 'Market news can be incomplete, delayed or misinterpreted. This feature is informational only and does not execute trades.'}</p>
       {feed?.fetchedAt && <p className="text-right text-[10px] text-ink-3">Updated {new Date(feed.fetchedAt).toLocaleTimeString()} · Public news aggregation</p>}
     </main>
   );
