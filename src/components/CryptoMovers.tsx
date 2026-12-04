@@ -12,11 +12,9 @@ import {
 
 const LEADERBOARD_SIZE = 10;
 
-type Props = {};
-
 type LoadState = { movers: CryptoMover[]; error: string | null; loading: boolean };
 
-export function CryptoMovers(_props: Props) {
+export function CryptoMovers() {
   const [load, setLoad] = useState<LoadState>({ movers: [], error: null, loading: true });
   const [today, setToday] = useState<LoadState & { updatedAt: string | null }>({ movers: [], error: null, loading: true, updatedAt: null });
   const [reloadKey, setReloadKey] = useState(0);
