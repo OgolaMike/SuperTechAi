@@ -102,7 +102,7 @@ function isConfiguredAdmin(account: AppwriteAccount, env: Env): boolean {
 async function isApprovedMember(account: AppwriteAccount, env: Env): Promise<boolean> {
   if (isConfiguredAdmin(account, env)) return true;
   if (!databaseReady(env)) throw new Error("membership_service_not_configured");
-  const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(account.$id)}`;
+  const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(account.$id)}`;
   let response: Response | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
