@@ -309,7 +309,26 @@ export function reviewAdminPaymentOrder(orderId: string, action: "verify" | "rej
 }
 
 
-/** Loads protected news/calendar data using the current Appwrite session JWT. */
-export function fetchNewsIntelligence<T>(topic = "all"): Promise<T> {
-  return authenticatedRequest<T>(`/api/news-intelligence?topic=${encodeURIComponent(topic)}`);
+/** Loads protected news/calendar data through the same-origin Pages Function.
+ * This keeps browser requests on the Appwrite site origin; the Pages Function
+ * forwards only the short-lived Appwrite JWT to the independent Worker.
+ */
+export async function fetchNewsIntelligence<T>(topic = "all"): Promise<T> {
+  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", {
+    method: "POST",
+    body: {},
+  });
+  const response = await fetch("/api/news-intelligence?topic=" + encodeURIComponent(topic), {
+    method: "GET",
+    headers: { Accept: "application/json", Authorization: "Bearer " + jwt.jwt },
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = [payload.detail, payload.message, payload.error].find(
+      (value): value is string => typeof value === "string" && value.trim().length > 0,
+    );
+    throw new Error(message || "News Intelligence could not reach its data service. Please retry.");
+  }
+  return payload as T;
 }

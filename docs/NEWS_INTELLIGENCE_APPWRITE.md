@@ -1,37 +1,44 @@
 # News Intelligence — Appwrite deployment
 
-News Intelligence is part of the Appwrite edition only. The Vite app calls the same-origin Pages Function at `/api/news-intelligence`; it does not call a Supabase function or the Bolt application.
+News Intelligence belongs to the Appwrite edition only. The browser calls the same-origin Cloudflare Pages Function at `/api/news-intelligence`. Pages forwards the short-lived Appwrite JWT to the independent API Worker; the browser never calls a third-party news provider directly, and the long-lived Appwrite session cookie is not forwarded.
 
-## Access and data flow
+## Request and access flow
 
-1. The Pages Function validates the first-party Appwrite session against the configured Appwrite project.
-2. It creates a short-lived Appwrite JWT and checks `/api/membership/status` on the Independent API. Only members whose status is `approved` are allowed to continue.
-3. The function retrieves public headlines from GDELT's public DOC API and the economic calendar from ShowMyTrades' public calendar API (no API key). The calendar includes high, medium and low impact events for USD, EUR, GBP, JPY, AUD, NZD, CAD, CHF and CNY, with UTC release time, previous, forecast, actual, status and schedule-change metadata. The browser never receives the Appwrite session cookie at a third-party news provider.
-4. The calendar displays event times in Africa/Nairobi (EAT), shows upcoming and recently released events, and refreshes on the same five-minute news refresh cycle. The API window includes the previous six hours plus seven days ahead.
-5. When OPENAI_API_KEY is configured, the backend analyzes the latest released events that have both actual and forecast values. It returns BUY / SELL / WAIT fundamental bias, confidence, a short surprise explanation and affected instruments. Events without a published actual or forecast are not given a directional news signal.
-4. When the Cloudflare Pages Function secret `OPENAI_API_KEY` is configured, the backend asks the OpenAI Chat Completions API for a cautious, source-limited explanation and directional assessment. The key is never sent to the browser.
-5. If the AI secret is absent or the AI provider is unavailable, the feed remains available in clearly labelled headline-only mode. It does not invent a BUY or SELL call; its fallback bias is WAIT.
+1. The signed-in client requests a short-lived Appwrite JWT from `/account/jwts`.
+2. The browser calls `https://main.supertechai.pages.dev/api/news-intelligence?topic=all` (same-origin relative URL).
+3. The Pages Function forwards only the Authorization bearer JWT to `https://supertechai-independent-api.mikedavid45.workers.dev/api/news-intelligence`.
+4. The Worker validates the JWT with the configured Appwrite project, then checks `/api/membership/status`. Only approved members and configured admins can access the feed.
+5. The Worker loads the economic calendar and market headlines concurrently. Headline retrieval tries GDELT first and Google News RSS as a backup. Calendar retrieval uses the ShowMyTrades public economic calendar API, with an official BLS Employment Situation/NFP schedule fallback when that source is unavailable or omits the NFP event.
+6. The client shows event times in Africa/Nairobi (EAT), separates upcoming events from released events, and refreshes the feed periodically and on demand.
 
-## Enable AI explanations
+## Data sources
 
-In the Cloudflare dashboard, open the **supertechai** Pages project, then **Settings → Variables and Secrets → Production**. Add `OPENAI_API_KEY` as an encrypted secret and redeploy the Appwrite Pages project. Optionally set `OPENAI_NEWS_MODEL` as a plain-text variable; the default is `gpt-4.1-mini`.
+- **Economic calendar:** [ShowMyTrades Economic Calendar](https://showmytrades.com/tools/economic-calendar) and its documented no-key JSON endpoint: `https://showmytrades.com/api/public/calendar/v1`. It covers USD, EUR, GBP, JPY, AUD, NZD, CAD, CHF and CNY, with UTC timestamps, impact, previous, forecast, actual, schedule status and confidence metadata. The API caches calendar responses for 15 minutes; the app should not poll it more frequently than needed.
+- **NFP schedule fallback:** the official U.S. Bureau of Labor Statistics Employment Situation schedule. Scheduled forecast, previous and actual values remain blank until published; the app must never invent them.
+- **Headlines:** GDELT DOC API, with Google News RSS as a fallback. Headlines are limited to recent results and validated HTTPS article links.
 
-Alternatively, from an authenticated Wrangler session, run:
+## Enable AI explanations (important)
+
+The AI analysis runs inside **the independent Cloudflare Worker**, not inside the Pages Function. Adding `OPENAI_API_KEY` to the Pages project's secrets does not configure the Worker.
+
+Set the key as an encrypted secret on the Worker using an authenticated Wrangler session:
 
 ```sh
-npx wrangler pages secret put OPENAI_API_KEY --project-name supertechai
+npx wrangler secret put OPENAI_API_KEY --config workers/independent-api/wrangler.toml
 ```
 
-Do not place the key in source files, Vite environment variables, client-side configuration, or GitHub commits.
+The Worker already sets `OPENAI_NEWS_MODEL` to `gpt-4.1-mini` in `workers/independent-api/wrangler.toml`. You can change that plain-text model setting there if required. To verify configuration without exposing the key value:
 
-## Economic calendar and released-news signals
+```sh
+npx wrangler secret list --config workers/independent-api/wrangler.toml
+```
 
-The calendar source is ShowMyTrades: https://showmytrades.com/tools/economic-calendar. It provides the nine major currency groups and release fields described above. The UI labels its times as Nairobi time. News signals are fundamental bias only, not chart entries; they contain no entry, stop-loss or take-profit. They require an actual and forecast value and should be confirmed against live price action. The provider's schedule confidence and tentative/moved status are shown to avoid treating uncertain times as confirmed.
+Then deploy the independent Worker using the repository's `Deploy SuperTech AI independent API` workflow. Never place the key in source files, Vite variables, browser code, or GitHub commits.
 
-## News categories
+If the AI secret is absent or OpenAI is unavailable, headlines and calendar data should still load in clearly labelled headline-only mode. The fallback must remain neutral/WAIT and must not fabricate a directional call.
 
-The endpoint supports `all`, `crypto`, `forex`, `macro`, `equities`, and `commodities`. The public feed is limited to the latest 24 hours and 25 validated HTTPS article links per request. The client refreshes on demand and when the category changes.
+## News categories and safety
 
-## Safety
+The endpoint supports `all`, `crypto`, `forex`, `macro`, `equities`, and `commodities`. Calendar signals are fundamental context only, not chart entries. A BUY/SELL label is never an order instruction and must be based only on a released event with both actual and forecast values. Events without verified values remain informational.
 
-News-derived impact is contextual information, not a platform signal or broker instruction. Headlines can be incomplete, stale, misleading, or followed by a price reaction opposite to the apparent narrative. Members should confirm the full source report, live price action, liquidity, and risk. This feature does not create orders, modify stops, or change any existing trading strategy.
+News can be incomplete, stale, misleading, or followed by a price reaction opposite to the apparent narrative. Members should confirm the original source, live price action, liquidity and risk. News Intelligence does not create orders, modify stops, or change any existing trading strategy.

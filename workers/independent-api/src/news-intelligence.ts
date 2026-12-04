@@ -277,28 +277,43 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
   let aiAvailable = false;
   let marketSummary = news.error
     ? "Both public headline feeds are temporarily unavailable. The economic calendar remains available below when its source responds."
-    : `Latest public market headlines are shown below (${news.source}). AI analysis is not configured on this Worker yet; treat reports as context and verify the full source before drawing a conclusion.`;
+    : env.OPENAI_API_KEY
+      ? `Latest public market headlines are shown below (${news.source}). The AI briefing is processing the available evidence; headline-only assessments remain neutral until analysis completes.`
+      : `Latest public market headlines are shown below (${news.source}). AI analysis is not enabled on the independent Worker; treat reports as context and verify the full source before drawing a conclusion.`;
   let calendarSignals: CalendarSignal[] = [];
   let calendarAiAvailable = false;
-  if (env.OPENAI_API_KEY && articles.length) {
-    try {
-      const analysis = await analyzeHeadlines(articles, env.OPENAI_API_KEY, model);
-      const byId = new Map(analysis.articles.map(item => [item.id, item]));
+  if (env.OPENAI_API_KEY) {
+    const [headlineResult, calendarResult] = await Promise.all([
+      (async () => {
+        if (!articles.length) return null;
+        try {
+          return await analyzeHeadlines(articles, env.OPENAI_API_KEY!, model);
+        } catch (error) {
+          console.warn("News headline AI analysis failed:", error instanceof Error ? error.message : "unknown_error");
+          return null;
+        }
+      })(),
+      (async () => {
+        if (!calendar.events.length) return [];
+        try {
+          return await analyzeReleasedEvents(calendar.events, env.OPENAI_API_KEY!, model);
+        } catch (error) {
+          console.warn("Released calendar AI analysis failed:", error instanceof Error ? error.message : "unknown_error");
+          return [];
+        }
+      })(),
+    ]);
+    if (headlineResult) {
+      const byId = new Map(headlineResult.articles.map(item => [item.id, item]));
       for (const article of articles) article.analysis = byId.get(article.id) || safeHeadlineAnalysis(article);
-      marketSummary = analysis.marketSummary;
-      aiAvailable = analysis.articles.length > 0;
-    } catch (error) {
-      console.warn("News headline AI analysis failed:", error instanceof Error ? error.message : "unknown_error");
+      marketSummary = headlineResult.marketSummary;
+      aiAvailable = headlineResult.articles.length > 0;
+    } else {
       for (const article of articles) article.analysis = safeHeadlineAnalysis(article);
+      if (!news.error) marketSummary = "Headlines are live, but the AI briefing is temporarily unavailable. Open the original reports and verify market reaction; no directional call is being made.";
     }
-  }
-  if (env.OPENAI_API_KEY && calendar.events.length) {
-    try {
-      calendarSignals = await analyzeReleasedEvents(calendar.events, env.OPENAI_API_KEY, model);
-      calendarAiAvailable = calendarSignals.length > 0;
-    } catch (error) {
-      console.warn("Released calendar AI analysis failed:", error instanceof Error ? error.message : "unknown_error");
-    }
+    calendarSignals = calendarResult;
+    calendarAiAvailable = calendarSignals.length > 0;
   }
   return json({
     articles,
