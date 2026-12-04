@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
-  Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
+  Megaphone, MoreHorizontal, Repeat2, Users, CreditCard,
   UserRoundPlus, X, Archive, Newspaper, BriefcaseBusiness, Layers3, CalendarDays, Menu,
 } from 'lucide-react';
 
