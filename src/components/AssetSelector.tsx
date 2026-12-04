@@ -38,7 +38,7 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
   };
 
   return (
-    <div ref={ref} className="relative w-full sm:w-auto">
+    <div ref={ref} className="relative w-full sm:w-auto lg:self-end">
       <div className="flex gap-2">
         <button
           type="button"
