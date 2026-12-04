@@ -105,7 +105,7 @@ export function CryptoMovers() {
         {today.movers.length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-2">
             <Leaderboard title="Today's top gainers" tone="up" movers={todayGainers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
-            <Leaderboard title="Today's top losers" tone="down" movers={todayLosers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
+            <Leaderboard title="Today's top losers" tone="down" movers={todayLosers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
           </div>
         ) : (
           <div className="rounded-xl border border-line/10 p-5 text-sm text-ink-2">{today.loading ? "Connecting to Binance market data…" : "Current-day rankings are temporarily unavailable."}</div>
@@ -154,10 +154,10 @@ export function CryptoMovers() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Leaderboard title="Top gainers" tone="up" movers={gainers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
-            <Leaderboard title="Top losers" tone="down" movers={losers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
+            <Leaderboard title="Top gainers" tone="up" movers={gainers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
+            <Leaderboard title="Top losers" tone="down" movers={losers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
           </div>
-          <WatchListTable movers={dayMovers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
+          <WatchListTable movers={dayMovers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
         </>
       )}
 
