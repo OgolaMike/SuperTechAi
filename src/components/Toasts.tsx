@@ -73,7 +73,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     if (mode === 'pop') setBurst(true);
     playBubbleSound(mode);
     setExitDirection(direction);
-    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 280 : 220);
+    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 580 : 220);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -117,22 +117,27 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     }
   };
 
-  const style: React.CSSProperties = exitDirection ? {
-    animationPlayState: exitMode === 'pop' ? 'running' : 'paused',
-    transition: 'transform 220ms ease, opacity 220ms ease',
-    transform: exitDirection === 'up' ? 'translate(-50%, -120vh) scale(.72)' : `translate(calc(-50% + ${exitDirection === 'left' ? '-120vw' : '120vw'}), 0) scale(.72)`,
-    opacity: 0,
-    pointerEvents: 'none',
-    ...(exitMode === 'pop' ? { animation: 'supertech-bubble-pop 180ms cubic-bezier(.16,.84,.32,1) both', transition: 'none' } : {}),
-  } : {};
+  const style: React.CSSProperties = exitDirection
+    ? exitMode === 'pop'
+      // Let the CSS pop keyframes own transform and opacity. Inline values here
+      // would override the keyframes and make the burst disappear instantly.
+      ? { animationPlayState: 'running', transition: 'none', pointerEvents: 'none' }
+      : {
+          animationPlayState: 'paused',
+          transition: 'transform 220ms ease, opacity 220ms ease',
+          transform: exitDirection === 'up' ? 'translate(-50%, -120vh) scale(.72)' : `translate(calc(-50% + ${exitDirection === 'left' ? '-120vw' : '120vw'}), 0) scale(.72)`,
+          opacity: 0,
+          pointerEvents: 'none',
+        }
+    : {};
 
   return { onPointerDown, onPointerUp, onKeyDown, style, exiting: !!exitDirection, burst };
 }
 
 
-const CONFETTI_PARTICLES = Array.from({ length: 18 }, (_, index) => ({
-  x: Math.round(Math.cos((index / 18) * Math.PI * 2) * (42 + (index % 3) * 13)),
-  y: Math.round(Math.sin((index / 18) * Math.PI * 2) * (42 + (index % 3) * 13)),
+const CONFETTI_PARTICLES = Array.from({ length: 24 }, (_, index) => ({
+  x: Math.round(Math.cos((index / 24) * Math.PI * 2) * (56 + (index % 3) * 18)),
+  y: Math.round(Math.sin((index / 24) * Math.PI * 2) * (56 + (index % 3) * 18)),
   rotate: (index * 47) % 220 - 110,
   delay: (index % 4) * 9,
 }));
@@ -158,7 +163,7 @@ function SignalBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; 
   const bubbleSize = Math.min(132, Math.max(104, 88 + displayName.length * 1.4));
   return <>
     <button type="button" aria-label={`Open ${toast.direction} ${toast.timeframe} signal details`} {...gestures}
-      className={`signal-bubble pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-0.5 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${buy ? 'border-up/80 bg-up/15 text-up shadow-up/40' : 'border-down/80 bg-down/15 text-down shadow-down/40'}`}
+      className={`signal-bubble ${gestures.burst ? 'is-popping' : ''} pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-0.5 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${buy ? 'border-up/80 bg-up/15 text-up shadow-up/40' : 'border-down/80 bg-down/15 text-down shadow-down/40'}`}
       style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
       {gestures.burst && <ConfettiBurst />}
       {buy ? <ArrowUpRight className="h-7 w-7" strokeWidth={2.6} /> : <ArrowDownRight className="h-7 w-7" strokeWidth={2.6} />}
@@ -180,7 +185,7 @@ function HitBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; ind
   const bubbleSize = Math.min(132, Math.max(104, 88 + displayName.length * 1.4));
   return <>
     <button type="button" aria-label={`Open ${toast.message} details for ${toast.symbol}`} {...gestures}
-      className={`signal-bubble pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-1 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isStop ? 'border-down/80 bg-down/15 text-down shadow-down/40' : 'border-warn/80 bg-warn/15 text-warn shadow-warn/40'}`}
+      className={`signal-bubble ${gestures.burst ? 'is-popping' : ''} pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-1 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isStop ? 'border-down/80 bg-down/15 text-down shadow-down/40' : 'border-warn/80 bg-warn/15 text-warn shadow-warn/40'}`}
       style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
       {gestures.burst && <ConfettiBurst />}
       {isStop ? <ShieldAlert className="h-6 w-6" /> : <Target className="h-6 w-6" />}
