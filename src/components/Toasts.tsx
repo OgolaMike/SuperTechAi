@@ -59,7 +59,8 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTap = useRef(0);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
-  const [exitDirection, setExitDirection] = useState<'up' | 'left' | 'right' | null>(null);\n  const [exitMode, setExitMode] = useState<'pop' | 'push' | null>(null);
+  const [exitDirection, setExitDirection] = useState<'up' | 'left' | 'right' | null>(null);
+  const [exitMode, setExitMode] = useState<'pop' | 'push' | null>(null);
 
   useEffect(() => () => { if (tapTimer.current) clearTimeout(tapTimer.current); }, []);
 
@@ -67,6 +68,8 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     if (tapTimer.current) clearTimeout(tapTimer.current);
     tapTimer.current = null;
     markBubble(toastId, 'dismissed');
+    setExitMode(mode);
+    playBubbleSound(mode);
     setExitDirection(direction);
     window.setTimeout(() => onDismiss(toastId), 220);
   };
@@ -90,6 +93,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
       tapTimer.current = null;
       lastTap.current = 0;
       markBubble(toastId, 'opened');
+      playBubbleSound('open');
       onOpen();
       return;
     }
@@ -106,6 +110,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
       if (tapTimer.current) clearTimeout(tapTimer.current);
       tapTimer.current = null;
       markBubble(toastId, 'opened');
+      playBubbleSound('open');
       onOpen();
     }
   };
@@ -116,6 +121,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     transform: exitDirection === 'up' ? 'translate(-50%, -120vh) scale(.72)' : `translate(calc(-50% + ${exitDirection === 'left' ? '-120vw' : '120vw'}), 0) scale(.72)`,
     opacity: 0,
     pointerEvents: 'none',
+    ...(exitMode === 'pop' ? { animation: 'supertech-bubble-pop 260ms cubic-bezier(.2,.8,.25,1) both', transition: 'none' } : {}),
   } : {};
 
   return { onPointerDown, onPointerUp, onKeyDown, style, exiting: !!exitDirection };
