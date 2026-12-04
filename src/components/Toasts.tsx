@@ -71,7 +71,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     setExitMode(mode);
     playBubbleSound(mode);
     setExitDirection(direction);
-    window.setTimeout(() => onDismiss(toastId), 220);
+    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 280 : 220);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -116,7 +116,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
   };
 
   const style: React.CSSProperties = exitDirection ? {
-    animationPlayState: 'paused',
+    animationPlayState: exitMode === 'pop' ? 'running' : 'paused',
     transition: 'transform 220ms ease, opacity 220ms ease',
     transform: exitDirection === 'up' ? 'translate(-50%, -120vh) scale(.72)' : `translate(calc(-50% + ${exitDirection === 'left' ? '-120vw' : '120vw'}), 0) scale(.72)`,
     opacity: 0,
