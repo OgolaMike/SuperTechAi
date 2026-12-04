@@ -30,7 +30,7 @@ function isSignalRecordRow(value: unknown): value is SignalRecordRow {
   const row = value as Partial<SignalRecordRow>;
   const official = TIMEFRAMES.find(timeframe => timeframe.label === row.timeframe);
   return typeof row.signal_key === 'string' && typeof row.symbol === 'string' &&
-    typeof row.asset_name === 'string' && Boolean(official && official.granularity === row.granularity) &&
+    typeof row.asset_name === 'string' && Boolean(official && official.granularity === row.granularity && official.granularity >= 900) &&
     (row.direction === 'BUY' || row.direction === 'SELL') &&
     typeof row.signal_epoch === 'number' && Number.isFinite(row.signal_epoch) &&
     ['Open', 'TP1', 'TP2', 'TP3', 'Stopped'].includes(String(row.status)) &&
@@ -46,20 +46,21 @@ async function syncRowsInBatches(rows: SignalRecordRow[]): Promise<void> {
 
 function cacheRows(rows: SignalRecordRow[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(
-    [...new Map(rows.map(row => [row.signal_key, row])).values()]
+    [...new Map(rows.filter(row => row.granularity >= 900).map(row => [row.signal_key, row])).values()]
       .sort((a, b) => b.signal_epoch - a.signal_epoch)
       .slice(0, RECORD_LIMIT),
   ));
 }
 
 export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
-  const byKey = new Map(readRows().map(row => [row.signal_key, row]));
-  rows.forEach(row => byKey.set(row.signal_key, row));
+  const eligibleRows = rows.filter(row => row.granularity >= 900);
+  const byKey = new Map(readRows().filter(row => row.granularity >= 900).map(row => [row.signal_key, row]));
+  eligibleRows.forEach(row => byKey.set(row.signal_key, row));
   const merged = [...byKey.values()].sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
   cacheRows(merged);
   // Keep the local cache available offline, but propagate remote failures so the
   // trading terminal can clearly show that cross-device sync is not complete.
-  if (rows.length) await syncRowsInBatches(rows);
+  if (eligibleRows.length) await syncRowsInBatches(eligibleRows);
 }
 
 export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
