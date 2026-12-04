@@ -12,7 +12,7 @@ type NavItem = { id: View; label: string; mobileLabel?: string; icon: typeof Lay
 
 const PRIMARY: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-  { id: 'super', label: 'Portfolio', icon: Sparkles },
+  { id: 'super', label: 'Super Signals', icon: Sparkles },
   { id: 'crypto', label: 'Crypto Market', mobileLabel: 'Crypto', icon: BarChart3 },
   { id: 'deriv-market', label: 'Deriv Market', mobileLabel: 'Deriv', icon: Activity },
   { id: 'analysis', label: 'Analysis', mobileLabel: 'Analysis', icon: ScanSearch },
@@ -113,7 +113,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
           {([
             { id: 'dashboard' as View, label: 'Home', icon: LayoutDashboard, active: view === 'dashboard' },
-            { id: 'super' as View, label: 'Portfolio', icon: Sparkles, active: view === 'super' },
+            { id: 'super' as View, label: 'Super Signals', icon: Sparkles, active: view === 'super' },
             { id: 'crypto' as View, label: 'Crypto', icon: BarChart3, active: view === 'crypto' },
             { id: 'deriv-market' as View, label: 'Deriv', icon: Activity, active: view === 'deriv-market' },
           ]).map(({ id, label, icon: Icon, active }) => (
