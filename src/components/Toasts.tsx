@@ -135,12 +135,18 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
 }
 
 
-const CONFETTI_PARTICLES = Array.from({ length: 32 }, (_, index) => ({
-  x: Math.round(Math.cos((index / 32) * Math.PI * 2) * (76 + (index % 4) * 13)),
-  y: Math.round(Math.sin((index / 32) * Math.PI * 2) * (76 + (index % 4) * 13)),
-  rotate: (index * 47) % 220 - 110,
-  delay: (index % 4) * 6,
-}));
+const CONFETTI_COLORS = ['#F5C451', '#32D7F4', '#35E6A2', '#FF6B9D', '#A78BFA', '#FFFFFF'];
+const CONFETTI_PARTICLES = Array.from({ length: 48 }, (_, index) => {
+  const angle = (index / 48) * Math.PI * 2;
+  const radius = 105 + (index % 5) * 14;
+  return {
+    x: Math.round(Math.cos(angle) * radius),
+    y: Math.round(Math.sin(angle) * radius),
+    rotate: (index * 47) % 360 - 180,
+    delay: (index % 6) * 9,
+    color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+  };
+});
 
 function ConfettiBurst() {
   return <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-visible">
@@ -149,6 +155,7 @@ function ConfettiBurst() {
         '--confetti-x': `${particle.x}px`,
         '--confetti-y': `${particle.y}px`,
         '--confetti-rotate': `${particle.rotate}deg`,
+        '--confetti-color': particle.color,
         animationDelay: `${particle.delay}ms`,
       } as React.CSSProperties} />
     ))}
