@@ -16,9 +16,10 @@ type Props = {
   aiModel?: SignalLearningModel;
   confluenceCount?: number;
   unifiedOnly?: boolean;
+  showChart?: boolean;
 };
 
-export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false }: Props) {
+export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
   // Keep this timeframe's own signal and price levels visible. In unified mode
   // these are contextual levels, not additional dashboard trade instructions.
@@ -39,7 +40,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
         : 'border-line/20 bg-surface/[0.04] text-ink-2';
 
   return (
-    <div role={signal ? 'group' : undefined} tabIndex={signal ? 0 : undefined} onClick={(event) => { if (signal && !(event.target as HTMLElement).closest('button')) setChartOpen(true); }} onKeyDown={(event) => { if (signal && !(event.target as HTMLElement).closest('button') && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setChartOpen(true); } }} aria-label={signal ? `Open live ${asset.fullName} ${tf.label} ${signal.direction} signal chart` : undefined} className={`hud-panel flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border bg-surface/[0.03] p-4 transition-all duration-300 hover:bg-surface/[0.05] sm:p-5 ${signal ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2' : ''} ${
+    <div role={signal ? 'group' : undefined} tabIndex={signal ? 0 : undefined} onClick={(event) => { if (showChart && signal && !(event.target as HTMLElement).closest('button')) setChartOpen(true); }} onKeyDown={(event) => { if (showChart && signal && !(event.target as HTMLElement).closest('button') && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setChartOpen(true); } }} aria-label={showChart && signal ? `Open live ${asset.fullName} ${tf.label} ${signal.direction} signal chart` : undefined} className={`hud-panel flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border bg-surface/[0.03] p-4 transition-all duration-300 hover:bg-surface/[0.05] sm:p-5 ${showChart && signal ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2' : ''} ${
       isBuy ? 'border-up/30' : isSell ? 'border-down/30' : 'border-line/10'
     }`}>
       <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -51,7 +52,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
             <span className="text-lg font-semibold text-ink">{tf.label}</span>
             <span className="break-words whitespace-normal text-xs uppercase tracking-wider text-ink-3">{tf.role}</span>
           </div>
-          {signal && <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent/100">{unifiedOnly ? 'This timeframe’s own entry, stop and targets · tap for chart' : 'Tap anywhere to open live chart'}</p>}
+          {signal && showChart && <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent/100">{unifiedOnly ? 'This timeframe’s own entry, stop and targets · tap for chart' : 'Tap anywhere to open live chart'}</p>}
         </div>
         {signal && (
           <span className={`max-w-full whitespace-normal break-words rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-relaxed sm:px-3 sm:text-xs ${statusTone(signal.outcome.status)}`}>
@@ -90,7 +91,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
           <LevelList rows={buildRows(signal)} digits={asset.digits} />
-          <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />
+          {showChart && <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />}
 
           {signal.outcome.tp3Epoch != null && (
             <div className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
@@ -122,7 +123,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
         <Clock className="h-3.5 w-3.5 flex-shrink-0 text-ink-3" />
         <span>Last update: {formatDateTime(tf.updatedEpoch)}</span>
       </div>
-      {chartOpen && signal && createPortal((
+      {showChart && chartOpen && signal && createPortal((
         <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#050914]/95 p-3 backdrop-blur-md sm:p-6" onClick={(event) => event.stopPropagation()}>
           <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0c1423] p-4 text-white shadow-2xl">
