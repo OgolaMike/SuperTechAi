@@ -3,7 +3,7 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive, Newspaper, BriefcaseBusiness, Layers3, CalendarDays, Menu,
+  UserRoundPlus, X, Archive, Newspaper, Layers3, Menu,
 } from 'lucide-react';
 
 export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
@@ -29,7 +29,7 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { id: 'news', label: 'News & Economic Calendar', icon: Newspaper },
   ] },
   { title: 'Signals & strategies', items: [
-    { id: 'strategies', label: 'Trading Strategies', icon: BarChart3 },
+    { id: 'strategies', label: 'Trading Strategies', icon: Layers3 },
     { id: 'break-retest', label: 'Break & Retest', icon: Repeat2 },
     { id: 'five-minute', label: 'Momentum Strategy', icon: Activity },
     { id: 'orders', label: 'Pending Orders', icon: ListOrdered },
@@ -40,7 +40,7 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   ] },
   { title: 'Automation & connections', items: [
     { id: 'binance', label: 'Automated Trading', icon: Bot },
-    { id: 'connections', label: 'Connect Deriv Account', icon: Cable },
+    { id: 'connections', label: 'Connect Deriv Account', icon: Link2 },
     { id: 'ctrader', label: 'Connect cTrader', icon: Cable },
     { id: 'mt5', label: 'Connect MetaTrader 5', icon: Cable },
     { id: 'okx', label: 'OKX Futures', icon: Activity },
