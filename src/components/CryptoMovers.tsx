@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatLocalTime } from '@/lib/localTime';
-import { CryptoMoverAnalysis } from '@/components/CryptoMoverAnalysis';
-import { MAX_MONITORED_ASSETS } from '@/lib/sma';
-import type { SignalLearningModel } from '@/lib/aiLearning';
 import { Coins, Loader2, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   fetchCryptoMovers,
@@ -15,11 +12,11 @@ import {
 
 const LEADERBOARD_SIZE = 10;
 
-type Props = { selectedSymbols: string[]; onMonitorAsset: (symbol: string) => void; aiModel: SignalLearningModel };
+type Props = { selectedSymbols: string[]; onMonitorAsset: (symbol: string) => void };
 
 type LoadState = { movers: CryptoMover[]; error: string | null; loading: boolean };
 
-export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props) {
+export function CryptoMovers({ selectedSymbols, onMonitorAsset }: Props) {
   const [load, setLoad] = useState<LoadState>({ movers: [], error: null, loading: true });
   const [today, setToday] = useState<LoadState & { updatedAt: string | null }>({ movers: [], error: null, loading: true, updatedAt: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -73,13 +70,6 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
 
   const todayGainers = useMemo(() => [...today.movers].sort((a, b) => b.changePct - a.changePct).slice(0, LEADERBOARD_SIZE), [today.movers]);
   const todayLosers = useMemo(() => [...today.movers].sort((a, b) => a.changePct - b.changePct).slice(0, LEADERBOARD_SIZE), [today.movers]);
-  const selectedMover = today.movers.find((mover) => mover.symbol === selectedSymbol) ?? dayMovers.find((mover) => mover.symbol === selectedSymbol) ?? todayGainers[0] ?? todayLosers[0] ?? gainers[0] ?? losers[0] ?? null;
-
-  useEffect(() => {
-    if (!selectedMover) { setSelectedSymbol(null); return; }
-    if (![...dayMovers, ...today.movers].some((mover) => mover.symbol === selectedSymbol)) setSelectedSymbol(selectedMover.symbol);
-  }, [selectedMover, selectedSymbol, dayMovers, today.movers]);
-
   return (
     <section className="mt-8 flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -100,8 +90,7 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
         </button>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.5fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6">
       <div className="rounded-2xl border border-accent/25 bg-accent/[0.04] p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -117,7 +106,7 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
         {today.error && <p className="mb-3 text-xs text-down">Live rankings could not refresh: {today.error}. Showing the last successful update where available.</p>}
         {today.movers.length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-2">
-            <Leaderboard title="Today's top gainers" tone="up" movers={todayGainers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
+            <Leaderboard title="Today's top gainers" tone="up" movers={todayGainers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
             <Leaderboard title="Today's top losers" tone="down" movers={todayLosers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
           </div>
         ) : (
@@ -176,25 +165,6 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
 
         </div>
 
-        <aside className="min-w-0 lg:sticky lg:top-4">
-          {selectedMover ? (
-            <CryptoMoverAnalysis
-              key={selectedMover.symbol}
-              symbol={selectedMover.symbol}
-              name={selectedMover.base}
-              changePct={selectedMover.changePct}
-              close={selectedMover.close}
-              isMonitored={selectedSymbols.includes(selectedMover.symbol)}
-              canMonitor={selectedSymbols.length < MAX_MONITORED_ASSETS}
-              onMonitor={() => onMonitorAsset(selectedMover.symbol)}
-              aiModel={aiModel}
-            />
-          ) : (
-            <div className="flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-line/20 bg-surface/[0.02] p-6 text-center text-sm text-ink-3">
-              Select a ranked crypto asset to open its live chart and analysis here.
-            </div>
-          )}
-        </aside>
       </div>
     </section>
   );
