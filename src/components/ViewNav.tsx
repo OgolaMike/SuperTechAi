@@ -12,7 +12,7 @@ type NavItem = { id: View; label: string; mobileLabel?: string; icon: typeof Lay
 
 const PRIMARY: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-  { id: 'super', label: 'Super Signals', icon: Sparkles },
+  { id: 'super', label: 'Portfolio', icon: BriefcaseBusiness },
   { id: 'crypto', label: 'Crypto Market', mobileLabel: 'Crypto', icon: BarChart3 },
   { id: 'deriv-market', label: 'Deriv Market', mobileLabel: 'Deriv', icon: Activity },
   { id: 'analysis', label: 'Analysis', mobileLabel: 'Analysis', icon: ScanSearch },
@@ -112,8 +112,8 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
           {([
             { id: 'dashboard' as View, label: 'Home', icon: LayoutDashboard, active: view === 'dashboard' },
-            { id: 'records' as View, label: 'Signals', icon: BriefcaseBusiness, active: view === 'records' },
-            { id: 'strategies' as View, label: 'Systems', icon: Layers3, active: view === 'strategies' || ['super', 'break-retest', 'five-minute', 'orders', 'options'].includes(view) },
+            { id: 'super' as View, label: 'Portfolio', icon: BriefcaseBusiness, active: view === 'super' },
+            { id: 'strategies' as View, label: 'Systems', icon: Layers3, active: view === 'strategies' || ['break-retest', 'five-minute', 'orders', 'options'].includes(view) },
             { id: 'news' as View, label: 'Calendar', icon: CalendarDays, active: view === 'news' },
           ]).map(({ id, label, icon: Icon, active }) => (
             <button key={id} type="button" onClick={() => choose(id)} aria-current={active ? 'page' : undefined}
