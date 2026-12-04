@@ -611,4 +611,90 @@ body, #root { touch-action: pan-y pinch-zoom; }
   10% { opacity: 1; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y))) rotate(var(--confetti-rotate)) scale(.12); }
 }
+
+/* Water-like membrane rupture first, then a generous full-spectrum confetti explosion. */
+.signal-bubble.is-popping .bubble-face {
+  animation: supertech-bubble-water-pop 610ms cubic-bezier(.16,.78,.24,1) both !important;
+}
+.signal-bubble.is-popping .supertech-water-burst {
+  z-index: 22;
+}
+.signal-bubble.is-popping .supertech-water-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  width: 72%;
+  height: 72%;
+  border: 3px solid rgb(190 245 255 / .95);
+  border-radius: 50%;
+  opacity: 0;
+  box-shadow: 0 0 12px rgb(125 230 255 / .9), inset 0 0 14px rgb(255 255 255 / .6);
+  animation: supertech-water-ring-break 570ms cubic-bezier(.12,.72,.2,1) both;
+}
+.signal-bubble.is-popping .supertech-water-ring-two {
+  border-width: 2px;
+  border-color: rgb(255 255 255 / .9);
+  animation-delay: 70ms;
+}
+.supertech-water-drop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--water-size);
+  height: calc(var(--water-size) * 1.45);
+  border-radius: 70% 30% 65% 35%;
+  opacity: 0;
+  background: radial-gradient(circle at 30% 25%, #fff 0 12%, #b9f5ff 24%, #45cfff 68%, #1688d8 100%);
+  box-shadow: 0 0 10px rgb(90 210 255 / .9);
+  animation: supertech-water-drop-scatter 570ms cubic-bezier(.12,.72,.2,1) both;
+  animation-delay: var(--water-delay);
+}
+.signal-bubble.is-popping .supertech-bubble-confetti {
+  z-index: 30;
+  opacity: 1;
+  animation: supertech-rainbow-confetti-burst 1120ms cubic-bezier(.12,.72,.18,1) both !important;
+}
+.supertech-bubble-confetti {
+  width: 8px;
+  height: 13px;
+  border-radius: 2px;
+  box-shadow: 0 0 11px var(--confetti-color), 0 0 2px #fff;
+}
+.supertech-bubble-confetti:nth-child(4n) { width: 7px; height: 7px; border-radius: 50%; }
+.supertech-bubble-confetti:nth-child(4n + 1) { width: 5px; height: 15px; border-radius: 1px; }
+.supertech-bubble-confetti:nth-child(4n + 2) { width: 10px; height: 6px; border-radius: 2px; }
+@keyframes supertech-bubble-water-pop {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1) saturate(1.2); }
+  24% { opacity: 1; transform: scale(1.2, .88); filter: brightness(1.9) saturate(1.8); }
+  42% { opacity: .96; transform: scale(1.08, 1.12); filter: brightness(1.7) saturate(1.5); }
+  66% { opacity: .72; transform: scale(.62); filter: brightness(1.35) blur(1px); }
+  100% { opacity: 0; transform: scale(.08); filter: blur(5px); }
+}
+@keyframes supertech-water-ring-break {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.45); }
+  20% { opacity: .95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.15, 1.72); }
+}
+@keyframes supertech-water-drop-scatter {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.25) rotate(0deg); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--water-x)), calc(-50% + var(--water-y))) scale(.18) rotate(150deg); }
+}
+@keyframes supertech-rainbow-confetti-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(0deg); }
+  12% { opacity: 1; }
+  62% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y))) rotate(var(--confetti-rotate)) scale(.72); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-bubble.is-popping .bubble-face,
+  .signal-bubble.is-popping .supertech-water-ring,
+  .signal-bubble.is-popping .supertech-water-drop,
+  .signal-bubble.is-popping .supertech-bubble-confetti {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+
 /* The burst is essential feedback, so retain its visible motion even when reduced motion is preferred. */
