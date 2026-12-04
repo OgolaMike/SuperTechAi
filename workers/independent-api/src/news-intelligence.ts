@@ -224,7 +224,7 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
       }
       if (!events.length) throw new Error("Calendar provider returned no events in a recognised format.");
       return { events: events.sort((a,b) => a.ts-b.ts).slice(0,250), fetchedAt: String(payload.generated_at ?? payload.updated_at ?? new Date().toISOString()), error: null as string | null };
-    } catch (e) { return { events: [] as CalendarEvent[], fetchedAt: null, error: e instanceof Error ? e.message : "Economic calendar is temporarily unavailable." }; }
+    } catch (e) {\n      const officialNfp = await fetchOfficialNfpSchedule();\n      return { events: officialNfp ? [officialNfp] : [] as CalendarEvent[], fetchedAt: officialNfp ? new Date().toISOString() : null, error: officialNfp ? null : (e instanceof Error ? e.message : "Economic calendar is temporarily unavailable.") };\n    }
   })();
   const newsPromise = (async () => {
     const target = new URL("https://api.gdeltproject.org/api/v2/doc/doc");
