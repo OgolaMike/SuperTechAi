@@ -3,7 +3,7 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive, Newspaper,
+  UserRoundPlus, X, Archive, Newspaper, BriefcaseBusiness, Layers3, CalendarDays, Menu,
 } from 'lucide-react';
 
 export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
@@ -109,38 +109,48 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
       </nav>
 
       <nav className="fixed inset-x-0 bottom-0 z-[60] border-t border-line/15 bg-canvas/95 px-2 pb-[max(env(safe-area-inset-bottom),0.45rem)] pt-2 shadow-[0_-12px_36px_rgba(0,0,0,0.18)] backdrop-blur-xl lg:hidden" aria-label="Main navigation">
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-x-1 gap-y-1.5">
-          {PRIMARY.map(({ id, label, mobileLabel, icon: Icon }) => (
-            <button key={id} type="button" onClick={() => choose(id)} aria-current={primaryActive(id) ? 'page' : undefined}
-              className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors ${primaryActive(id) ? 'text-accent' : 'text-ink-3'}`}>
-              <span className={`flex h-7 w-full items-center justify-center rounded-xl ${primaryActive(id) ? 'bg-accent/10' : ''}`}><Icon className="h-[19px] w-[19px]" /></span>
-              <span className="flex min-h-[2rem] w-full items-center justify-center whitespace-normal break-words px-0.5 text-center text-[10px] leading-tight">{mobileLabel ?? label}</span>
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
+          {([
+            { id: 'dashboard' as View, label: 'Home', icon: LayoutDashboard, active: view === 'dashboard' },
+            { id: 'records' as View, label: 'Portfolio', icon: BriefcaseBusiness, active: view === 'records' },
+            { id: 'strategies' as View, label: 'Systems', icon: Layers3, active: view === 'strategies' || ['super', 'break-retest', 'five-minute', 'orders', 'options'].includes(view) },
+            { id: 'news' as View, label: 'Calendar', icon: CalendarDays, active: view === 'news' },
+          ]).map(({ id, label, icon: Icon, active }) => (
+            <button key={id} type="button" onClick={() => choose(id)} aria-current={active ? 'page' : undefined}
+              className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors ${active ? 'text-accent' : 'text-ink-3'}`}>
+              <span className={`flex h-7 w-full items-center justify-center rounded-xl ${active ? 'bg-accent/10' : ''}`}><Icon className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
+              <span className="flex min-h-5 items-center justify-center whitespace-nowrap text-center text-[10px] leading-tight">{label}</span>
             </button>
           ))}
           <button type="button" onClick={() => setMoreOpen((open) => !open)} aria-expanded={moreOpen}
-            className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold ${isMoreActive || moreOpen ? 'text-accent' : 'text-ink-3'}`}>
-            <span className={`flex h-7 w-full items-center justify-center rounded-xl ${isMoreActive || moreOpen ? 'bg-accent/10' : ''}`}><MoreHorizontal className="h-[19px] w-[19px]" /></span>
-            <span className="flex min-h-[2rem] w-full items-center justify-center text-center text-[10px] leading-tight">Services</span>
+            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold ${isMoreActive || moreOpen ? 'text-accent' : 'text-ink-3'}`}>
+            <span className={`flex h-7 w-full items-center justify-center rounded-xl ${isMoreActive || moreOpen ? 'bg-accent/10' : ''}`}><Menu className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
+            <span className="flex min-h-5 items-center justify-center text-center text-[10px] leading-tight">Menu</span>
           </button>
         </div>
-        {moreOpen && <div className="absolute inset-x-3 bottom-full mb-2 max-h-[65vh] overflow-y-auto rounded-2xl border border-line/15 bg-canvas p-4 shadow-2xl">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm font-semibold text-ink">Explore all services</p>
-            <button type="button" onClick={() => setMoreOpen(false)} aria-label="Close services" className="rounded-lg p-1.5 text-ink-2 hover:bg-surface/[0.08]"><X className="h-4 w-4" /></button>
-          </div>
-          {MORE_GROUPS.map((group) => {
-            const items = group.items.filter((item) => !item.adminOnly || isAdmin);
-            return items.length ? <div key={group.title} className="mb-4 last:mb-0">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-3">{group.title}</p>
-              <div className="grid grid-cols-2 gap-2">{items.map(({ id, label: itemLabel, icon: ItemIcon }) => (
-                <button key={id} type="button" onClick={() => choose(id)} className={`flex min-h-12 items-center gap-2 rounded-xl border border-line/10 px-3 py-2 text-left text-xs font-medium ${view === id ? 'bg-surface/[0.12] text-ink' : 'bg-surface/[0.035] text-ink-2'}`}>
-                  <ItemIcon className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words leading-snug">{itemLabel}</span>
-                </button>
-              ))}</div>
-            </div> : null;
-          })}
-        </div>}
       </nav>
+      {moreOpen && <section className="fixed inset-x-0 top-0 bottom-[calc(4.65rem+env(safe-area-inset-bottom))] z-[55] overflow-y-auto border-b border-line/15 bg-canvas px-5 pb-6 pt-[max(env(safe-area-inset-top),1.25rem)] shadow-2xl lg:hidden" aria-label="All SuperTech AI sections">
+        <div className="mb-6 flex items-center justify-between gap-3 border-b border-line/15 pb-4">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-accent">SuperTech AI</p><h2 className="mt-1 text-xl font-semibold text-ink">Explore</h2><p className="mt-1 text-xs text-ink-3">Every tool, clearly organised in one place</p></div>
+          <button type="button" onClick={() => setMoreOpen(false)} aria-label="Close menu" className="rounded-full border border-line/15 p-2.5 text-ink-2 hover:bg-surface/[.08]"><X className="h-5 w-5"/></button>
+        </div>
+        {MORE_GROUPS.map((group) => {
+          const items = group.items.filter((item) => !item.adminOnly || isAdmin);
+          return items.length ? <div key={group.title} className="mb-6 last:mb-0">
+            <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[.18em] text-ink-3">{group.title}</p>
+            <div className="divide-y divide-line/10 border-y border-line/10">
+              {items.map(({ id, label: itemLabel, icon: ItemIcon }) => (
+                <button key={id} type="button" onClick={() => choose(id)} aria-current={view === id ? 'page' : undefined}
+                  className={`flex min-h-[54px] w-full items-center gap-4 px-1 py-3 text-left transition-colors ${view === id ? 'text-accent' : 'text-ink hover:text-accent'}`}>
+                  <ItemIcon className="h-5 w-5 shrink-0 opacity-80" strokeWidth={1.8}/>
+                  <span className="min-w-0 flex-1 text-[15px] leading-snug">{itemLabel}</span>
+                  <span className="text-ink-3">›</span>
+                </button>
+              ))}
+            </div>
+          </div> : null;
+        })}
+      </section>}
     </>
   );
 }
