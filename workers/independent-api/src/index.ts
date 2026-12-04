@@ -102,12 +102,26 @@ function isConfiguredAdmin(account: AppwriteAccount, env: Env): boolean {
 async function isApprovedMember(account: AppwriteAccount, env: Env): Promise<boolean> {
   if (isConfiguredAdmin(account, env)) return true;
   if (!databaseReady(env)) throw new Error("membership_service_not_configured");
-  const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(account.$id)}`;
-  const response = await fetch(profileUrl, {
-    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
-  });
-  if (response.status === 404) return false;
-  if (!response.ok) throw new Error("membership_status_unavailable");
+  const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(account.$id)}`;
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      response = await fetch(profileUrl, {
+        headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
+        cache: "no-store",
+      });
+    } catch {
+      if (attempt === 2) throw new Error("membership_status_network_error");
+      await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
+      continue;
+    }
+    if (response.status === 404) return false;
+    if (response.ok) break;
+    if (response.status !== 429 && response.status < 500) throw new Error(`membership_status_http_${response.status}`);
+    if (attempt === 2) throw new Error(`membership_status_http_${response.status}`);
+    await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
+  }
+  if (!response?.ok) throw new Error("membership_status_unavailable");
   const profile = await response.json() as { user_id?: string; onboarding_status?: string };
   return profile.user_id === account.$id && profile.onboarding_status === "approved";
 }
@@ -1239,8 +1253,12 @@ export default {
         if (!(await isApprovedMember(account, env))) {
           return json({ error: "membership_approval_required" }, 403, cors);
         }
-      } catch {
-        return json({ error: "membership_verification_unavailable" }, 503, cors);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "membership_status_unavailable";
+        const safeDetail = /^(membership_service_not_configured|membership_status_network_error|membership_status_http_\d{3}|membership_status_unavailable)$/.test(detail)
+          ? detail
+          : "membership_status_unavailable";
+        return json({ error: "membership_verification_unavailable", detail: safeDetail }, 503, cors);
       }
       const response = await handleReferralRequest(request, env, account);
       if (response) return withCors(response, cors);
