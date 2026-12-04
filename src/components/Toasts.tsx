@@ -20,20 +20,58 @@ export function Toasts({ toasts, onDismiss, onOpenChart }: Props) {
 }
 
 
+
+type BubbleSound = 'pop' | 'open' | 'push';
+
+function playBubbleSound(kind: BubbleSound) {
+  try {
+    const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const now = context.currentTime;
+    const makeTone = (frequency: number, endFrequency: number, start: number, duration: number, wave: OscillatorType, volume: number) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = wave;
+      oscillator.frequency.setValueAtTime(frequency, now + start);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), now + start + duration);
+      gain.gain.setValueAtTime(0.0001, now + start);
+      gain.gain.exponentialRampToValueAtTime(volume, now + start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(now + start);
+      oscillator.stop(now + start + duration + 0.02);
+    };
+    if (kind === 'pop') makeTone(520, 115, 0, 0.14, 'sine', 0.18);
+    else if (kind === 'open') {
+      makeTone(520, 690, 0, 0.12, 'triangle', 0.12);
+      makeTone(760, 980, 0.095, 0.15, 'sine', 0.1);
+    } else makeTone(260, 95, 0, 0.11, 'triangle', 0.075);
+    window.setTimeout(() => { void context.close().catch(() => undefined); }, 500);
+    if (context.state === 'suspended') void context.resume();
+  } catch {
+    // Audio is an enhancement; gestures and visual feedback still work when audio is unavailable.
+  }
+}
+
 function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onOpen: () => void) {
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTap = useRef(0);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const [exitDirection, setExitDirection] = useState<'up' | 'left' | 'right' | null>(null);
+  const [exitMode, setExitMode] = useState<'pop' | 'push' | null>(null);
 
   useEffect(() => () => { if (tapTimer.current) clearTimeout(tapTimer.current); }, []);
 
-  const dismiss = (direction: 'up' | 'left' | 'right') => {
+  const dismiss = (direction: 'up' | 'left' | 'right', mode: 'pop' | 'push' = 'push') => {
     if (tapTimer.current) clearTimeout(tapTimer.current);
     tapTimer.current = null;
     markBubble(toastId, 'dismissed');
+    setExitMode(mode);
+    playBubbleSound(mode);
     setExitDirection(direction);
-    window.setTimeout(() => onDismiss(toastId), 220);
+    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 280 : 220);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -46,7 +84,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     const dy = event.clientY - pointerStart.current.y;
     pointerStart.current = null;
     if (Math.max(Math.abs(dx), Math.abs(dy)) > 38) {
-      dismiss(Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'up' : 'up') : (dx < 0 ? 'left' : 'right'));
+      dismiss(Math.abs(dy) >= Math.abs(dx) ? 'up' : (dx < 0 ? 'left' : 'right'), 'push');
       return;
     }
     const now = Date.now();
@@ -55,13 +93,14 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
       tapTimer.current = null;
       lastTap.current = 0;
       markBubble(toastId, 'opened');
+      playBubbleSound('open');
       onOpen();
       return;
     }
     lastTap.current = now;
     tapTimer.current = setTimeout(() => {
       tapTimer.current = null;
-      dismiss('up');
+      dismiss('up', 'pop');
     }, 300);
   };
 
@@ -71,16 +110,18 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
       if (tapTimer.current) clearTimeout(tapTimer.current);
       tapTimer.current = null;
       markBubble(toastId, 'opened');
+      playBubbleSound('open');
       onOpen();
     }
   };
 
   const style: React.CSSProperties = exitDirection ? {
-    animationPlayState: 'paused',
+    animationPlayState: exitMode === 'pop' ? 'running' : 'paused',
     transition: 'transform 220ms ease, opacity 220ms ease',
     transform: exitDirection === 'up' ? 'translate(-50%, -120vh) scale(.72)' : `translate(calc(-50% + ${exitDirection === 'left' ? '-120vw' : '120vw'}), 0) scale(.72)`,
     opacity: 0,
     pointerEvents: 'none',
+    ...(exitMode === 'pop' ? { animation: 'supertech-bubble-pop 260ms cubic-bezier(.2,.8,.25,1) both', transition: 'none' } : {}),
   } : {};
 
   return { onPointerDown, onPointerUp, onKeyDown, style, exiting: !!exitDirection };

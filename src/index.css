@@ -554,3 +554,12 @@ body, #root { touch-action: pan-y pinch-zoom; }
 .light .signal-bubble { border-color: currentColor; box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), 0 10px 28px -12px currentColor, 0 0 24px -10px currentColor; }
 .signal-bubble:focus-visible { outline-offset: 6px; }
 @media (prefers-reduced-motion: reduce) { .signal-bubble::after { animation: none !important; } }
+
+
+/* Distinct tactile feedback when a floating alert is popped. */
+@keyframes supertech-bubble-pop {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(1) rotate(0deg); filter: brightness(1); }
+  35% { opacity: 1; transform: translate(-50%, 0) scale(1.18) rotate(-7deg); filter: brightness(1.8); }
+  68% { opacity: .82; transform: translate(-50%, 0) scale(.72) rotate(9deg); filter: brightness(1.35); }
+  100% { opacity: 0; transform: translate(-50%, 0) scale(0) rotate(24deg); filter: blur(3px); }
+}
