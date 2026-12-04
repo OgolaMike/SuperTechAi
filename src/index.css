@@ -742,3 +742,23 @@ body, #root { touch-action: pan-y pinch-zoom; }
   .signal-bubble:not(.is-popping) .bubble-face,
   .bubble-pop-hint { animation: none !important; }
 }
+
+
+/* On pop, remove the bubble itself immediately; let only the water and confetti effects remain. */
+.signal-bubble.is-popping {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: transparent !important;
+  outline: none !important;
+}
+.signal-bubble.is-popping .bubble-face {
+  animation: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transform: scale(0) !important;
+  filter: none !important;
+}
+.signal-bubble.is-popping .supertech-water-burst { visibility: visible; opacity: 1; }
