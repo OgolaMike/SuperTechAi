@@ -100,6 +100,8 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
         </button>
       </div>
 
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.5fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
       <div className="rounded-2xl border border-accent/25 bg-accent/[0.04] p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -168,23 +170,32 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset, aiModel }: Props
             <Leaderboard title="Top gainers" tone="up" movers={gainers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
             <Leaderboard title="Top losers" tone="down" movers={losers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
           </div>
-          <WatchListTable movers={dayMovers} />
+          <WatchListTable movers={dayMovers} selectedSymbol={selectedMover?.symbol ?? null} onSelect={setSelectedSymbol} />
         </>
       )}
 
-      {selectedMover && (
-        <CryptoMoverAnalysis
-          key={selectedMover.symbol}
-          symbol={selectedMover.symbol}
-          name={selectedMover.base}
-          changePct={selectedMover.changePct}
-          close={selectedMover.close}
-          isMonitored={selectedSymbols.includes(selectedMover.symbol)}
-          canMonitor={selectedSymbols.length < MAX_MONITORED_ASSETS}
-          onMonitor={() => onMonitorAsset(selectedMover.symbol)}
-          aiModel={aiModel}
-        />
-      )}
+        </div>
+
+        <aside className="min-w-0 lg:sticky lg:top-4">
+          {selectedMover ? (
+            <CryptoMoverAnalysis
+              key={selectedMover.symbol}
+              symbol={selectedMover.symbol}
+              name={selectedMover.base}
+              changePct={selectedMover.changePct}
+              close={selectedMover.close}
+              isMonitored={selectedSymbols.includes(selectedMover.symbol)}
+              canMonitor={selectedSymbols.length < MAX_MONITORED_ASSETS}
+              onMonitor={() => onMonitorAsset(selectedMover.symbol)}
+              aiModel={aiModel}
+            />
+          ) : (
+            <div className="flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-line/20 bg-surface/[0.02] p-6 text-center text-sm text-ink-3">
+              Select a ranked crypto asset to open its live chart and analysis here.
+            </div>
+          )}
+        </aside>
+      </div>
     </section>
   );
 }
@@ -220,7 +231,7 @@ function Leaderboard({ title, tone, movers, selectedSymbol, onSelect }: { title:
   );
 }
 
-function WatchListTable({ movers }: { movers: CryptoMover[] }) {
+function WatchListTable({ movers, selectedSymbol, onSelect }: { movers: CryptoMover[]; selectedSymbol: string | null; onSelect: (symbol: string) => void }) {
   return (
     <div className="hud-panel overflow-hidden rounded-2xl border border-line/10 bg-surface/[0.03]">
       <div className="flex items-center justify-between border-b border-line/10 px-5 py-3">
@@ -242,7 +253,12 @@ function WatchListTable({ movers }: { movers: CryptoMover[] }) {
             {movers.map((mover) => (
               <tr key={mover.symbol} className="transition-colors hover:bg-surface/[0.03]">
                 <td className="px-5 py-2.5 tabular-nums text-ink-3">{mover.volumeRank}</td>
-                <td className="px-3 py-2.5 font-medium text-ink">{mover.base}/USDT</td>
+                <td className="px-3 py-2.5 font-medium text-ink">
+                  <button type="button" onClick={() => onSelect(mover.symbol)} aria-pressed={selectedSymbol === mover.symbol}
+                    className={selectedSymbol === mover.symbol ? "rounded px-1 py-0.5 text-accent underline decoration-accent/50 underline-offset-4" : "rounded px-1 py-0.5 text-ink hover:text-accent hover:underline"}>
+                    {mover.base}/USDT
+                  </button>
+                </td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums text-ink">{formatUsd(mover.close)}</td>
                 <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${mover.changePct >= 0 ? 'text-up' : 'text-down'}`}>
                   {formatChange(mover.changePct)}
