@@ -134,7 +134,8 @@ async function fetchOfficialNfpSchedule(now = new Date()): Promise<CalendarEvent
     const [, , monthName, dayText, yearText, timeText, ampm, referenceMonth, referenceYear] = match;
     const date = new Date(`${monthName} ${dayText}, ${yearText} 00:00:00 UTC`);
     if (!Number.isFinite(date.getTime())) return null;
-    let [hour, minute] = timeText.split(":").map(Number);
+    const [parsedHour, minute] = timeText.split(":").map(Number);
+    let hour = parsedHour;
     if (ampm.toUpperCase() === "PM" && hour !== 12) hour += 12;
     if (ampm.toUpperCase() === "AM" && hour === 12) hour = 0;
     const utcGuess = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour, minute);
