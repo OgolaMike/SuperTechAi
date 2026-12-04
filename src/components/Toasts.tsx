@@ -237,6 +237,7 @@ function HitBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; ind
         {isStop ? <ShieldAlert className="h-6 w-6" /> : <Target className="h-6 w-6" />}
         <span className="text-xs font-black tracking-wider">{isStop ? 'STOP' : hitLabel}</span>
         <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
+        <span className="bubble-pop-hint">✦ TAP TO POP ✦</span>
       </span>
     </button>
     {open && <HitDetails toast={toast} onClose={() => setOpen(false)} onDismiss={() => onDismiss(toast.id)} onOpenChart={() => onOpenChart(toast.symbol, toast.granularity, toast.chartTargetId)} />}
