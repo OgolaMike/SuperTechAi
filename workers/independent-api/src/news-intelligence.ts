@@ -117,6 +117,49 @@ async function analyzeReleasedEvents(events: CalendarEvent[], apiKey: string, mo
 }
 
 
+
+/** Official BLS schedule fallback for the monthly Employment Situation/NFP release. */
+async function fetchOfficialNfpSchedule(now = new Date()): Promise<CalendarEvent | null> {
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+  try {
+    const response = await fetch(`https://www.bls.gov/schedule/${year}/${month}_sched_list.htm`, {
+      headers: { accept: "text/html" }, signal: AbortSignal.timeout(6500),
+    });
+    if (!response.ok) return null;
+    const html = await response.text();
+    const text = html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+    const match = text.match(/(Monday|Tuesday|Wednesday|Thursday|Friday),\s+([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})\s+(\d{1,2}:\d{2})\s*(AM|PM)\s+Employment Situation for\s+([A-Za-z]+)\s+(\d{4})/i);
+    if (!match) return null;
+    const [, , monthName, dayText, yearText, timeText, ampm, referenceMonth, referenceYear] = match;
+    const date = new Date(`${monthName} ${dayText}, ${yearText} 00:00:00 UTC`);
+    if (!Number.isFinite(date.getTime())) return null;
+    let [hour, minute] = timeText.split(":").map(Number);
+    if (ampm.toUpperCase() === "PM" && hour !== 12) hour += 12;
+    if (ampm.toUpperCase() === "AM" && hour === 12) hour = 0;
+    const utcGuess = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour, minute);
+    const easternParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(utcGuess));
+    const part = (key: string) => Number(easternParts.find(item => item.type === key)?.value);
+    const easternAsUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"));
+    const ts = Math.floor((utcGuess - (easternAsUtc - utcGuess)) / 1000);
+    const releaseDate = new Date(ts * 1000);
+    if (releaseDate.getTime() < now.getTime() - 6 * 60 * 60 * 1000 || releaseDate.getTime() > now.getTime() + 8 * 24 * 60 * 60 * 1000) return null;
+    const iso = releaseDate.toISOString();
+    return {
+      id: `bls-employment-situation-${referenceYear}-${referenceMonth.toLowerCase()}`,
+      ts, time: iso, currency: "USD", impact: "high",
+      title: `Employment Situation (Nonfarm Payrolls) · ${referenceMonth} ${referenceYear}`,
+      forecast: "", previous: "", actual: "", status: "scheduled",
+      period: `${referenceMonth} ${referenceYear}`, confidence: "official",
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function handleNewsIntelligence(request: Request, env: NewsEnv, cors: HeadersInit): Promise<Response> {
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
@@ -146,10 +189,10 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
   const url = new URL(request.url);
   const topic = (url.searchParams.get("topic") || "all").toLowerCase();
   const topics: Record<string, string> = {
-    all: "(cryptocurrency OR bitcoin OR ethereum OR forex OR currency OR inflation OR interest rates OR central bank OR stock market OR oil OR gold)",
+    all: "(cryptocurrency OR bitcoin OR ethereum OR forex OR currency OR inflation OR interest rates OR central bank OR stock market OR oil OR gold OR employment OR jobs OR payroll OR nonfarm OR NFP OR unemployment)",
     crypto: "(cryptocurrency OR bitcoin OR ethereum OR crypto exchange OR digital assets)",
-    forex: "(forex OR foreign exchange OR currency OR dollar OR euro OR yen OR central bank)",
-    macro: "(inflation OR interest rates OR central bank OR Federal Reserve OR monetary policy OR GDP)",
+    forex: "(forex OR foreign exchange OR currency OR dollar OR euro OR yen OR central bank OR nonfarm payroll OR NFP OR employment report OR unemployment)",
+    macro: "(inflation OR interest rates OR central bank OR Federal Reserve OR monetary policy OR GDP OR nonfarm payroll OR NFP OR jobs report OR employment OR unemployment OR labor market)",
     equities: "(stock market OR equities OR Nasdaq OR S&P 500 OR earnings OR shares)",
     commodities: "(gold OR crude oil OR natural gas OR copper OR commodities)",
   };
@@ -174,9 +217,14 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
         const iso = new Date(parsedTime * 1000).toISOString();
         return [{ id: String(e.id ?? e.event_id ?? `${currency}-${parsedTime}-${index}`), ts: parsedTime, time: iso, currency, impact, title, forecast: String(e.forecast ?? e.consensus ?? ""), previous: String(e.previous ?? ""), actual: String(e.actual ?? ""), status: String(e.status ?? "scheduled"), moved_from: String(e.moved_from ?? "") || undefined, period: String(e.period ?? "") || undefined, confidence: String(e.confidence ?? "") || undefined } satisfies CalendarEvent];
       }).sort((a,b) => a.ts-b.ts).slice(0,250);
+      const hasEmploymentRelease = events.some(event => /employment situation|non.?farm payroll|\bnfp\b/i.test(event.title));
+      if (!hasEmploymentRelease) {
+        const officialNfp = await fetchOfficialNfpSchedule();
+        if (officialNfp) events.push(officialNfp);
+      }
       if (!events.length) throw new Error("Calendar provider returned no events in a recognised format.");
-      return { events, fetchedAt: String(payload.generated_at ?? payload.updated_at ?? new Date().toISOString()), error: null as string | null };
-    } catch (e) { return { events: [] as CalendarEvent[], fetchedAt: null, error: e instanceof Error ? e.message : "Economic calendar is temporarily unavailable." }; }
+      return { events: events.sort((a,b) => a.ts-b.ts).slice(0,250), fetchedAt: String(payload.generated_at ?? payload.updated_at ?? new Date().toISOString()), error: null as string | null };
+    } catch (e) {\n      const officialNfp = await fetchOfficialNfpSchedule();\n      return { events: officialNfp ? [officialNfp] : [] as CalendarEvent[], fetchedAt: officialNfp ? new Date().toISOString() : null, error: officialNfp ? null : (e instanceof Error ? e.message : "Economic calendar is temporarily unavailable.") };\n    }
   })();
   const newsPromise = (async () => {
     const target = new URL("https://api.gdeltproject.org/api/v2/doc/doc");
