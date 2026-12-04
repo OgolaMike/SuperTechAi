@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { saveBubble, markBubble } from '@/lib/bubbleHistory';
 import { ArrowDownRight, ArrowUpRight, ShieldAlert, Target, X } from 'lucide-react';
 import type { Toast } from '@/hooks/useSignalAlerts';
@@ -19,15 +19,83 @@ export function Toasts({ toasts, onDismiss, onOpenChart }: Props) {
   </>;
 }
 
+
+function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onOpen: () => void) {
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTap = useRef(0);
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const [exitDirection, setExitDirection] = useState<'up' | 'left' | 'right' | null>(null);
+
+  useEffect(() => () => { if (tapTimer.current) clearTimeout(tapTimer.current); }, []);
+
+  const dismiss = (direction: 'up' | 'left' | 'right') => {
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    tapTimer.current = null;
+    markBubble(toastId, 'dismissed');
+    setExitDirection(direction);
+    window.setTimeout(() => onDismiss(toastId), 220);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    pointerStart.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const onPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!pointerStart.current) return;
+    const dx = event.clientX - pointerStart.current.x;
+    const dy = event.clientY - pointerStart.current.y;
+    pointerStart.current = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 38) {
+      dismiss(Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'up' : 'up') : (dx < 0 ? 'left' : 'right'));
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      if (tapTimer.current) clearTimeout(tapTimer.current);
+      tapTimer.current = null;
+      lastTap.current = 0;
+      markBubble(toastId, 'opened');
+      onOpen();
+      return;
+    }
+    lastTap.current = now;
+    tapTimer.current = setTimeout(() => {
+      tapTimer.current = null;
+      dismiss('up');
+    }, 300);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (tapTimer.current) clearTimeout(tapTimer.current);
+      tapTimer.current = null;
+      markBubble(toastId, 'opened');
+      onOpen();
+    }
+  };
+
+  const style: React.CSSProperties = exitDirection ? {
+    animationPlayState: 'paused',
+    transition: 'transform 220ms ease, opacity 220ms ease',
+    transform: exitDirection === 'up' ? 'translate(-50%, -120vh) scale(.72)' : `translate(calc(-50% + ${exitDirection === 'left' ? '-120vw' : '120vw'}), 0) scale(.72)`,
+    opacity: 0,
+    pointerEvents: 'none',
+  } : {};
+
+  return { onPointerDown, onPointerUp, onKeyDown, style, exiting: !!exitDirection };
+}
+
 function SignalBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; index: number; onDismiss: (id: string) => void; onOpenChart: (symbol: string, granularity: number, chartTargetId?: string, selectedSignalKey?: string) => void }) {
   const [open, setOpen] = useState(false);
+  const gestures = useBubbleGestures(toast.id, onDismiss, () => setOpen(true));
   const buy = toast.direction === 'BUY';
   const displayName = toast.assetName || toast.symbol;
   const bubbleSize = Math.min(132, Math.max(104, 88 + displayName.length * 1.4));
   return <>
-    <button type="button" aria-label={`Open ${toast.direction} ${toast.timeframe} signal details`} onClick={() => { markBubble(toast.id, 'opened'); setOpen(true); }}
+    <button type="button" aria-label={`Open ${toast.direction} ${toast.timeframe} signal details`} {...gestures}
       className={`signal-bubble pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${buy ? 'border-up/80 bg-up/15 text-up shadow-up/40' : 'border-down/80 bg-down/15 text-down shadow-down/40'}`}
-      style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open ? 'paused' : 'running' }} onAnimationEnd={() => { if (!open) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
+      style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
       {buy ? <ArrowUpRight className="h-7 w-7" strokeWidth={2.6} /> : <ArrowDownRight className="h-7 w-7" strokeWidth={2.6} />}
       <span className="text-sm font-black tracking-wider">{toast.direction}</span>
       <span className="text-[10px] font-bold tracking-[0.16em] opacity-85">{toast.kind === 'break-retest' ? 'BREAK & RETEST' : toast.timeframe}</span>
@@ -40,14 +108,15 @@ function SignalBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; 
 
 function HitBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; index: number; onDismiss: (id: string) => void; onOpenChart: (symbol: string, granularity: number, chartTargetId?: string) => void }) {
   const [open, setOpen] = useState(false);
+  const gestures = useBubbleGestures(toast.id, onDismiss, () => setOpen(true));
   const isStop = toast.tone === 'STOP';
   const hitLabel = toast.tag.split('|').pop() ?? 'TARGET';
   const displayName = toast.assetName || toast.symbol;
   const bubbleSize = Math.min(132, Math.max(104, 88 + displayName.length * 1.4));
   return <>
-    <button type="button" aria-label={`Open ${toast.message} details for ${toast.symbol}`} onClick={() => { markBubble(toast.id, 'opened'); setOpen(true); }}
+    <button type="button" aria-label={`Open ${toast.message} details for ${toast.symbol}`} {...gestures}
       className={`signal-bubble pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isStop ? 'border-down/80 bg-down/15 text-down shadow-down/40' : 'border-warn/80 bg-warn/15 text-warn shadow-warn/40'}`}
-      style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms` }} onAnimationEnd={() => onDismiss(toast.id)}>
+      style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
       {isStop ? <ShieldAlert className="h-6 w-6" /> : <Target className="h-6 w-6" />}
       <span className="text-xs font-black tracking-wider">{isStop ? 'STOP' : hitLabel}</span>
       <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
