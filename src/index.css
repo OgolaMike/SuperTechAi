@@ -556,6 +556,17 @@ body, #root { touch-action: pan-y pinch-zoom; }
 @media (prefers-reduced-motion: reduce) { .signal-bubble::after { animation: none !important; } }
 
 
+/* Keep the complete pop animation visible even when the device requests reduced motion.
+   The pop class has higher specificity than the generic reduced-motion bubble rule. */
+.signal-bubble.is-popping {
+  animation: supertech-bubble-pop 520ms cubic-bezier(.16,.84,.32,1) both !important;
+  animation-play-state: running !important;
+  transition: none !important;
+}
+.signal-bubble.is-popping .supertech-bubble-confetti {
+  animation: supertech-confetti-scatter 540ms cubic-bezier(.12,.72,.24,1) both !important;
+}
+
 /* Distinct tactile feedback when a floating alert is popped. */
 @keyframes supertech-bubble-pop {
   0% { opacity: 1; transform: translate(-50%, 0) scale(1) rotate(0deg); filter: brightness(1); }
