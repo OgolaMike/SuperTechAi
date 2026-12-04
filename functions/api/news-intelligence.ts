@@ -9,12 +9,10 @@ export async function onRequestGet({ request }: PagesContext): Promise<Response>
     Origin: incoming.origin,
   });
 
-  // Forward the verified Appwrite JWT used by the signed-in client. Keep the
-  // session cookie as a compatibility fallback for browser-only callers.
-  for (const name of ['authorization', 'cookie']) {
-    const value = request.headers.get(name);
-    if (value) headers.set(name, value);
-  }
+  // Forward only the short-lived Appwrite JWT. The independent Worker verifies
+  // it with Appwrite; the browser's long-lived session cookie never leaves Pages.
+  const authorization = request.headers.get('authorization');
+  if (authorization) headers.set('authorization', authorization);
 
   try {
     const upstream = await fetch(INDEPENDENT_API + incoming.search, {
