@@ -110,23 +110,24 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
       </nav>
 
       <nav className="fixed inset-x-0 bottom-0 z-[60] border-t border-line/15 bg-canvas/95 px-2 pb-[max(env(safe-area-inset-bottom),0.45rem)] pt-2 shadow-[0_-12px_36px_rgba(0,0,0,0.18)] backdrop-blur-xl lg:hidden" aria-label="Main navigation">
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
+        <div className="mx-auto grid max-w-2xl grid-cols-6 gap-1">
           {([
             { id: 'dashboard' as View, label: 'Home', icon: LayoutDashboard, active: view === 'dashboard' },
             { id: 'super' as View, label: 'Super Signals', icon: Sparkles, active: view === 'super' },
             { id: 'crypto' as View, label: 'Crypto', icon: BarChart3, active: view === 'crypto' },
             { id: 'deriv-market' as View, label: 'Deriv', icon: Activity, active: view === 'deriv-market' },
+            { id: 'analysis' as View, label: 'Market Analysis', icon: ScanSearch, active: view === 'analysis' },
           ]).map(({ id, label, icon: Icon, active }) => (
             <button key={id} type="button" onClick={() => choose(id)} aria-current={active ? 'page' : undefined}
-              className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors ${active ? 'text-accent' : 'text-ink-3'}`}>
-              <span className={`flex h-7 w-full items-center justify-center rounded-xl ${active ? 'bg-accent/10' : ''}`}><Icon className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
-              <span className="flex min-h-5 items-center justify-center whitespace-nowrap text-center text-[10px] leading-tight">{label}</span>
+              className={`flex min-w-0 flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 py-1 text-[10px] font-semibold transition-colors ${active ? 'text-accent' : 'text-ink-3'}`}>
+              <span className={`flex h-7 w-full shrink-0 items-center justify-center rounded-xl ${active ? 'bg-accent/10' : ''}`}><Icon className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
+              <span className="flex min-h-7 w-full items-center justify-center whitespace-normal break-words px-0.5 text-center text-[10px] leading-[1.05]">{label}</span>
             </button>
           ))}
           <button type="button" onClick={() => setMoreOpen((open) => !open)} aria-expanded={moreOpen}
-            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold ${isMoreActive || moreOpen ? 'text-accent' : 'text-ink-3'}`}>
-            <span className={`flex h-7 w-full items-center justify-center rounded-xl ${isMoreActive || moreOpen ? 'bg-accent/10' : ''}`}><Menu className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
-            <span className="flex min-h-5 items-center justify-center text-center text-[10px] leading-tight">Menu</span>
+            className={`flex min-w-0 flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 py-1 text-[10px] font-semibold ${isMoreActive || moreOpen ? 'text-accent' : 'text-ink-3'}`}>
+            <span className={`flex h-7 w-full shrink-0 items-center justify-center rounded-xl ${isMoreActive || moreOpen ? 'bg-accent/10' : ''}`}><Menu className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
+            <span className="flex min-h-7 items-center justify-center text-center text-[10px] leading-tight">Menu</span>
           </button>
         </div>
       </nav>
