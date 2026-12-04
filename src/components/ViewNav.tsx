@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
-  Megaphone, MoreHorizontal, Repeat2, Users, CreditCard,
+  Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
   UserRoundPlus, X, Archive, Newspaper, BriefcaseBusiness, Layers3, CalendarDays, Menu,
 } from 'lucide-react';
 
@@ -12,7 +12,7 @@ type NavItem = { id: View; label: string; mobileLabel?: string; icon: typeof Lay
 
 const PRIMARY: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-  { id: 'super', label: 'Portfolio', icon: BriefcaseBusiness },
+  { id: 'super', label: 'Portfolio', icon: Sparkles },
   { id: 'crypto', label: 'Crypto Market', mobileLabel: 'Crypto', icon: BarChart3 },
   { id: 'deriv-market', label: 'Deriv Market', mobileLabel: 'Deriv', icon: Activity },
   { id: 'analysis', label: 'Analysis', mobileLabel: 'Analysis', icon: ScanSearch },
@@ -21,46 +21,47 @@ const PRIMARY: NavItem[] = [
 ];
 
 const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
-  { title: 'Personal AI', items: [ { id: 'personal-ai', label: 'My AI Companion', icon: BrainCircuit } ] },
-  { title: 'Deriv services', items: [
+  { title: 'Markets & intelligence', items: [
+    { id: 'crypto', label: 'Crypto Market', icon: BarChart3 },
     { id: 'deriv-market', label: 'Deriv Market & Charts', icon: Activity },
-    { id: 'options', label: 'Deriv Options Trader', icon: Bot },
-    { id: 'connections', label: 'Connect Deriv Account', icon: Cable },
-  ] },
-  { title: 'Markets & analysis', items: [
-    { id: 'news', label: 'News Intelligence', icon: Newspaper },
     { id: 'exchange-markets', label: 'Exchange Markets', icon: BarChart3 },
+    { id: 'analysis', label: 'Market Analysis', icon: ScanSearch },
+    { id: 'news', label: 'News & Economic Calendar', icon: Newspaper },
   ] },
-  { title: 'Trading intelligence', items: [
-    { id: 'strategies', label: 'Strategies', icon: BarChart3 },
-    { id: 'five-minute', label: 'Thirty Minute Momentum', icon: Activity },
+  { title: 'Signals & strategies', items: [
+    { id: 'strategies', label: 'Trading Strategies', icon: BarChart3 },
     { id: 'break-retest', label: 'Break & Retest', icon: Repeat2 },
+    { id: 'five-minute', label: 'Momentum Strategy', icon: Activity },
     { id: 'orders', label: 'Pending Orders', icon: ListOrdered },
-    { id: 'bubble-history', label: 'Bubble History', icon: Archive },
-    { id: 'academy', label: 'Academy', icon: GraduationCap },
+    { id: 'records', label: 'Signal History', icon: Archive },
+    { id: 'bubble-history', label: 'Signal Bubble History', icon: Archive },
+    { id: 'options', label: 'Deriv Options Trader', icon: Bot },
+    { id: 'academy', label: 'Trading Academy', icon: GraduationCap },
   ] },
-  { title: 'Trading connections', items: [
-    { id: 'connections', label: 'Connections', icon: Link2 },
+  { title: 'Automation & connections', items: [
+    { id: 'binance', label: 'Automated Trading', icon: Bot },
+    { id: 'connections', label: 'Connect Deriv Account', icon: Cable },
     { id: 'ctrader', label: 'Connect cTrader', icon: Cable },
-    { id: 'mt5', label: 'Connect MT5', icon: Cable },
+    { id: 'mt5', label: 'Connect MetaTrader 5', icon: Cable },
     { id: 'okx', label: 'OKX Futures', icon: Activity },
   ] },
-  { title: 'Your space', items: [
-    { id: 'alerts', label: 'Alerts & service health', icon: Bell },
-    { id: 'records', label: 'Signal History', icon: Archive },
+  { title: 'Your AI workspace', items: [
+    { id: 'personal-ai', label: 'My AI Companion', icon: BrainCircuit },
+  ] },
+  { title: 'Account & community', items: [
+    { id: 'alerts', label: 'Alerts & Service Health', icon: Bell },
     { id: 'earnings', label: 'Earnings & Wallet', icon: CreditCard },
     { id: 'network', label: 'My Network', icon: Users },
     { id: 'referrals', label: 'Referrals', icon: UserRoundPlus },
-    { id: 'smart-community', label: 'Smart Membership', icon: CreditCard },
+    { id: 'smart-community', label: 'Membership', icon: CreditCard },
   ] },
   { title: 'Owner tools', items: [
     { id: 'governance', label: 'Owners Centre', icon: Gavel, adminOnly: true },
     { id: 'marketing', label: 'Marketing Studio', icon: Megaphone, adminOnly: true },
-    { id: 'finance', label: 'Finance Admin', icon: Landmark, adminOnly: true },
-    { id: 'admin', label: 'Member approvals', icon: Users, adminOnly: true },
+    { id: 'finance', label: 'Finance & Payouts', icon: Landmark, adminOnly: true },
+    { id: 'admin', label: 'Member Approvals', icon: Users, adminOnly: true },
   ] },
 ];
-
 type Props = { view: View; isAdmin: boolean; onChange: (view: View) => void };
 
 export function ViewNav({ view, isAdmin, onChange }: Props) {
@@ -112,9 +113,9 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
           {([
             { id: 'dashboard' as View, label: 'Home', icon: LayoutDashboard, active: view === 'dashboard' },
-            { id: 'super' as View, label: 'Portfolio', icon: BriefcaseBusiness, active: view === 'super' },
-            { id: 'strategies' as View, label: 'Systems', icon: Layers3, active: view === 'strategies' || ['break-retest', 'five-minute', 'orders', 'options'].includes(view) },
-            { id: 'news' as View, label: 'Calendar', icon: CalendarDays, active: view === 'news' },
+            { id: 'super' as View, label: 'Portfolio', icon: Sparkles, active: view === 'super' },
+            { id: 'crypto' as View, label: 'Crypto', icon: BarChart3, active: view === 'crypto' },
+            { id: 'deriv-market' as View, label: 'Deriv', icon: Activity, active: view === 'deriv-market' },
           ]).map(({ id, label, icon: Icon, active }) => (
             <button key={id} type="button" onClick={() => choose(id)} aria-current={active ? 'page' : undefined}
               className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors ${active ? 'text-accent' : 'text-ink-3'}`}>
