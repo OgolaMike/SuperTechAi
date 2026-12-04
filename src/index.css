@@ -564,7 +564,9 @@ body, #root { touch-action: pan-y pinch-zoom; }
   transition: none !important;
 }
 .signal-bubble.is-popping .supertech-bubble-confetti {
-  animation: supertech-confetti-scatter 540ms cubic-bezier(.12,.72,.24,1) both !important;
+  z-index: 30;
+  opacity: 1;
+  animation: supertech-confetti-pop-burst 620ms cubic-bezier(.12,.72,.24,1) both !important;
 }
 
 /* Distinct tactile feedback when a floating alert is popped. */
@@ -594,10 +596,13 @@ body, #root { touch-action: pan-y pinch-zoom; }
 @keyframes supertech-confetti-scatter {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(0deg); }
   12% { opacity: 1; }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y))) rotate(var(--confetti-rotate)) scale(.15);
-  }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y))) rotate(var(--confetti-rotate)) scale(.15); }
+}
+/* A distinct animation name forces a fresh start at the exact moment a bubble pops. */
+@keyframes supertech-confetti-pop-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.25) rotate(0deg); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y))) rotate(var(--confetti-rotate)) scale(.12); }
 }
 @media (prefers-reduced-motion: reduce) {
   .supertech-bubble-confetti { animation-duration: 1ms; }
