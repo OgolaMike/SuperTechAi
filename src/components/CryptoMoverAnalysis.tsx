@@ -203,6 +203,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
               loaded={!loading && state.candles.length > 0}
               price={state.lastClose ?? close}
               aiModel={aiModel}
+              showChart={false}
             />
           </div>
         </>
