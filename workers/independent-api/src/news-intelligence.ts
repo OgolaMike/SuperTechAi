@@ -309,3 +309,5 @@ export async function handleNewsIntelligence(request: Request, env: NewsEnv, cor
     calendar: { events: calendar.events, signals: calendarSignals, aiAvailable: calendarAiAvailable, fetchedAt: calendar.fetchedAt, error: calendar.error, timezone: "Africa/Nairobi", signalNote: "Calendar signals describe fundamental context only. They do not provide entry, stop-loss or take-profit levels; confirm with live price action and technical structure." },
   }, 200, cors);
 }
+
+// Release trigger: publish the verified NFP calendar fallback with the Appwrite release.

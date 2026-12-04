@@ -344,3 +344,5 @@ export function NewsIntelligence() {
     </main>
   );
 }
+
+// Release trigger: publish the Appwrite news intelligence interface.
