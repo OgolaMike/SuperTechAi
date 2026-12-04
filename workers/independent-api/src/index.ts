@@ -669,7 +669,7 @@ export default {
         });
         if (!response.ok) return json({ error: "signal_history_read_failed" }, 503, cors);
         const payload = await response.json() as { rows?: Array<Record<string, unknown>> };
-        const rows = (payload.rows || []).filter(row => row.user_id === account.$id).map(row => {
+        const rows = (payload.rows || []).filter(row => row.user_id === account.$id && Number(row.granularity) >= 900).map(row => {
           const record = { ...row };
           for (const key of ["$id", "$createdAt", "$updatedAt", "$permissions", "user_id"]) delete record[key];
           return record;
@@ -700,6 +700,7 @@ export default {
         let saved = 0;
         for (const raw of body.records) {
           const record = raw || {};
+          if (typeof record.timeframe === "string" && timeframeSeconds[record.timeframe] < 900) return json({ error: "minimum_signal_timeframe_m15" }, 422, cors);
           const valid = typeof record.signal_key === "string" && record.signal_key.length > 0 && record.signal_key.length <= 160 &&
             typeof record.symbol === "string" && record.symbol.length > 0 && record.symbol.length <= 64 &&
             typeof record.asset_name === "string" && record.asset_name.length <= 120 &&
