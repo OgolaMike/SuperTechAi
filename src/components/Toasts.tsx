@@ -73,7 +73,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     if (mode === 'pop') setBurst(true);
     playBubbleSound(mode);
     setExitDirection(direction);
-    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 1020 : 220);
+    window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 1580 : 220);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -135,21 +135,48 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
 }
 
 
-const CONFETTI_COLORS = ['#F5C451', '#32D7F4', '#35E6A2', '#FF6B9D', '#A78BFA', '#FFFFFF'];
-const CONFETTI_PARTICLES = Array.from({ length: 48 }, (_, index) => {
-  const angle = (index / 48) * Math.PI * 2;
-  const radius = 105 + (index % 5) * 14;
+const CONFETTI_COLORS = [
+  '#FF3B6B', '#FF8A00', '#FFD400', '#8BE000', '#00D68F', '#00D5FF',
+  '#278BFF', '#6657FF', '#A855F7', '#F044D8', '#FF6EC7', '#FFFFFF',
+  '#F7B7D2', '#9BF6FF', '#B8F28B', '#FFD6A5',
+];
+const CONFETTI_PARTICLES = Array.from({ length: 76 }, (_, index) => {
+  const angle = (index / 76) * Math.PI * 2 + (index % 3) * 0.035;
+  const radius = 150 + (index % 8) * 23 + (index % 2) * 12;
   return {
     x: Math.round(Math.cos(angle) * radius),
     y: Math.round(Math.sin(angle) * radius),
-    rotate: (index * 47) % 360 - 180,
-    delay: (index % 6) * 9,
+    rotate: (index * 67) % 720 - 360,
+    delay: 260 + (index % 9) * 13,
     color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
   };
 });
+const WATER_DROPLETS = Array.from({ length: 20 }, (_, index) => {
+  const angle = (index / 20) * Math.PI * 2;
+  const radius = 48 + (index % 4) * 12;
+  return {
+    x: Math.round(Math.cos(angle) * radius),
+    y: Math.round(Math.sin(angle) * radius),
+    delay: (index % 5) * 12,
+    size: 5 + (index % 4) * 2,
+  };
+});
+
+function WaterBubbleBurst() {
+  return <span aria-hidden="true" className="supertech-water-burst pointer-events-none absolute inset-0 z-20 overflow-visible">
+    <i className="supertech-water-ring supertech-water-ring-one" />
+    <i className="supertech-water-ring supertech-water-ring-two" />
+    {WATER_DROPLETS.map((drop, index) => <i key={index} className="supertech-water-drop" style={{
+      '--water-x': `${drop.x}px`,
+      '--water-y': `${drop.y}px`,
+      '--water-delay': `${drop.delay}ms`,
+      '--water-size': `${drop.size}px`,
+    } as React.CSSProperties} />)}
+  </span>;
+}
 
 function ConfettiBurst() {
-  return <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-visible">
+  return <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 overflow-visible">
     {CONFETTI_PARTICLES.map((particle, index) => (
       <i key={index} className="supertech-bubble-confetti" style={{
         '--confetti-x': `${particle.x}px`,
@@ -172,7 +199,7 @@ function SignalBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; 
     <button type="button" aria-label={`Open ${toast.direction} ${toast.timeframe} signal details`} {...gestures}
       className={`signal-bubble ${gestures.burst ? 'is-popping' : ''} pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-0.5 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${buy ? 'border-up/80 bg-up/15 text-up shadow-up/40' : 'border-down/80 bg-down/15 text-down shadow-down/40'}`}
       style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
-      {gestures.burst && <ConfettiBurst />}
+      {gestures.burst && <><WaterBubbleBurst /><ConfettiBurst /></>}
       <span className="bubble-face pointer-events-none relative z-10 flex flex-col items-center justify-center gap-0.5">
         {buy ? <ArrowUpRight className="h-7 w-7" strokeWidth={2.6} /> : <ArrowDownRight className="h-7 w-7" strokeWidth={2.6} />}
         <span className="text-sm font-black tracking-wider">{toast.direction}</span>
