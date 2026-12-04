@@ -698,3 +698,47 @@ body, #root { touch-action: pan-y pinch-zoom; }
 }
 
 /* The burst is essential feedback, so retain its visible motion even when reduced motion is preferred. */
+
+
+/* Make each notification feel like a playful, touchable water balloon. */
+@keyframes supertech-bubble-playful-wobble {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  25% { transform: translateY(-2px) rotate(-2deg) scale(1.025); }
+  55% { transform: translateY(1px) rotate(2deg) scale(.99); }
+  78% { transform: translateY(-1px) rotate(-1deg) scale(1.015); }
+}
+.signal-bubble:not(.is-popping) .bubble-face {
+  animation: supertech-bubble-playful-wobble 2.8s ease-in-out infinite;
+  transform-origin: center;
+}
+.signal-bubble:active .bubble-face {
+  transform: scale(.88) rotate(-5deg);
+  transition: transform 100ms cubic-bezier(.2,1.5,.4,1);
+}
+.bubble-pop-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(15 23 42 / .42);
+  border: 1px solid rgb(255 255 255 / .32);
+  font-size: 7px;
+  line-height: 1.1;
+  font-weight: 1000;
+  letter-spacing: .13em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px rgb(0 0 0 / .45);
+  animation: supertech-pop-hint-pulse 1.5s ease-in-out infinite;
+}
+@keyframes supertech-pop-hint-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(255 255 255 / .12); }
+  50% { transform: scale(1.07); box-shadow: 0 0 0 4px rgb(255 255 255 / .08); }
+}
+.signal-bubble.is-popping .bubble-pop-hint { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .signal-bubble:not(.is-popping) .bubble-face,
+  .bubble-pop-hint { animation: none !important; }
+}

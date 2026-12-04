@@ -43,7 +43,11 @@ function playBubbleSound(kind: BubbleSound) {
       oscillator.start(now + start);
       oscillator.stop(now + start + duration + 0.02);
     };
-    if (kind === 'pop') makeTone(520, 115, 0, 0.14, 'sine', 0.18);
+    if (kind === 'pop') {
+      makeTone(360, 720, 0, 0.09, 'sine', 0.12);
+      makeTone(740, 180, 0.07, 0.18, 'sine', 0.2);
+      makeTone(1200, 600, 0.11, 0.12, 'triangle', 0.07);
+    }
     else if (kind === 'open') {
       makeTone(520, 690, 0, 0.12, 'triangle', 0.12);
       makeTone(760, 980, 0.095, 0.15, 'sine', 0.1);
@@ -70,7 +74,10 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
     tapTimer.current = null;
     markBubble(toastId, 'dismissed');
     setExitMode(mode);
-    if (mode === 'pop') setBurst(true);
+    if (mode === 'pop') {
+      setBurst(true);
+      try { if ('vibrate' in navigator) navigator.vibrate([12, 24, 10]); } catch { /* Haptics are optional. */ }
+    }
     playBubbleSound(mode);
     setExitDirection(direction);
     window.setTimeout(() => onDismiss(toastId), mode === 'pop' ? 1580 : 220);
@@ -78,6 +85,7 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     pointerStart.current = { x: event.clientX, y: event.clientY };
+    try { if ('vibrate' in navigator) navigator.vibrate(7); } catch { /* Haptics are optional. */ }
   };
 
   const onPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
@@ -205,6 +213,7 @@ function SignalBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; 
         <span className="text-sm font-black tracking-wider">{toast.direction}</span>
         <span className="text-[10px] font-bold tracking-[0.16em] opacity-85">{toast.kind === 'break-retest' ? 'BREAK & RETEST' : toast.timeframe}</span>
         <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
+        <span className="bubble-pop-hint">✦ TAP TO POP ✦</span>
       </span>
     </button>
     {open && <SignalDetails toast={toast} onClose={() => setOpen(false)} onDismiss={() => onDismiss(toast.id)} onOpenChart={() => onOpenChart(toast.symbol, toast.granularity, toast.chartTargetId, toast.id.startsWith('super:') ? toast.id.slice(6) : undefined)} />}
@@ -228,6 +237,7 @@ function HitBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; ind
         {isStop ? <ShieldAlert className="h-6 w-6" /> : <Target className="h-6 w-6" />}
         <span className="text-xs font-black tracking-wider">{isStop ? 'STOP' : hitLabel}</span>
         <BubbleAssetName name={displayName} size={bubbleSize} id={toast.id} />
+        <span className="bubble-pop-hint">✦ TAP TO POP ✦</span>
       </span>
     </button>
     {open && <HitDetails toast={toast} onClose={() => setOpen(false)} onDismiss={() => onDismiss(toast.id)} onOpenChart={() => onOpenChart(toast.symbol, toast.granularity, toast.chartTargetId)} />}
