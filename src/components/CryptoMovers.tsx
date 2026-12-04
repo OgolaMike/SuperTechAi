@@ -163,7 +163,6 @@ export function CryptoMovers() {
 
         </div>
 
-      </div>
     </section>
   );
 }
