@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatLocalTime } from '@/lib/localTime';
 import { CryptoMoverAnalysis } from '@/components/CryptoMoverAnalysis';
-import type { SignalLearningModel } from '@/lib/aiLearning';
+import { trainSignalLearningModel, type SignalLearningModel } from '@/lib/aiLearning';
 import { Coins, Loader2, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   fetchCryptoMovers,
@@ -16,7 +16,9 @@ const LEADERBOARD_SIZE = 10;
 
 type LoadState = { movers: CryptoMover[]; error: string | null; loading: boolean };
 
-export function CryptoMovers({ aiModel }: { aiModel: SignalLearningModel }) {
+const EMPTY_AI_MODEL = trainSignalLearningModel([]);
+
+export function CryptoMovers({ aiModel = EMPTY_AI_MODEL }: { aiModel?: SignalLearningModel }) {
   const [load, setLoad] = useState<LoadState>({ movers: [], error: null, loading: true });
   const [today, setToday] = useState<LoadState & { updatedAt: string | null }>({ movers: [], error: null, loading: true, updatedAt: null });
   const [reloadKey, setReloadKey] = useState(0);
