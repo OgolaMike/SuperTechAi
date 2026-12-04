@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchNewsIntelligence } from '@/lib/independentApi';
 import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, ExternalLink, Globe2, Newspaper, RefreshCw, Search, Sparkles } from 'lucide-react';
 
@@ -264,44 +264,56 @@ export function NewsIntelligence() {
         </div>
         {feed?.calendar?.error && <p className="border-b border-amber-400/15 bg-amber-400/[.04] px-4 py-3 text-xs text-amber-200">Calendar temporarily unavailable: {feed.calendar.error}</p>}
         {!feed?.calendar?.error && visibleCalendarEvents.length === 0 && <div className="p-8 text-center"><CalendarDays className="mx-auto h-8 w-8 text-ink-3" /><p className="mt-3 text-sm font-semibold text-ink">{calendarMode === 'upcoming' ? 'No upcoming events in this impact filter' : 'No recent releases in this window'}</p><p className="mt-1 text-xs text-ink-3">The calendar refreshes automatically with News Intelligence.</p></div>}
-        <div className="divide-y divide-line/10">
-          {visibleCalendarEvents.map((event) => {
-            const signal = signalByEvent.get(event.id);
-            const released = event.ts * 1000 <= clock;
-            const prior = latestReleaseFor(event);
-            const region = CURRENCY_REGIONS[event.currency] ?? { name: event.currency, flag: '🌐' };
-            const guide = eventGuide(event.title);
-            const expanded = expandedEventId === event.id;
-            return <article key={event.id} className="border-b border-line/10 p-4 last:border-b-0 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2"><span className="text-lg">{region.flag}</span><span>{region.name}</span><span className="text-ink-3">· Symbol: <b className="text-ink">{event.currency}</b></span></div>
-                <span className={'rounded-md border px-3 py-1.5 text-xs font-bold ' + calendarImpactClass(event.impact)}>{event.impact.toUpperCase()} IMPACT</span>
-              </div>
-              <button type="button" onClick={() => setExpandedEventId(expanded ? null : event.id)} aria-expanded={expanded} className="mt-3 flex w-full flex-wrap items-center justify-between gap-3 text-left">
-                <span><span className="block text-base font-bold text-ink">{event.title}</span><span className="mt-1 block text-xs text-ink-3">{guide.category} · {calendarTime(event.time)}{event.period ? ' · Period ' + event.period : ''}{event.confidence ? ' · ' + calendarConfidenceLabel(event.confidence) : ''}{event.status === 'tentative' ? ' · Tentative time' : ''}</span></span>
-                <span className="text-right"><span className={'block text-sm font-black tabular-nums ' + (released ? 'text-ink-3' : 'text-sky-300')}>{released ? 'Released' : eventCountdown(event.ts, clock)}</span><span className="mt-1 block text-[10px] text-ink-3">{released ? 'Release status' : 'Time until release'} · {expanded ? 'Hide details' : 'View event details'}</span></span>
-              </button>
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                <div className="rounded-xl border border-line/10 bg-surface/[.035] p-3">
-                  <p className="text-xs font-bold text-ink">Latest release</p>
-                  <p className="mt-1 text-[10px] text-ink-3">{prior ? calendarTime(prior.time) : 'Previous published result not available in this feed window'}</p>
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{prior?.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{prior?.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={prior?.actual ? 'text-emerald-300' : 'text-ink-2'}>{prior?.actual || event.previous || '—'}</b></div></div>
-                </div>
-                <div className="rounded-xl border border-sky-300/15 bg-sky-300/[.035] p-3">
-                  <p className="text-xs font-bold text-ink">Next release</p><p className="mt-1 text-[10px] text-ink-3">{calendarTime(event.time)}</p>
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{event.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{event.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={event.actual ? 'text-emerald-300' : 'text-ink-2'}>{event.actual || 'Pending'}</b></div></div>
-                </div>
-              </div>
-              {expanded && <div className="mt-3 space-y-3 rounded-xl border border-accent/15 bg-accent/[.035] p-4">
-                <div><p className="text-xs font-bold text-ink">What this indicator measures</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.description}</p><p className="mt-1 text-[10px] text-ink-3">Category: {guide.category} · Typical units: {guide.units}</p></div>
-                <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-lg bg-rose-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-rose-300">If higher than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.higher}</p></div><div className="rounded-lg bg-emerald-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-emerald-300">If lower than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.lower}</p></div></div>
-                {signal && <div className="rounded-lg border border-accent/15 p-3"><div className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-black uppercase text-accent">Fundamental context</span><span className="rounded-full border border-line/15 px-2 py-1 text-[10px] font-bold text-ink-2">{signal.bias} · {signal.confidence}</span></div><p className="mt-1 text-xs leading-relaxed text-ink-2">{signal.explanation}</p><p className="mt-1 text-[10px] text-amber-200/80">{signal.caution}</p></div>}
-                <p className="text-[10px] leading-relaxed text-ink-3">This is an indicator guide, not a prediction. The actual market response can differ from the typical relationship shown.</p>
-              </div>}
-              {event.status === 'moved' && <p className="mt-2 text-[10px] text-amber-300">Release time changed{event.moved_from ? ' from ' + calendarTime(event.moved_from) : ''}.</p>}
-              {released && !event.actual && <p className="mt-2 text-[10px] text-amber-300">Release time passed — waiting for the provider to publish the actual figure.</p>}
-            </article>;
-          })}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+            <thead className="bg-[#0b1930] text-[10px] font-bold uppercase tracking-wider text-slate-300">
+              <tr>
+                <th className="px-3 py-3">Time (EAT)</th><th className="px-3 py-3">Currency</th><th className="px-3 py-3">Impact</th><th className="min-w-56 px-3 py-3">Event</th><th className="px-3 py-3">Actual</th><th className="px-3 py-3">Forecast</th><th className="px-3 py-3">Previous</th><th className="px-3 py-3 text-right">Countdown</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line/10">
+              {visibleCalendarEvents.map((event) => {
+                const signal = signalByEvent.get(event.id);
+                const released = event.ts * 1000 <= clock;
+                const prior = latestReleaseFor(event);
+                const region = CURRENCY_REGIONS[event.currency] ?? { name: event.currency, flag: '🌐' };
+                const guide = eventGuide(event.title);
+                const expanded = expandedEventId === event.id;
+                return <React.Fragment key={event.id}>
+                  <tr className={expanded ? 'bg-accent/[.035]' : 'bg-transparent hover:bg-surface/[.045]'}>
+                    <td className="whitespace-nowrap px-3 py-3 text-[11px] tabular-nums text-ink-2">{calendarTime(event.time)}</td>
+                    <td className="px-3 py-3"><span title={region.name} className="inline-flex items-center gap-1.5 font-bold text-ink"><span>{region.flag}</span>{event.currency}</span></td>
+                    <td className="px-3 py-3"><span className={'rounded-md border px-2 py-1 text-[9px] font-black uppercase ' + calendarImpactClass(event.impact)}>{event.impact}</span></td>
+                    <td className="px-3 py-3"><button type="button" onClick={() => setExpandedEventId(expanded ? null : event.id)} aria-expanded={expanded} className="text-left font-semibold leading-snug text-ink hover:text-accent">{event.title}<span className="mt-1 block text-[9px] font-normal text-ink-3">{guide.category}{event.status === 'tentative' ? ' · Tentative time' : ''}{event.period ? ' · ' + event.period : ''}</span></button></td>
+                    <td className={'whitespace-nowrap px-3 py-3 font-bold tabular-nums ' + (event.actual ? 'text-emerald-300' : 'text-ink-3')}>{event.actual || '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-ink-2">{event.forecast || '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-ink-2">{event.previous || '—'}</td>
+                    <td className={'whitespace-nowrap px-3 py-3 text-right font-black tabular-nums ' + (released ? 'text-ink-3' : 'text-sky-300')}>{released ? 'Released' : eventCountdown(event.ts, clock)}</td>
+                  </tr>
+                  {expanded && <tr><td colSpan={8} className="bg-surface/[.025] px-3 py-4 sm:px-5">
+                    <div className="grid gap-3 lg:grid-cols-2">
+                      <div className="rounded-xl border border-line/10 bg-surface/[.035] p-3">
+                        <p className="text-xs font-bold text-ink">Latest release</p><p className="mt-1 text-[10px] text-ink-3">{prior ? calendarTime(prior.time) : 'Previous published result not available in this feed window'}</p>
+                        <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{prior?.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{prior?.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={prior?.actual ? 'text-emerald-300' : 'text-ink-2'}>{prior?.actual || event.previous || '—'}</b></div></div>
+                      </div>
+                      <div className="rounded-xl border border-sky-300/15 bg-sky-300/[.035] p-3">
+                        <p className="text-xs font-bold text-ink">Next release · {calendarTime(event.time)}</p>
+                        <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-[10px] text-ink-3">Prev.</p><b className="text-ink-2">{event.previous || '—'}</b></div><div><p className="text-[10px] text-ink-3">Cons.</p><b className="text-ink-2">{event.forecast || '—'}</b></div><div><p className="text-[10px] text-ink-3">Act.</p><b className={event.actual ? 'text-emerald-300' : 'text-ink-2'}>{event.actual || 'Pending'}</b></div></div>
+                      </div>
+                    </div>
+                    <div className="mt-3 space-y-3 rounded-xl border border-accent/15 bg-accent/[.035] p-4">
+                      <div><p className="text-xs font-bold text-ink">What this indicator measures</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.description}</p><p className="mt-1 text-[10px] text-ink-3">Category: {guide.category} · Typical units: {guide.units}</p></div>
+                      <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-lg bg-rose-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-rose-300">If higher than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.higher}</p></div><div className="rounded-lg bg-emerald-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-emerald-300">If lower than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.lower}</p></div></div>
+                      {signal && <div className="rounded-lg border border-accent/15 p-3"><div className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-black uppercase text-accent">Fundamental context</span><span className="rounded-full border border-line/15 px-2 py-1 text-[10px] font-bold text-ink-2">{signal.bias} · {signal.confidence}</span></div><p className="mt-1 text-xs leading-relaxed text-ink-2">{signal.explanation}</p><p className="mt-1 text-[10px] text-amber-200/80">{signal.caution}</p></div>}
+                      <p className="text-[10px] leading-relaxed text-ink-3">This is an indicator guide, not a prediction. The actual market response can differ from the typical relationship shown.</p>
+                    </div>
+                    {event.status === 'moved' && <p className="mt-2 text-[10px] text-amber-300">Release time changed{event.moved_from ? ' from ' + calendarTime(event.moved_from) : ''}.</p>}
+                    {released && !event.actual && <p className="mt-2 text-[10px] text-amber-300">Release time passed — waiting for the provider to publish the actual figure.</p>}
+                  </td></tr>}
+                </React.Fragment>;
+              })}
+            </tbody>
+          </table>
         </div>
         <div className="border-t border-line/10 bg-surface/[.025] p-4">
           <div className="flex flex-wrap items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /><p className="text-xs font-bold text-ink">Released-news intelligence</p><span className="ml-auto text-[10px] text-ink-3">{feed?.calendar?.aiAvailable ? 'AI analysis active' : 'Waiting for AI analysis'}</span></div>
