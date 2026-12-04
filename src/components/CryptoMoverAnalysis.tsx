@@ -17,6 +17,7 @@ type Props = {
   canMonitor: boolean;
   onMonitor: () => void;
   aiModel: SignalLearningModel;
+  showMonitorControls?: boolean;
 };
 
 function describeMarket(state: TfState) {
@@ -61,7 +62,7 @@ function describeMarket(state: TfState) {
   };
 }
 
-export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitored, canMonitor, onMonitor, aiModel }: Props) {
+export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitored, canMonitor, onMonitor, aiModel, showMonitorControls = true }: Props) {
   const [timeframe, setTimeframe] = useState<Timeframe>(OFFICIAL_TIMEFRAMES.find((item) => item.label === 'M30') ?? OFFICIAL_TIMEFRAMES[2]);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,19 +131,19 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
               {OFFICIAL_TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}
             </select>
           </label>
-          {isMonitored ? (
+          {showMonitorControls && (isMonitored ? (
             <span className="rounded-lg border border-up/30 bg-up/10 px-3 py-2 text-xs font-semibold text-up">In monitored assets</span>
           ) : (
             <button type="button" onClick={onMonitor} disabled={!canMonitor}
               className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent disabled:cursor-not-allowed disabled:opacity-50">
               {canMonitor ? 'Add to alert monitoring' : 'Alert monitoring full'}
             </button>
-          )}
+          ))}
         </div>
-        {!isMonitored && !canMonitor && (
+        {showMonitorControls && !isMonitored && !canMonitor && (
           <p className="px-4 pb-3 text-xs text-ink-3">Your alert-monitoring list is full. This only limits configured alerts; the chart and market analysis remain available for this pair.</p>
         )}
-        {isMonitored && (
+        {showMonitorControls && isMonitored && (
           <p className="px-4 pb-3 text-xs text-ink-3">This pair is monitored for your configured signal and pending-order alerts.</p>
         )}
       </div>

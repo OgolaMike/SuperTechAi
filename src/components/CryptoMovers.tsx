@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatLocalTime } from '@/lib/localTime';
+import { CryptoMoverAnalysis } from '@/components/CryptoMoverAnalysis';
+import type { SignalLearningModel } from '@/lib/aiLearning';
 import { Coins, Loader2, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   fetchCryptoMovers,
@@ -14,7 +16,7 @@ const LEADERBOARD_SIZE = 10;
 
 type LoadState = { movers: CryptoMover[]; error: string | null; loading: boolean };
 
-export function CryptoMovers() {
+export function CryptoMovers({ aiModel }: { aiModel: SignalLearningModel }) {
   const [load, setLoad] = useState<LoadState>({ movers: [], error: null, loading: true });
   const [today, setToday] = useState<LoadState & { updatedAt: string | null }>({ movers: [], error: null, loading: true, updatedAt: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -68,6 +70,10 @@ export function CryptoMovers() {
 
   const todayGainers = useMemo(() => [...today.movers].sort((a, b) => b.changePct - a.changePct).slice(0, LEADERBOARD_SIZE), [today.movers]);
   const todayLosers = useMemo(() => [...today.movers].sort((a, b) => a.changePct - b.changePct).slice(0, LEADERBOARD_SIZE), [today.movers]);
+  const chartMover = useMemo(() => {
+    const available = [...today.movers, ...dayMovers];
+    return available.find((mover) => mover.symbol === selectedSymbol) ?? today.movers[0] ?? dayMovers[0] ?? null;
+  }, [today.movers, dayMovers, selectedSymbol]);
   return (
     <section className="mt-8 flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -75,7 +81,7 @@ export function CryptoMovers() {
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Crypto watch list</p>
           <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">Crypto market movers</h2>
           <p className="mt-1 max-w-2xl text-sm text-ink-2">
-            See live current-day gainers and losers, then explore the last 7 completed market days. Current-day rankings refresh automatically every 60 seconds. Historical daily candles retain UTC market-day boundaries for historical snapshots. Use the Dashboard for the full live chart and band analysis.
+            Explore live gainers and losers, historical market days, and a full interactive live chart with timeframe selection and band analysis.
           </p>
         </div>
         <button
@@ -163,6 +169,30 @@ export function CryptoMovers() {
 
         </div>
 
+      {chartMover && (
+        <section className="mt-2" aria-label="Selected cryptocurrency live chart">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Live chart &amp; technical analysis</p>
+              <h3 className="mt-1 text-lg font-semibold text-ink">{chartMover.base}/USDT</h3>
+              <p className="mt-1 text-xs text-ink-3">Choose any coin above or in the watchlist to switch this chart.</p>
+            </div>
+            <span className="rounded-full border border-up/25 bg-up/10 px-3 py-1.5 text-[10px] font-bold text-up">LIVE BINANCE MARKET</span>
+          </div>
+          <CryptoMoverAnalysis
+            key={chartMover.symbol}
+            symbol={chartMover.symbol}
+            name={chartMover.base}
+            changePct={chartMover.changePct}
+            close={chartMover.close}
+            isMonitored={false}
+            canMonitor={false}
+            onMonitor={() => undefined}
+            aiModel={aiModel}
+            showMonitorControls={false}
+          />
+        </section>
+      )}
     </section>
   );
 }
