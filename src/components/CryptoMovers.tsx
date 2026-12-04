@@ -12,11 +12,11 @@ import {
 
 const LEADERBOARD_SIZE = 10;
 
-type Props = { selectedSymbols: string[]; onMonitorAsset: (symbol: string) => void };
+type Props = {};
 
 type LoadState = { movers: CryptoMover[]; error: string | null; loading: boolean };
 
-export function CryptoMovers({ selectedSymbols, onMonitorAsset }: Props) {
+export function CryptoMovers(_props: Props) {
   const [load, setLoad] = useState<LoadState>({ movers: [], error: null, loading: true });
   const [today, setToday] = useState<LoadState & { updatedAt: string | null }>({ movers: [], error: null, loading: true, updatedAt: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -77,7 +77,7 @@ export function CryptoMovers({ selectedSymbols, onMonitorAsset }: Props) {
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Crypto watch list</p>
           <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">Crypto market movers</h2>
           <p className="mt-1 max-w-2xl text-sm text-ink-2">
-            See live current-day gainers and losers, then explore the last 7 completed market days. Current-day rankings refresh automatically every 60 seconds. Historical daily candles retain UTC market-day boundaries for historical snapshots. Select any mover to open its live chart and analysis.
+            See live current-day gainers and losers, then explore the last 7 completed market days. Current-day rankings refresh automatically every 60 seconds. Historical daily candles retain UTC market-day boundaries for historical snapshots. Use the Dashboard for the full live chart and band analysis.
           </p>
         </div>
         <button
