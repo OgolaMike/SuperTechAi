@@ -105,13 +105,6 @@ function calendarImpactClass(impact: string) {
   if (impact === 'medium') return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
   return 'border-line/15 bg-surface/[.05] text-ink-2';
 }
-function calendarConfidenceLabel(confidence?: string) {
-  if (confidence === 'official') return 'Official schedule';
-  if (confidence === 'sources_agree') return 'Sources agree';
-  if (confidence === 'single_source') return 'Single source';
-  if (confidence === 'sources_disagree') return 'Tentative · sources differ';
-  return '';
-}
 function impactClass(impact: Impact) {
   if (impact === 'bullish') return 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300';
   if (impact === 'bearish') return 'border-rose-400/25 bg-rose-400/10 text-rose-300';
