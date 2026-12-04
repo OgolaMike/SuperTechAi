@@ -232,7 +232,7 @@ function HitBubble({ toast, index, onDismiss, onOpenChart }: { toast: Toast; ind
     <button type="button" aria-label={`Open ${toast.message} details for ${toast.symbol}`} {...gestures}
       className={`signal-bubble ${gestures.burst ? 'is-popping' : ''} pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center justify-center gap-1 overflow-visible rounded-full border-2 px-3 py-3 shadow-[0_0_30px_-8px] backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isStop ? 'border-down/80 bg-down/15 text-down shadow-down/40' : 'border-warn/80 bg-warn/15 text-warn shadow-warn/40'}`}
       style={{ width: bubbleSize, height: bubbleSize, left: index % 2 === 0 ? '25%' : '75%', bottom: '-150px', animationDelay: `${index * 850}ms`, animationPlayState: open || gestures.exiting ? 'paused' : 'running', ...gestures.style }} onAnimationEnd={() => { if (!open && !gestures.exiting) { markBubble(toast.id, 'expired'); onDismiss(toast.id); } }}>
-      {gestures.burst && <ConfettiBurst />}
+      {gestures.burst && <><WaterBubbleBurst /><ConfettiBurst /></>}
       <span className="bubble-face pointer-events-none relative z-10 flex flex-col items-center justify-center gap-1">
         {isStop ? <ShieldAlert className="h-6 w-6" /> : <Target className="h-6 w-6" />}
         <span className="text-xs font-black tracking-wider">{isStop ? 'STOP' : hitLabel}</span>
