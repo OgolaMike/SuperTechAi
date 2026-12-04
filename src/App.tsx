@@ -184,7 +184,7 @@ function App() {
               <SignOutButton />
             </div>
           </div>
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 lg:flex-col lg:items-stretch">
             <ViewNav view={view} isAdmin={isAdmin} onChange={setView} />
             <AssetSelector
               assets={assets}
