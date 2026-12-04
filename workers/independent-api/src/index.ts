@@ -512,7 +512,16 @@ export default {
     const companyPaymentAddressResponse = await handleCompanyPaymentAddress(request, env, cors);
     if (companyPaymentAddressResponse) return companyPaymentAddressResponse;
     if (url.pathname === "/api/news-intelligence" && request.method === "GET") {
-      return handleNewsIntelligence(request, env, cors);
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to view News Intelligence." }, 401, cors);
+        const approved = await isApprovedMember(account, env);
+        if (!approved) return json({ error: "approved_membership_required", detail: "An approved membership is required to view News Intelligence." }, 403, cors);
+        return handleNewsIntelligence(request, env, cors);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "membership_status_unavailable";
+        return json({ error: "membership_verification_unavailable", detail }, 503, cors);
+      }
     }
 
     if (url.pathname === "/api/health" && request.method === "GET") {
