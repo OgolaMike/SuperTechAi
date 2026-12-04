@@ -103,7 +103,7 @@ jobs:
               plan: item.rate_plan?.public_name || item.rate_plan?.name || item.rate_plan?.id || 'unknown',
               state: item.state || 'unknown',
             }))));
-            NODE
+          NODE
           else
             echo "::warning::Cloudflare account plan metadata is not available to this API token."
           fi
