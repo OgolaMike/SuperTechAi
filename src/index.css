@@ -563,3 +563,31 @@ body, #root { touch-action: pan-y pinch-zoom; }
   68% { opacity: .82; transform: translate(-50%, 0) scale(.72) rotate(9deg); filter: brightness(1.35); }
   100% { opacity: 0; transform: translate(-50%, 0) scale(0) rotate(24deg); filter: blur(3px); }
 }
+
+
+/* A single tap produces a quick, visible burst with outward-flying confetti. */
+.supertech-bubble-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  box-shadow: 0 0 7px currentColor;
+  animation: supertech-confetti-scatter 340ms cubic-bezier(.12,.72,.24,1) both;
+}
+.supertech-bubble-confetti:nth-child(3n) { width: 5px; height: 5px; border-radius: 50%; }
+.supertech-bubble-confetti:nth-child(3n + 1) { width: 4px; height: 9px; }
+@keyframes supertech-confetti-scatter {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(0deg); }
+  12% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y))) rotate(var(--confetti-rotate)) scale(.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .supertech-bubble-confetti { animation-duration: 1ms; }
+}
