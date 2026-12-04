@@ -135,11 +135,11 @@ function useBubbleGestures(toastId: string, onDismiss: (id: string) => void, onO
 }
 
 
-const CONFETTI_PARTICLES = Array.from({ length: 24 }, (_, index) => ({
-  x: Math.round(Math.cos((index / 24) * Math.PI * 2) * (56 + (index % 3) * 18)),
-  y: Math.round(Math.sin((index / 24) * Math.PI * 2) * (56 + (index % 3) * 18)),
+const CONFETTI_PARTICLES = Array.from({ length: 32 }, (_, index) => ({
+  x: Math.round(Math.cos((index / 32) * Math.PI * 2) * (76 + (index % 4) * 13)),
+  y: Math.round(Math.sin((index / 32) * Math.PI * 2) * (76 + (index % 4) * 13)),
   rotate: (index * 47) % 220 - 110,
-  delay: (index % 4) * 9,
+  delay: (index % 4) * 6,
 }));
 
 function ConfettiBurst() {
