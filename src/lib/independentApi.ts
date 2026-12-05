@@ -375,3 +375,16 @@ export function fetchAcademyProgress(): Promise<AcademyProgress> {
 export function saveAcademyProgress(completedIds: string[]): Promise<AcademyProgress> {
   return authenticatedRequest("/api/academy/progress", { method: "PUT", body: JSON.stringify({ completedIds }) });
 }
+
+export type AcademyVideo = { id: string; lessonId: string; title: string; description: string; category: string; status?: string; durationSeconds: number | null; streamUrl: string };
+export function academyVideoStreamUrl(path: string): string { return apiBase + path; }
+export async function fetchAcademyVideos(includeDrafts = false): Promise<{ videos: AcademyVideo[] }> { return authenticatedRequest("/api/academy/videos" + (includeDrafts ? "?includeDrafts=1" : "")); }
+export function publishAcademyVideo(videoId: string): Promise<{ video: AcademyVideo }> { return authenticatedRequest("/api/academy/videos/publish", { method: "POST", body: JSON.stringify({ videoId }) }); }
+export async function uploadAcademyVideo(input: { lessonId: string; title: string; description: string; category: string; file: File }): Promise<{ video: AcademyVideo }> {
+  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", { method: "POST", body: {} });
+  const form = new FormData(); form.append("lessonId", input.lessonId); form.append("title", input.title); form.append("description", input.description); form.append("category", input.category); form.append("file", input.file, input.file.name);
+  const response = await fetch(apiBase + "/api/academy/videos/upload", { method: "POST", headers: { Authorization: "Bearer " + jwt.jwt }, body: form, cache: "no-store" });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail || payload.message || payload.error || "Academy video upload failed.");
+  return payload;
+}
