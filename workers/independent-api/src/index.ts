@@ -608,11 +608,12 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required" }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
-        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID || !env.ACADEMY_PROGRESS_TABLE_ID || !env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) {
+        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID || !env.ACADEMY_PROGRESS_TABLE_ID) {
           return json({ error: "academy_backend_not_configured", detail: "Academy cloud services are being prepared. Please try again later." }, 503, cors);
         }
         const admin = isConfiguredAdmin(account, env);
         if (url.pathname === "/api/academy/videos" && request.method === "GET") {
+          if (!env.ACADEMY_VIDEOS_TABLE_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
           const rows = await academyListRows(env, env.ACADEMY_VIDEOS_TABLE_ID, [
             { method: "equal", attribute: "status", values: ["published"] },
             { method: "orderDesc", attribute: "published_at" },
@@ -627,6 +628,7 @@ export default {
         }
         const videoStreamMatch = url.pathname.match(/^\/api\/academy\/videos\/([A-Za-z0-9_-]{1,36})\/stream$/);
         if (videoStreamMatch && request.method === "GET") {
+          if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
           const video = await academyGetRow(env, env.ACADEMY_VIDEOS_TABLE_ID, videoStreamMatch[1]);
           if (!video || video.status !== "published" || !video.storage_file_id) return json({ error: "published_video_not_found" }, 404, cors);
           const storageUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.ACADEMY_VIDEO_BUCKET_ID) + "/files/" + encodeURIComponent(String(video.storage_file_id)) + "/download";
