@@ -38,7 +38,8 @@ const schemas = [
     ["user_id","string",36],["lesson_id","string",36],["message","string",1200],["created_at","datetime"]
   ], indexes: [
     ["academy_discussions_user_created","key",["user_id","created_at"]],
-    ["academy_discussions_lesson_created","key",["lesson_id","created_at"]]
+    ["academy_discussions_lesson_created","key",["lesson_id","created_at"]],
+    ["academy_discussions_member_lesson_created","key",["user_id","lesson_id","created_at"]]
   ]}
 ];
 for (const schema of schemas) {
