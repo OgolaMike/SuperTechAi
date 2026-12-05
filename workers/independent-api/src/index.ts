@@ -625,7 +625,7 @@ export default {
           ]);
           return json({ videos: rows.map(row => ({
             id: row.$id, lessonId: row.lesson_id, title: row.title || "Academy video",
-            description: row.description || "", category: row.category || "General",
+            description: row.description || "", category: row.category || "General", status: row.status || "published",
             durationSeconds: Number(row.duration_seconds) || null,
             streamUrl: "/api/academy/videos/" + encodeURIComponent(String(row.$id)) + "/stream",
           })) }, 200, cors);
