@@ -40,6 +40,11 @@ const schemas = [
     ["academy_discussions_user_created","key",["user_id","created_at"]],
     ["academy_discussions_lesson_created","key",["lesson_id","created_at"]],
     ["academy_discussions_member_lesson_created","key",["user_id","lesson_id","created_at"]]
+  ]},
+  { id: process.env.ACADEMY_PROGRESS_TABLE_ID || "academy_progress", name: "Academy Progress", columns: [
+    ["user_id","string",36],["completed_json","string",12000],["updated_at","datetime"]
+  ], indexes: [
+    ["academy_progress_user_updated","key",["user_id","updated_at"]]
   ]}
 ];
 for (const schema of schemas) {
