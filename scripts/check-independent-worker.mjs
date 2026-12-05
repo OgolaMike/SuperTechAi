@@ -44,6 +44,10 @@ for (const [label, condition] of [
   ['Academy progress is scoped to authenticated member', worker.includes('/api/academy/progress') && worker.includes('attribute: "user_id", values: [account.$id]')],
   ['Academy progress only accepts published lesson IDs', worker.includes('publishedIds.has(id)')],
   ['Academy progress table is configured for Appwrite', config.includes('ACADEMY_PROGRESS_TABLE_ID')],
+  ['Academy progress PUT requests are routed', worker.includes('["GET", "POST", "PUT", "PATCH"].includes(request.method)')],
+  ['Academy video listing returns published videos only', worker.includes('url.pathname === "/api/academy/videos"') && worker.includes('attribute: "status", values: ["published"]')],
+  ['Academy video streaming requires published metadata and Appwrite storage', worker.includes('video.status !== "published"') && worker.includes('/storage/buckets/') && worker.includes('X-Appwrite-Key')],
+  ['Academy video metadata table and private bucket are configured', config.includes('ACADEMY_VIDEOS_TABLE_ID') && config.includes('ACADEMY_VIDEO_BUCKET_ID') && provision.includes('fileSecurity: true')],
 
   ['signal history is scoped to the authenticated member', worker.includes('column: "user_id", values: [account.$id]')],
   ['signal history uses deterministic member-specific row IDs', worker.includes('sha256(`${account.$id}|${record.signal_key}`)')],
