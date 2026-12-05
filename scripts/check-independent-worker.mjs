@@ -41,6 +41,9 @@ for (const [label, condition] of [
   ['Academy discussion posts are bound to authenticated member', worker.includes('user_id: account.$id, lesson_id: lessonId, message')],
   ['Academy discussions are limited to member-owned rows', worker.includes('attribute: "user_id", values: [account.$id]')],
   ['Academy tables are configured for Appwrite', config.includes('ACADEMY_LESSONS_TABLE_ID') && config.includes('ACADEMY_DISCUSSIONS_TABLE_ID')],
+  ['Academy progress is scoped to authenticated member', worker.includes('/api/academy/progress') && worker.includes('attribute: "user_id", values: [account.$id]')],
+  ['Academy progress only accepts published lesson IDs', worker.includes('publishedIds.has(id)')],
+  ['Academy progress table is configured for Appwrite', config.includes('ACADEMY_PROGRESS_TABLE_ID')],
 
   ['signal history is scoped to the authenticated member', worker.includes('column: "user_id", values: [account.$id]')],
   ['signal history uses deterministic member-specific row IDs', worker.includes('sha256(`${account.$id}|${record.signal_key}`)')],
