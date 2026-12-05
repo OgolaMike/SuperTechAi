@@ -502,7 +502,6 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
 
 
 type AcademyLessonRow = { $id: string; title?: string; summary?: string; objective?: string; steps_json?: string; narration?: string; category?: string; status?: string; created_at?: string; updated_at?: string };
-type AcademyDiscussionRow = { $id: string; user_id?: string; lesson_id?: string; message?: string; created_at?: string };
 function academyTableUrl(env: Env, tableId: string): string {
   return `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${tableId}/rows`;
 }
