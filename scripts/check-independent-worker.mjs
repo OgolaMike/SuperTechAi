@@ -54,8 +54,7 @@ for (const [label, condition] of [
   ['Video routes fail closed when private storage is not configured', worker.includes('if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID)')],
   ['Academy video uploads are admin-only and MP4 bounded', worker.includes('/api/academy/videos/upload') && worker.includes('if (!admin) return json({ error: "admin_required"') && worker.includes('file.type !== "video/mp4"')],
   ['Academy video publishing is admin-only', worker.includes('/api/academy/videos/publish') && worker.includes('status: "published"')],
-  ['Video file uploads use server-side Appwrite storage credentials', worker.includes('uploadForm.append("fileId"') && worker.includes('"X-Appwrite-Key": env.APPWRITE_API_KEY!')],]
-
+  ['Video file uploads use server-side Appwrite storage credentials', worker.includes('uploadForm.append("fileId"') && worker.includes('"X-Appwrite-Key": env.APPWRITE_API_KEY!')],
   ['signal history is scoped to the authenticated member', worker.includes('column: "user_id", values: [account.$id]')],
   ['signal history uses deterministic member-specific row IDs', worker.includes('sha256(`${account.$id}|${record.signal_key}`)')],
   ['signal history batches are bounded', worker.includes('body.records.length > 50') && worker.includes('contentLength > 64_000')],
