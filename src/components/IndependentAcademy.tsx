@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Circle, GraduationCap, MessageCircle, Send, Sparkles } from 'lucide-react';
 import lessons from '../../scripts/academy_video_worker/lessons.json';
-import { askIndependentPersonalAI, fetchAcademyLessons, fetchAcademyDiscussions, postAcademyDiscussion, generateAcademyLesson, publishAcademyLesson, fetchAcademyProgress, saveAcademyProgress, getMembershipAccess, type AcademyLesson, type AcademyDiscussion } from '@/lib/independentApi';
+import { academyVideoStreamUrl, askIndependentPersonalAI, fetchAcademyVideos, publishAcademyVideo, uploadAcademyVideo, fetchAcademyLessons, fetchAcademyDiscussions, postAcademyDiscussion, generateAcademyLesson, publishAcademyLesson, fetchAcademyProgress, saveAcademyProgress, getMembershipAccess, type AcademyLesson, type AcademyDiscussion, type AcademyVideo } from '@/lib/independentApi';
 
 type Lesson = AcademyLesson;
 const bundledLessons = lessons as Lesson[];
@@ -13,6 +13,11 @@ export function IndependentAcademy() {
   const [cloudStatus, setCloudStatus] = useState('loading');
   const [isAdmin, setIsAdmin] = useState(false);
   const [discussions, setDiscussions] = useState<AcademyDiscussion[]>([]);
+  const [videos, setVideos] = useState<AcademyVideo[]>([]);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoTitle, setVideoTitle] = useState('');
+  const [videoDescription, setVideoDescription] = useState('');
+  const [videoBusy, setVideoBusy] = useState(false);
   const [discussionDraft, setDiscussionDraft] = useState('');
   const [lessonTopic, setLessonTopic] = useState('');
   const [publishing, setPublishing] = useState(false);
@@ -27,11 +32,25 @@ export function IndependentAcademy() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const selected = useMemo(() => curriculum.find((lesson) => lesson.id === selectedId) ?? curriculum[0], [curriculum, selectedId]);
-  useEffect(() => { let active = true; Promise.all([fetchAcademyLessons(), getMembershipAccess(), fetchAcademyProgress()]).then(([result, access, progress]) => { if (!active) return; if (result.lessons.length) { setCurriculum(result.lessons); setSelectedId(result.lessons[0].id); } setIsAdmin(access.isAdmin); setCompleted(current => [...new Set([...current, ...progress.completedIds])]); setCloudStatus('connected'); }).catch(() => { if (active) setCloudStatus('offline'); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; Promise.all([fetchAcademyLessons(), getMembershipAccess(), fetchAcademyProgress(), fetchAcademyVideos(true)]).then(([result, access, progress, videoResult]) => { if (!active) return; if (result.lessons.length) { setCurriculum(result.lessons); setSelectedId(result.lessons[0].id); } setIsAdmin(access.isAdmin); setVideos(videoResult.videos); setCompleted(current => [...new Set([...current, ...progress.completedIds])]); setCloudStatus('connected'); }).catch(() => { if (active) setCloudStatus('offline'); }); return () => { active = false; }; }, []);
   useEffect(() => { if (!selected) return; let active = true; fetchAcademyDiscussions(selected.id).then(result => { if (active) setDiscussions(result.discussions); }).catch(() => { if (active) setDiscussions([]); }); return () => { active = false; }; }, [selected?.id]);
   const submitDiscussion = async (event: React.FormEvent) => { event.preventDefault(); if (!selected || discussionDraft.trim().length < 2) return; try { const result = await postAcademyDiscussion(selected.id, discussionDraft.trim()); setDiscussions(current => [...current, result.discussion]); setDiscussionDraft(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Discussion could not be posted.'); } };
   const createLesson = async (event: React.FormEvent) => { event.preventDefault(); if (lessonTopic.trim().length < 3 || publishing) return; setPublishing(true); setError(''); try { const result = await generateAcademyLesson(lessonTopic.trim()); setCurriculum(current => [result.lesson, ...current]); setSelectedId(result.lesson.id); setLessonTopic(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Lesson generation failed.'); } finally { setPublishing(false); } };
   const publishLesson = async () => { if (!selected || !isAdmin) return; setPublishing(true); setError(''); try { const result = await publishAcademyLesson(selected.id); setCurriculum(current => current.map(item => item.id === selected.id ? result.lesson : item)); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Lesson publishing failed.'); } finally { setPublishing(false); } };
+  const submitVideo = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selected || !videoFile || !videoTitle.trim() || videoBusy) return;
+    setVideoBusy(true); setError('');
+    try { const result = await uploadAcademyVideo({ lessonId: selected.id, title: videoTitle.trim(), description: videoDescription.trim(), category: selected.category || 'Trading education', file: videoFile }); setVideos(current => [result.video, ...current]); setVideoFile(null); setVideoTitle(''); setVideoDescription(''); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Video upload failed.'); }
+    finally { setVideoBusy(false); }
+  };
+  const publishVideo = async (videoId: string) => {
+    setVideoBusy(true); setError('');
+    try { const result = await publishAcademyVideo(videoId); setVideos(current => current.map(video => video.id === videoId ? result.video : video)); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Video publishing failed.'); }
+    finally { setVideoBusy(false); }
+  };
   const toggleComplete = (id: string) => {
     const next = completed.includes(id) ? completed.filter((item) => item !== id) : [...completed, id];
     setCompleted(next);
@@ -102,6 +121,8 @@ export function IndependentAcademy() {
           <p className="mt-2 text-sm leading-relaxed text-ink-2">{selected.summary}</p>
           <div className="mt-4 rounded-xl border border-line/10 bg-canvas/40 p-4"><p className="text-xs font-bold uppercase tracking-wider text-ink-3">What you will learn</p><p className="mt-2 text-sm leading-relaxed text-ink">{selected.objective}</p></div>
           <ol className="mt-4 space-y-3">{selected.steps.map((step, index) => <li key={index} className="flex gap-3 text-sm leading-relaxed text-ink-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-bold text-accent">{index + 1}</span><span>{step}</span></li>)}</ol>
+          {videos.filter(video => video.lessonId === selected.id && (video.status === "published" || isAdmin)).map(video => <div key={video.id} className="mt-5 rounded-xl border border-line/10 bg-canvas/40 p-4"><div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-ink-3">Video lesson</p><h3 className="mt-1 font-semibold text-ink">{video.title}</h3><p className="mt-1 text-xs text-ink-3">{video.description}</p></div>{video.status === "draft" && isAdmin && <button type="button" onClick={() => publishVideo(video.id)} disabled={videoBusy} className="shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-canvas disabled:opacity-40">Publish video</button>}</div>{video.status === "published" && <video controls preload="metadata" playsInline className="aspect-video w-full rounded-xl bg-black" src={academyVideoStreamUrl(video.streamUrl)} />}</div>)}
+          {isAdmin && <form onSubmit={submitVideo} className="mt-5 rounded-xl border border-accent/20 bg-accent/[.04] p-4"><p className="text-xs font-bold uppercase tracking-wider text-accent">Admin video upload</p><p className="mt-1 text-xs text-ink-3">Upload an MP4 lesson (up to 100 MB). Members can watch it after you publish it.</p><input value={videoTitle} onChange={event => setVideoTitle(event.target.value)} maxLength={180} placeholder="Video title" className="mt-3 w-full rounded-lg border border-line/15 bg-canvas/60 px-3 py-2.5 text-sm text-ink"/><textarea value={videoDescription} onChange={event => setVideoDescription(event.target.value)} maxLength={700} rows={2} placeholder="Short description (optional)" className="mt-2 w-full rounded-lg border border-line/15 bg-canvas/60 px-3 py-2.5 text-sm text-ink"/><input type="file" accept="video/mp4,.mp4" onChange={event => setVideoFile(event.target.files?.[0] || null)} className="mt-3 block w-full text-xs text-ink-2"/><button type="submit" disabled={!videoFile || !videoTitle.trim() || videoBusy} className="mt-3 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-canvas disabled:opacity-40">{videoBusy ? "Uploading…" : "Upload video draft"}</button></form>}
           <div className="mt-5 rounded-xl border border-line/10 bg-canvas/40 p-4"><p className="text-xs font-bold uppercase tracking-wider text-ink-3">Lesson narration</p><p className="mt-2 text-sm leading-relaxed text-ink-2">{selected.narration}</p></div>
           <button type="button" onClick={() => toggleComplete(selected.id)} className="mt-5 inline-flex items-center gap-2 rounded-xl border border-accent/25 bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent">{completed.includes(selected.id) ? <CheckCircle2 className="h-4 w-4"/> : <Circle className="h-4 w-4"/>}{completed.includes(selected.id) ? 'Mark as not completed' : 'Mark lesson complete'}</button>
           <div className="mt-6 border-t border-line/10 pt-4">
