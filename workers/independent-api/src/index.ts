@@ -29,6 +29,7 @@ export interface Env {
   PERSONAL_AI_MODEL?: string;
   ACADEMY_LESSONS_TABLE_ID?: string;
   ACADEMY_DISCUSSIONS_TABLE_ID?: string;
+  ACADEMY_PROGRESS_TABLE_ID?: string;
 }
 
 type AppwriteAccount = {
@@ -605,7 +606,7 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required" }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
-        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID) {
+        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID || !env.ACADEMY_PROGRESS_TABLE_ID) {
           return json({ error: "academy_backend_not_configured", detail: "Academy cloud services are being prepared. Please try again later." }, 503, cors);
         }
         const admin = isConfiguredAdmin(account, env);
@@ -655,6 +656,29 @@ export default {
           if (!/^[a-zA-Z0-9]{1,36}$/.test(lessonId)) return json({ error: "invalid_lesson_id" }, 400, cors);
           const row = await academyUpdateRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId, { status: "published", updated_at: new Date().toISOString(), published_by: account.$id });
           return json({ lesson: academyLessonPayload(row as AcademyLessonRow) }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/progress" && request.method === "GET") {
+          const rows = await academyListRows(env, env.ACADEMY_PROGRESS_TABLE_ID, [
+            { method: "equal", attribute: "user_id", values: [account.$id] },
+            { method: "limit", values: [1] },
+          ]);
+          let completedIds: string[] = [];
+          try { const parsed = JSON.parse(String(rows[0]?.completed_json || "[]")); if (Array.isArray(parsed)) completedIds = parsed.filter((value): value is string => typeof value === "string").slice(0, 500); } catch { /* malformed progress is treated as empty */ }
+          return json({ completedIds, updatedAt: rows[0]?.updated_at || null }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/progress" && request.method === "PUT") {
+          const body = await request.json().catch(() => null) as { completedIds?: unknown } | null;
+          if (!Array.isArray(body?.completedIds) || body.completedIds.length > 500) return json({ error: "invalid_academy_progress" }, 400, cors);
+          const requested = [...new Set(body.completedIds.filter((value): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,36}$/.test(value)))];
+          const published = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [{ method: "equal", attribute: "status", values: ["published"] }, { method: "limit", values: [100] }]);
+          const publishedIds = new Set(published.map(row => String(row.$id)));
+          const completedIds = requested.filter(id => publishedIds.has(id));
+          const now = new Date().toISOString();
+          const rows = await academyListRows(env, env.ACADEMY_PROGRESS_TABLE_ID, [{ method: "equal", attribute: "user_id", values: [account.$id] }, { method: "limit", values: [1] }]);
+          const data = { user_id: account.$id, completed_json: JSON.stringify(completedIds), updated_at: now };
+          if (rows[0]?.$id) await academyUpdateRow(env, env.ACADEMY_PROGRESS_TABLE_ID, String(rows[0].$id), data);
+          else await academyCreateRow(env, env.ACADEMY_PROGRESS_TABLE_ID, data);
+          return json({ completedIds, updatedAt: now }, 200, cors);
         }
         if (url.pathname === "/api/academy/discussions" && request.method === "GET") {
           const lessonId = String(url.searchParams.get("lessonId") || "").slice(0, 36);
