@@ -44,8 +44,8 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
   const ask = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
-    const history = messages.map((message) => ({
-      role: message.role === 'member' ? 'user' : 'assistant',
+    const history: Array<{ role: 'user' | 'assistant'; content: string }> = messages.map((message) => ({
+      role: message.role === 'member' ? 'user' as const : 'assistant' as const,
       content: message.text,
     }));
     setMessages((prev) => [...prev, { role: 'member', text: trimmed }]);
