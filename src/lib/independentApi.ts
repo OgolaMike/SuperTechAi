@@ -332,3 +332,20 @@ export async function fetchNewsIntelligence<T>(topic = "all"): Promise<T> {
   }
   return payload as T;
 }
+
+
+export type PersonalAIRequest = {
+  question: string;
+  goal: string;
+  assets: string[];
+  signalsCount: number;
+  signalContext: Array<Record<string, unknown>>;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+};
+
+export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; memory: "session_only" }> {
+  return authenticatedRequest("/api/personal-ai", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
