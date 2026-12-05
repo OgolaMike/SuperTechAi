@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Circle, GraduationCap, MessageCircle, Send, Sparkles } from 'lucide-react';
 import lessons from '../../scripts/academy_video_worker/lessons.json';
-import { askIndependentPersonalAI } from '@/lib/independentApi';
+import { askIndependentPersonalAI, fetchAcademyLessons, type AcademyLesson } from '@/lib/independentApi';
 
-type Lesson = { id: string; title: string; summary: string; objective: string; steps: string[]; narration: string };
-const curriculum = lessons as Lesson[];
+type Lesson = AcademyLesson;
+const bundledLessons = lessons as Lesson[];
 const PROGRESS_KEY = 'supertech-appwrite-academy-progress';
 
 export function IndependentAcademy() {
-  const [selectedId, setSelectedId] = useState(curriculum[0]?.id ?? '');
+  const [curriculum, setCurriculum] = useState<Lesson[]>(bundledLessons);
+  const [selectedId, setSelectedId] = useState(bundledLessons[0]?.id ?? '');
+  const [cloudStatus, setCloudStatus] = useState('loading');
   const [completed, setCompleted] = useState<string[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? '[]');
@@ -19,7 +21,8 @@ export function IndependentAcademy() {
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const selected = useMemo(() => curriculum.find((lesson) => lesson.id === selectedId) ?? curriculum[0], [selectedId]);
+  const selected = useMemo(() => curriculum.find((lesson) => lesson.id === selectedId) ?? curriculum[0], [curriculum, selectedId]);
+  useEffect(() => { let active = true; fetchAcademyLessons().then(result => { if (!active) return; if (result.lessons.length) { setCurriculum(result.lessons); setSelectedId(result.lessons[0].id); } setCloudStatus('connected'); }).catch(() => { if (active) setCloudStatus('offline'); }); return () => { active = false; }; }, []);
   const toggleComplete = (id: string) => {
     const next = completed.includes(id) ? completed.filter((item) => item !== id) : [...completed, id];
     setCompleted(next);
@@ -51,6 +54,7 @@ export function IndependentAcademy() {
         <div className="flex items-start gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10"><GraduationCap className="h-6 w-6 text-accent"/></div>
           <div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-accent">Learn • practise • grow</p><h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">SuperTech AI Academy</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">Practical lessons that take you from platform basics to trading knowledge, with an AI tutor available when you need clarification.</p></div>
+          <p className="mt-2 text-[11px] text-ink-3">{cloudStatus === 'connected' ? 'Connected to Appwrite Academy' : cloudStatus === 'loading' ? 'Connecting to Academy cloud…' : 'Cloud unavailable — showing bundled lessons'}</p>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <div className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-canvas/60"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${curriculum.length ? completed.filter((id) => curriculum.some((lesson) => lesson.id === id)).length / curriculum.length * 100 : 0}%` }}/></div>
@@ -92,7 +96,7 @@ export function IndependentAcademy() {
         {error && <p role="alert" className="mt-3 text-xs text-amber-400">{error}</p>}
         {answer && <div className="mt-4 rounded-xl border border-accent/15 bg-accent/[.05] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-accent"><MessageCircle className="h-4 w-4"/>Academy tutor</div><p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{answer}</p></div>}
       </section>
-      <p className="text-xs leading-relaxed text-ink-3">Learning progress is saved on this device. Lessons are currently bundled with the Appwrite edition; private cloud progress, member discussions, admin publishing and hosted lesson videos are the next Academy backend phase.</p>
+      <p className="text-xs leading-relaxed text-ink-3">Learning progress is saved on this device. Published lessons are loaded from Appwrite when the Academy service is configured. Cloud progress, discussions, admin publishing and hosted lesson videos are being added in stages.</p>
     </main>
   );
 }
