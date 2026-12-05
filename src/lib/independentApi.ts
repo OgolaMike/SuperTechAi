@@ -349,3 +349,21 @@ export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ an
     body: JSON.stringify(input),
   });
 }
+
+export type AcademyLesson = { id: string; title: string; summary: string; objective: string; steps: string[]; narration: string; category: string; status?: string; updatedAt?: string | null };
+export function fetchAcademyLessons(): Promise<{ lessons: AcademyLesson[] }> {
+  return authenticatedRequest("/api/academy/lessons");
+}
+export function generateAcademyLesson(topic: string, category = "Trading education"): Promise<{ lesson: AcademyLesson }> {
+  return authenticatedRequest("/api/academy/lessons/generate", { method: "POST", body: JSON.stringify({ topic, category }) });
+}
+export function publishAcademyLesson(lessonId: string): Promise<{ lesson: AcademyLesson }> {
+  return authenticatedRequest("/api/academy/lessons/publish", { method: "POST", body: JSON.stringify({ lessonId }) });
+}
+export type AcademyDiscussion = { id: string; lessonId: string; message: string; createdAt: string; authorId?: string };
+export function fetchAcademyDiscussions(lessonId: string): Promise<{ discussions: AcademyDiscussion[] }> {
+  return authenticatedRequest("/api/academy/discussions?lessonId=" + encodeURIComponent(lessonId));
+}
+export function postAcademyDiscussion(lessonId: string, message: string): Promise<{ discussion: AcademyDiscussion }> {
+  return authenticatedRequest("/api/academy/discussions", { method: "POST", body: JSON.stringify({ lessonId, message }) });
+}
