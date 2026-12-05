@@ -367,3 +367,11 @@ export function fetchAcademyDiscussions(lessonId: string): Promise<{ discussions
 export function postAcademyDiscussion(lessonId: string, message: string): Promise<{ discussion: AcademyDiscussion }> {
   return authenticatedRequest("/api/academy/discussions", { method: "POST", body: JSON.stringify({ lessonId, message }) });
 }
+
+export type AcademyProgress = { completedIds: string[]; updatedAt: string | null };
+export function fetchAcademyProgress(): Promise<AcademyProgress> {
+  return authenticatedRequest("/api/academy/progress");
+}
+export function saveAcademyProgress(completedIds: string[]): Promise<AcademyProgress> {
+  return authenticatedRequest("/api/academy/progress", { method: "PUT", body: JSON.stringify({ completedIds }) });
+}
