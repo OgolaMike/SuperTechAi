@@ -52,6 +52,7 @@ const schemas = [
     ["created_by","string",36],["created_at","datetime"],["published_at","datetime",false]
   ], indexes: [
     ["academy_videos_status_published","key",["status","published_at"]],
+    ["academy_videos_status_created","key",["status","created_at"]],
     ["academy_videos_lesson","key",["lesson_id"]],
     ["academy_videos_created","key",["created_at"]]
   ]}
