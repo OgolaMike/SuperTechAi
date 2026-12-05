@@ -673,12 +673,28 @@ export default {
           const lesson = await academyGetRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId);
           if (!lesson) return json({ error: "academy_lesson_not_found" }, 404, cors);
           const fileId = crypto.randomUUID();
-          const uploadForm = new FormData();
-          uploadForm.append("fileId", fileId);
-          uploadForm.append("file", file, file.name);
           const storageUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.ACADEMY_VIDEO_BUCKET_ID) + "/files";
-          const storageResponse = await fetch(storageUrl, { method: "POST", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, body: uploadForm });
-          if (!storageResponse.ok) return json({ error: "academy_video_upload_failed", detail: "Appwrite could not store this video (" + storageResponse.status + ")." }, 502, cors);
+          const chunkSize = 5 * 1024 * 1024;
+          let storageResponse: Response | null = null;
+          for (let offset = 0; offset < file.size; offset += chunkSize) {
+            const end = Math.min(offset + chunkSize, file.size);
+            const chunkForm = new FormData();
+            if (offset === 0) chunkForm.append("fileId", fileId);
+            chunkForm.append("permissions", JSON.stringify([]));
+            chunkForm.append("file", file.slice(offset, end, "video/mp4"), file.name);
+            const chunkHeaders: Record<string, string> = {
+              "X-Appwrite-Project": env.APPWRITE_PROJECT_ID,
+              "X-Appwrite-Key": env.APPWRITE_API_KEY!,
+              "Content-Range": "bytes " + offset + "-" + (end - 1) + "/" + file.size,
+            };
+            if (offset > 0) chunkHeaders["X-Appwrite-ID"] = fileId;
+            storageResponse = await fetch(storageUrl, { method: "POST", headers: chunkHeaders, body: chunkForm });
+            if (!storageResponse.ok) {
+              await fetch(storageUrl + "/" + encodeURIComponent(fileId), { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
+              return json({ error: "academy_video_upload_failed", detail: "Appwrite could not store this video chunk (" + storageResponse.status + ")." }, 502, cors);
+            }
+          }
+          if (!storageResponse) return json({ error: "academy_video_upload_failed" }, 502, cors);
           const now = new Date().toISOString();
           try {
             const row = await academyCreateRow(env, env.ACADEMY_VIDEOS_TABLE_ID, { lesson_id: lessonId, title, description, category, status: "draft", storage_file_id: fileId, mime_type: "video/mp4", size_bytes: file.size, created_by: account.$id, created_at: now });
