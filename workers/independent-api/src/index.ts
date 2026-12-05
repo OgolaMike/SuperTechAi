@@ -511,6 +511,15 @@ async function academyListRows(env: Env, tableId: string, queries: Array<Record<
   const result = await response.json() as { rows?: Array<Record<string, unknown>> };
   return result.rows || [];
 }
+async function academyGetRow(env: Env, tableId: string, rowId: string): Promise<Record<string, unknown> | null> {
+  const response = await fetch(academyTableUrl(env, tableId) + "/" + encodeURIComponent(rowId), {
+    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("academy_read_failed_" + response.status);
+  return await response.json() as Record<string, unknown>;
+}
 async function academyCreateRow(env: Env, tableId: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch(academyTableUrl(env, tableId), {
     method: "POST",
@@ -660,8 +669,8 @@ export default {
           const lessonId = String(body?.lessonId || "").trim().slice(0, 36);
           const message = String(body?.message || "").trim().slice(0, 1200);
           if (!lessonId || message.length < 2) return json({ error: "lesson_and_message_required" }, 400, cors);
-          const lessonRows = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [{ method: "equal", attribute: "$id", values: [lessonId] }, { method: "limit", values: [1] }]);
-          if (!lessonRows.some(row => row.status === "published")) return json({ error: "published_lesson_not_found" }, 404, cors);
+          const lessonRow = await academyGetRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId);
+          if (!lessonRow || lessonRow.status !== "published") return json({ error: "published_lesson_not_found" }, 404, cors);
           const row = await academyCreateRow(env, env.ACADEMY_DISCUSSIONS_TABLE_ID, { user_id: account.$id, lesson_id: lessonId, message, created_at: new Date().toISOString() });
           return json({ discussion: { id: row.$id, lessonId, message, createdAt: row.created_at } }, 201, cors);
         }
