@@ -605,7 +605,12 @@ export default {
 
     if (url.pathname.startsWith("/api/academy/") && ["GET", "POST", "PUT", "PATCH"].includes(request.method)) {
       try {
-        const account = await authenticate(request, env);
+        let academyRequest = request;
+        if (url.pathname.endsWith("/stream") && !request.headers.get("authorization")) {
+          const playbackJwt = url.searchParams.get("jwt");
+          if (playbackJwt) { const playbackHeaders = new Headers(request.headers); playbackHeaders.set("Authorization", "Bearer " + playbackJwt); academyRequest = new Request(request, { headers: playbackHeaders }); }
+        }
+        const account = await authenticate(academyRequest, env);
         if (!account) return json({ error: "sign_in_required" }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
         if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID || !env.ACADEMY_PROGRESS_TABLE_ID) {
