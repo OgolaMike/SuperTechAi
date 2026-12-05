@@ -612,6 +612,9 @@ export default {
           return json({ error: "academy_backend_not_configured", detail: "Academy cloud services are being prepared. Please try again later." }, 503, cors);
         }
         const admin = isConfiguredAdmin(account, env);
+        if (url.pathname.startsWith("/api/academy/videos/") || url.pathname === "/api/academy/videos") {
+          if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
+        }
         if (url.pathname === "/api/academy/videos" && request.method === "GET") {
           if (!env.ACADEMY_VIDEOS_TABLE_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
           const rows = await academyListRows(env, env.ACADEMY_VIDEOS_TABLE_ID, [
