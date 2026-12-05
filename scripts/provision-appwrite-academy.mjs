@@ -45,6 +45,14 @@ const schemas = [
     ["user_id","string",36],["completed_json","string",12000],["updated_at","datetime"]
   ], indexes: [
     ["academy_progress_user_updated","key",["user_id","updated_at"]]
+  ]},
+  { id: process.env.ACADEMY_VIDEOS_TABLE_ID || "academy_videos", name: "Academy Videos", columns: [
+    ["lesson_id","string",36],["title","string",180],["description","string",700,false],["category","string",80],["status","string",16],
+    ["storage_file_id","string",36],["mime_type","string",80],["size_bytes","integer"],["duration_seconds","integer",false],
+    ["created_by","string",36],["created_at","datetime"],["published_at","datetime",false]
+  ], indexes: [
+    ["academy_videos_status_published","key",["status","published_at"]],
+    ["academy_videos_lesson","key",["lesson_id"]]
   ]}
 ];
 for (const schema of schemas) {
@@ -87,4 +95,27 @@ for (const schema of schemas) {
   if ((verified.$permissions || []).length || verified.rowSecurity !== true) throw new Error(schema.id + " is not private and row-secured.");
   console.log("Verified private table:", schema.id);
 }
-console.log("SUCCESS: Appwrite Academy tables provisioned. No production lesson/member rows were changed.");
+
+// Private Appwrite Storage bucket for MP4 lessons. Never grants public file access.
+const bucketId = process.env.ACADEMY_VIDEO_BUCKET_ID || "academy-videos";
+const storageRoot = endpoint + "/storage/buckets";
+async function storageRequest(path, method = "GET", body) {
+  const response = await fetch(storageRoot + path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const raw = await response.text(); let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch {}
+  if (!response.ok) { const error = new Error("Appwrite Storage " + method + " " + path + " failed (" + response.status + "): " + (data.message || data.type || "request_failed")); error.status = response.status; throw error; }
+  return data;
+}
+let bucket;
+try { bucket = await storageRequest("/" + encodeURIComponent(bucketId)); }
+catch (error) {
+  if (error.status !== 404) throw error;
+  try { bucket = await storageRequest("", "POST", { bucketId, name: "SuperTech AI Academy Videos", permissions: [], fileSecurity: true, enabled: true, maximumFileSize: 104857600, allowedFileExtensions: ["mp4"] }); }
+  catch (createError) { if (createError.status !== 409) throw createError; bucket = await storageRequest("/" + encodeURIComponent(bucketId)); }
+}
+if ((bucket.$permissions || []).length || bucket.fileSecurity !== true || bucket.enabled !== true) {
+  bucket = await storageRequest("/" + encodeURIComponent(bucketId), "PUT", { name: "SuperTech AI Academy Videos", permissions: [], fileSecurity: true, enabled: true, maximumFileSize: 104857600, allowedFileExtensions: ["mp4"] });
+}
+console.log("Verified private Academy video bucket:", bucketId);
+
+console.log("SUCCESS: Appwrite Academy tables and private video bucket provisioned. No production lesson/member rows were changed.");
