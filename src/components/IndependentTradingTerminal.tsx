@@ -70,7 +70,8 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const assetMap=useMemo(()=>new Map(assets.map(asset=>[asset.symbol,asset])),[assets]);
  const views=useMemo(()=>flattenSignals(assets,states),[assets,states]);
  const superSignals=useMemo(()=>buildSuperSignals(assets,states,now),[assets,states,now]);
- const strategyAssessments=useMemo(()=>buildIndependentStrategyAssessments(assets,states,views,pendingIdeas,superSignals,now),[assets,states,views,pendingIdeas,superSignals,now]);
+ // Strategy-only assessment is deferred until its panel is opened; dashboard and alert paths keep their existing data and calculations.
+ const strategyAssessments=useMemo(()=>view==='strategies'?buildIndependentStrategyAssessments(assets,states,views,pendingIdeas,superSignals,now):[],[view,assets,states,views,pendingIdeas,superSignals,now]);
  const strategyConfluence=useMemo(()=>evaluateStrategyConfluence(strategyAssessments,now),[strategyAssessments,now]);
  const unifiedViews=useMemo(()=>views.filter(item=>item.granularity===14400&&superSignals.some(signal=>signal.symbol===item.symbol&&signal.direction===item.signal.direction&&signal.signalEpoch===item.signal.signalEpoch)),[views,superSignals]);
  const signalAlerts=useSignalAlerts(unifiedViews,loaded&&alertReady,soundsEnabled);
