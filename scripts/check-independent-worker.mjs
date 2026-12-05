@@ -50,6 +50,7 @@ for (const [label, condition] of [
   ['Academy video listing returns published videos only', worker.includes('url.pathname === "/api/academy/videos"') && worker.includes('attribute: "status", values: ["published"]')],
   ['Academy video streaming requires published metadata and Appwrite storage', worker.includes('video.status !== "published"') && worker.includes('/storage/buckets/') && worker.includes('X-Appwrite-Key')],
   ['Academy video metadata table and private bucket are configured', config.includes('ACADEMY_VIDEOS_TABLE_ID') && config.includes('ACADEMY_VIDEO_BUCKET_ID') && provision.includes('fileSecurity: true')],
+  ['Academy lessons do not depend on video bucket provisioning', worker.includes('if (!env.ACADEMY_VIDEOS_TABLE_ID) return json({ error: "academy_video_service_not_configured"') && worker.includes('!env.ACADEMY_PROGRESS_TABLE_ID)')]
 
   ['signal history is scoped to the authenticated member', worker.includes('column: "user_id", values: [account.$id]')],
   ['signal history uses deterministic member-specific row IDs', worker.includes('sha256(`${account.$id}|${record.signal_key}`)')],
