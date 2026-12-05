@@ -332,3 +332,62 @@ export async function fetchNewsIntelligence<T>(topic = "all"): Promise<T> {
   }
   return payload as T;
 }
+
+
+export type PersonalAIRequest = {
+  question: string;
+  goal: string;
+  assets: string[];
+  signalsCount: number;
+  signalContext: Array<Record<string, unknown>>;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+};
+
+export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; memory: "session_only" }> {
+  return authenticatedRequest("/api/personal-ai", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export type AcademyLesson = { id: string; title: string; summary: string; objective: string; steps: string[]; narration: string; category: string; status?: string; updatedAt?: string | null };
+export function fetchAcademyLessons(): Promise<{ lessons: AcademyLesson[] }> {
+  return authenticatedRequest("/api/academy/lessons");
+}
+export function generateAcademyLesson(topic: string, category = "Trading education"): Promise<{ lesson: AcademyLesson }> {
+  return authenticatedRequest("/api/academy/lessons/generate", { method: "POST", body: JSON.stringify({ topic, category }) });
+}
+export function publishAcademyLesson(lessonId: string): Promise<{ lesson: AcademyLesson }> {
+  return authenticatedRequest("/api/academy/lessons/publish", { method: "POST", body: JSON.stringify({ lessonId }) });
+}
+export type AcademyDiscussion = { id: string; lessonId: string; message: string; createdAt: string; authorId?: string };
+export function fetchAcademyDiscussions(lessonId: string): Promise<{ discussions: AcademyDiscussion[] }> {
+  return authenticatedRequest("/api/academy/discussions?lessonId=" + encodeURIComponent(lessonId));
+}
+export function postAcademyDiscussion(lessonId: string, message: string): Promise<{ discussion: AcademyDiscussion }> {
+  return authenticatedRequest("/api/academy/discussions", { method: "POST", body: JSON.stringify({ lessonId, message }) });
+}
+
+export type AcademyProgress = { completedIds: string[]; updatedAt: string | null };
+export function fetchAcademyProgress(): Promise<AcademyProgress> {
+  return authenticatedRequest("/api/academy/progress");
+}
+export function saveAcademyProgress(completedIds: string[]): Promise<AcademyProgress> {
+  return authenticatedRequest("/api/academy/progress", { method: "PUT", body: JSON.stringify({ completedIds }) });
+}
+
+export type AcademyVideo = { id: string; lessonId: string; title: string; description: string; category: string; status?: string; durationSeconds: number | null; streamUrl: string };
+export async function academyVideoStreamUrl(path: string): Promise<string> {
+  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", { method: "POST", body: { duration: 3600 } });
+  return apiBase + path + (path.includes("?") ? "&" : "?") + "jwt=" + encodeURIComponent(jwt.jwt);
+}
+export async function fetchAcademyVideos(includeDrafts = false): Promise<{ videos: AcademyVideo[] }> { return authenticatedRequest("/api/academy/videos" + (includeDrafts ? "?includeDrafts=1" : "")); }
+export function publishAcademyVideo(videoId: string): Promise<{ video: AcademyVideo }> { return authenticatedRequest("/api/academy/videos/publish", { method: "POST", body: JSON.stringify({ videoId }) }); }
+export async function uploadAcademyVideo(input: { lessonId: string; title: string; description: string; category: string; file: File }): Promise<{ video: AcademyVideo }> {
+  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", { method: "POST", body: {} });
+  const form = new FormData(); form.append("lessonId", input.lessonId); form.append("title", input.title); form.append("description", input.description); form.append("category", input.category); form.append("file", input.file, input.file.name);
+  const response = await fetch(apiBase + "/api/academy/videos/upload", { method: "POST", headers: { Authorization: "Bearer " + jwt.jwt }, body: form, cache: "no-store" });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail || payload.message || payload.error || "Academy video upload failed.");
+  return payload;
+}

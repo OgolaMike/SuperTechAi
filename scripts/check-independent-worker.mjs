@@ -9,12 +9,14 @@ const companySettingsPath = path.join(root, 'workers/independent-api/src/company
 const referralsPath = path.join(root, 'workers/independent-api/src/referrals.ts');
 const financePath = path.join(root, 'workers/independent-api/src/business-finance.ts');
 const newsIntelligencePath = path.join(root, 'workers/independent-api/src/news-intelligence.ts');
+const academyProvisionPath = path.join(root, 'scripts/provision-appwrite-academy.mjs');
 const worker = fs.readFileSync(workerPath, 'utf8');
 const config = fs.readFileSync(configPath, 'utf8');
 const companySettings = fs.readFileSync(companySettingsPath, 'utf8');
 const referrals = fs.readFileSync(referralsPath, 'utf8');
 const businessFinance = fs.readFileSync(financePath, 'utf8');
 const newsIntelligence = fs.readFileSync(newsIntelligencePath, 'utf8');
+const provision = fs.readFileSync(academyProvisionPath, 'utf8');
 const failures = [];
 
 for (const [label, condition] of [
@@ -27,6 +29,34 @@ for (const [label, condition] of [
   ['new profile rows receive member-scoped read/update permissions', worker.slice(worker.indexOf('if (method === "GET")'), worker.indexOf('if (method === "PATCH")')).includes('permissions: [`read("user:')],
   ['only display name is accepted from profile payload', worker.includes('typeof body.displayName !== "string"')],
   ['unknown routes are rejected', worker.includes('error: "not_found"')],
+  ['Personal AI endpoint requires a verified Appwrite identity', worker.includes('/api/personal-ai') && worker.includes('authenticate(request, env)')],
+  ['Personal AI endpoint enforces approved membership', worker.includes('isApprovedMember(account, env)') && worker.includes('approved_membership_required')],
+  ['Personal AI uses only a server-side OpenAI secret', worker.includes('env.OPENAI_API_KEY') && !/^OPENAI_API_KEY\\s*=/m.test(config)],
+  ['Personal AI request context is bounded and sanitized', worker.includes('personal_ai_request_too_large') && worker.includes('body!.history.slice(-12)')],
+  ['Personal AI does not claim persistent memory', worker.includes('memory: "session_only"')],
+  ['Academy API requires verified Appwrite identity', worker.includes('/api/academy/') && worker.includes('authenticate(request, env)')],
+  ['Academy API enforces approved membership', worker.includes('isApprovedMember(account, env)') && worker.includes('approved_membership_required')],
+  ['Academy lesson reads expose published lessons only', worker.includes('attribute: "status", values: ["published"]')],
+  ['Academy lesson generation is admin-only', worker.includes('if (!admin) return json({ error: "admin_required" }, 403, cors)') && worker.includes('/api/academy/lessons/generate')],
+  ['Academy publishing is admin-only', worker.includes('/api/academy/lessons/publish') && worker.includes('published_by: account.$id')],
+  ['Academy AI generation uses server-side secret', worker.includes('env.OPENAI_API_KEY') && worker.includes('academy_generation_failed')],
+  ['Academy discussion posts are bound to authenticated member', worker.includes('user_id: account.$id, lesson_id: lessonId, message')],
+  ['Academy discussions are limited to member-owned rows', worker.includes('attribute: "user_id", values: [account.$id]')],
+  ['Academy tables are configured for Appwrite', config.includes('ACADEMY_LESSONS_TABLE_ID') && config.includes('ACADEMY_DISCUSSIONS_TABLE_ID')],
+  ['Academy progress is scoped to authenticated member', worker.includes('/api/academy/progress') && worker.includes('attribute: "user_id", values: [account.$id]')],
+  ['Academy progress only accepts published lesson IDs', worker.includes('publishedIds.has(id)')],
+  ['Academy progress table is configured for Appwrite', config.includes('ACADEMY_PROGRESS_TABLE_ID')],
+  ['Academy progress PUT requests are routed', worker.includes('["GET", "POST", "PUT", "PATCH"].includes(request.method)')],
+  ['Academy video listing returns published videos only', worker.includes('url.pathname === "/api/academy/videos"') && worker.includes('attribute: "status", values: ["published"]')],
+  ['Academy video streaming requires published metadata and Appwrite storage', worker.includes('video.status !== "published"') && worker.includes('/storage/buckets/') && worker.includes('X-Appwrite-Key')],
+  ['HTML video playback uses an authenticated session JWT', worker.includes('url.searchParams.get("jwt")') && worker.includes('playbackHeaders.set("Authorization", "Bearer " + playbackJwt)')],
+  ['Academy video metadata table and private bucket are configured', config.includes('ACADEMY_VIDEOS_TABLE_ID') && config.includes('ACADEMY_VIDEO_BUCKET_ID') && provision.includes('fileSecurity: true')],
+  ['Academy lesson and progress APIs remain available without video bucket configuration', worker.includes('!env.ACADEMY_PROGRESS_TABLE_ID)') && !worker.slice(worker.indexOf('academy_backend_not_configured'), worker.indexOf('const admin = isConfiguredAdmin')).includes('ACADEMY_VIDEO_BUCKET_ID')],
+  ['Video routes fail closed when private storage is not configured', worker.includes('if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID)')],
+  ['Academy video uploads are admin-only and MP4 bounded', worker.includes('/api/academy/videos/upload') && worker.includes('if (!admin) return json({ error: "admin_required"') && worker.includes('file.type !== "video/mp4"')],
+  ['Academy video publishing is admin-only', worker.includes('/api/academy/videos/publish') && worker.includes('status: "published"')],
+  ['Video file uploads use server-side Appwrite storage credentials', worker.includes('chunkForm.append("fileId"') && worker.includes('"X-Appwrite-Key": env.APPWRITE_API_KEY!')],
+  ['Academy video uploads follow Appwrite 5 MB chunk protocol', worker.includes('const chunkSize = 5 * 1024 * 1024') && worker.includes('Content-Range') && worker.includes('X-Appwrite-ID')],
   ['signal history is scoped to the authenticated member', worker.includes('column: "user_id", values: [account.$id]')],
   ['signal history uses deterministic member-specific row IDs', worker.includes('sha256(`${account.$id}|${record.signal_key}`)')],
   ['signal history batches are bounded', worker.includes('body.records.length > 50') && worker.includes('contentLength > 64_000')],

@@ -26,6 +26,12 @@ export interface Env {
   TRONGRID_API_KEY?: string;
   OPENAI_API_KEY?: string;
   OPENAI_NEWS_MODEL?: string;
+  PERSONAL_AI_MODEL?: string;
+  ACADEMY_LESSONS_TABLE_ID?: string;
+  ACADEMY_DISCUSSIONS_TABLE_ID?: string;
+  ACADEMY_PROGRESS_TABLE_ID?: string;
+  ACADEMY_VIDEOS_TABLE_ID?: string;
+  ACADEMY_VIDEO_BUCKET_ID?: string;
 }
 
 type AppwriteAccount = {
@@ -494,6 +500,53 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
   return Response.redirect(destination.toString(), 302);
 }
 
+
+type AcademyLessonRow = { $id: string; title?: string; summary?: string; objective?: string; steps_json?: string; narration?: string; category?: string; status?: string; created_at?: string; updated_at?: string };
+type AcademyDiscussionRow = { $id: string; user_id?: string; lesson_id?: string; message?: string; created_at?: string };
+function academyTableUrl(env: Env, tableId: string): string {
+  return `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${tableId}/rows`;
+}
+async function academyListRows(env: Env, tableId: string, queries: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>> {
+  const url = new URL(academyTableUrl(env, tableId));
+  for (const query of queries) url.searchParams.append("queries[]", JSON.stringify(query));
+  const response = await fetch(url, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, cache: "no-store" });
+  if (!response.ok) throw new Error(`academy_list_failed_${response.status}`);
+  const result = await response.json() as { rows?: Array<Record<string, unknown>> };
+  return result.rows || [];
+}
+async function academyGetRow(env: Env, tableId: string, rowId: string): Promise<Record<string, unknown> | null> {
+  const response = await fetch(academyTableUrl(env, tableId) + "/" + encodeURIComponent(rowId), {
+    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! },
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("academy_read_failed_" + response.status);
+  return await response.json() as Record<string, unknown>;
+}
+async function academyCreateRow(env: Env, tableId: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const response = await fetch(academyTableUrl(env, tableId), {
+    method: "POST",
+    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" },
+    body: JSON.stringify({ rowId: crypto.randomUUID().replace(/-/g, ""), data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error(`academy_create_failed_${response.status}`);
+  return await response.json() as Record<string, unknown>;
+}
+async function academyUpdateRow(env: Env, tableId: string, rowId: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const response = await fetch(`${academyTableUrl(env, tableId)}/${encodeURIComponent(rowId)}`, {
+    method: "PATCH",
+    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" },
+    body: JSON.stringify({ data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error(`academy_update_failed_${response.status}`);
+  return await response.json() as Record<string, unknown>;
+}
+function academyLessonPayload(row: AcademyLessonRow) {
+  let steps: string[] = [];
+  try { const parsed = JSON.parse(row.steps_json || "[]"); if (Array.isArray(parsed)) steps = parsed.filter((v): v is string => typeof v === "string").slice(0, 20); } catch { /* malformed stored lesson is returned without steps */ }
+  return { id: row.$id, title: row.title || "Untitled lesson", summary: row.summary || "", objective: row.objective || "", steps, narration: row.narration || "", category: row.category || "General", status: row.status || "draft", updatedAt: row.updated_at || row.created_at || null };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin") || "";
@@ -546,6 +599,282 @@ export default {
         }, 200, cors);
       } catch {
         return json({ error: "identity_service_unavailable" }, 503, cors);
+      }
+    }
+
+
+    if (url.pathname.startsWith("/api/academy/") && ["GET", "POST", "PUT", "PATCH"].includes(request.method)) {
+      try {
+        let academyRequest = request;
+        if (url.pathname.endsWith("/stream") && !request.headers.get("authorization")) {
+          const playbackJwt = url.searchParams.get("jwt");
+          if (playbackJwt) { const playbackHeaders = new Headers(request.headers); playbackHeaders.set("Authorization", "Bearer " + playbackJwt); academyRequest = new Request(request, { headers: playbackHeaders }); }
+        }
+        const account = await authenticate(academyRequest, env);
+        if (!account) return json({ error: "sign_in_required" }, 401, cors);
+        if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
+        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID || !env.ACADEMY_PROGRESS_TABLE_ID) {
+          return json({ error: "academy_backend_not_configured", detail: "Academy cloud services are being prepared. Please try again later." }, 503, cors);
+        }
+        const admin = isConfiguredAdmin(account, env);
+        if (url.pathname.startsWith("/api/academy/videos/") || url.pathname === "/api/academy/videos") {
+          if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
+        }
+        if (url.pathname === "/api/academy/videos" && request.method === "GET") {
+          if (!env.ACADEMY_VIDEOS_TABLE_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
+          const includeDrafts = admin && url.searchParams.get("includeDrafts") === "1";
+          const rows = await academyListRows(env, env.ACADEMY_VIDEOS_TABLE_ID, [
+            ...(includeDrafts ? [] : [{ method: "equal", attribute: "status", values: ["published"] }]),
+            { method: "orderDesc", attribute: "created_at" },
+            { method: "limit", values: [100] },
+          ]);
+          return json({ videos: rows.map(row => ({
+            id: row.$id, lessonId: row.lesson_id, title: row.title || "Academy video",
+            description: row.description || "", category: row.category || "General", status: row.status || "published",
+            durationSeconds: Number(row.duration_seconds) || null,
+            streamUrl: "/api/academy/videos/" + encodeURIComponent(String(row.$id)) + "/stream",
+          })) }, 200, cors);
+        }
+        const videoStreamMatch = url.pathname.match(/^\/api\/academy\/videos\/([A-Za-z0-9_-]{1,36})\/stream$/);
+        if (videoStreamMatch && request.method === "GET") {
+          if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
+          const video = await academyGetRow(env, env.ACADEMY_VIDEOS_TABLE_ID, videoStreamMatch[1]);
+          if (!video || video.status !== "published" || !video.storage_file_id) return json({ error: "published_video_not_found" }, 404, cors);
+          const storageUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.ACADEMY_VIDEO_BUCKET_ID) + "/files/" + encodeURIComponent(String(video.storage_file_id)) + "/download";
+          const headers = new Headers({ "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! });
+          const range = request.headers.get("range");
+          if (range) headers.set("Range", range);
+          const asset = await fetch(storageUrl, { headers });
+          if (!asset.ok && asset.status !== 206) return json({ error: "academy_video_unavailable" }, asset.status === 404 ? 404 : 503, cors);
+          const responseHeaders = new Headers(cors);
+          responseHeaders.set("Content-Type", String(video.mime_type || "video/mp4"));
+          responseHeaders.set("Cache-Control", "private, no-store");
+          responseHeaders.set("Accept-Ranges", "bytes");
+          for (const key of ["content-length", "content-range"]) {
+            const value = asset.headers.get(key);
+            if (value) responseHeaders.set(key, value);
+          }
+          return new Response(asset.body, { status: asset.status, headers: responseHeaders });
+        }
+        if (url.pathname === "/api/academy/videos/upload" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
+          const contentLength = Number(request.headers.get("content-length") || 0);
+          if (contentLength > 51 * 1024 * 1024) return json({ error: "video_too_large", maxBytes: 50 * 1024 * 1024 }, 413, cors);
+          const form = await request.formData().catch(() => null);
+          const file = form?.get("file");
+          const lessonId = String(form?.get("lessonId") || "").trim();
+          const title = String(form?.get("title") || "").trim().slice(0, 180);
+          const description = String(form?.get("description") || "").trim().slice(0, 700);
+          const category = String(form?.get("category") || "Trading education").trim().slice(0, 80);
+          if (!(file instanceof File) || file.size < 1 || file.size > 50 * 1024 * 1024) return json({ error: "valid_video_file_required" }, 400, cors);
+          if (file.type !== "video/mp4" || !file.name.toLowerCase().endsWith(".mp4")) return json({ error: "mp4_video_required" }, 400, cors);
+          if (!/^[A-Za-z0-9_-]{1,36}$/.test(lessonId) || !title) return json({ error: "video_title_and_lesson_required" }, 400, cors);
+          const lesson = await academyGetRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId);
+          if (!lesson) return json({ error: "academy_lesson_not_found" }, 404, cors);
+          const fileId = crypto.randomUUID();
+          const storageUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.ACADEMY_VIDEO_BUCKET_ID) + "/files";
+          const chunkSize = 5 * 1024 * 1024;
+          let storageResponse: Response | null = null;
+          for (let offset = 0; offset < file.size; offset += chunkSize) {
+            const end = Math.min(offset + chunkSize, file.size);
+            const chunkForm = new FormData();
+            if (offset === 0) chunkForm.append("fileId", fileId);
+            chunkForm.append("permissions", JSON.stringify([]));
+            chunkForm.append("file", file.slice(offset, end, "video/mp4"), file.name);
+            const chunkHeaders: Record<string, string> = {
+              "X-Appwrite-Project": env.APPWRITE_PROJECT_ID,
+              "X-Appwrite-Key": env.APPWRITE_API_KEY!,
+              "Content-Range": "bytes " + offset + "-" + (end - 1) + "/" + file.size,
+            };
+            if (offset > 0) chunkHeaders["X-Appwrite-ID"] = fileId;
+            storageResponse = await fetch(storageUrl, { method: "POST", headers: chunkHeaders, body: chunkForm });
+            if (!storageResponse.ok) {
+              await fetch(storageUrl + "/" + encodeURIComponent(fileId), { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
+              return json({ error: "academy_video_upload_failed", detail: "Appwrite could not store this video chunk (" + storageResponse.status + ")." }, 502, cors);
+            }
+          }
+          if (!storageResponse) return json({ error: "academy_video_upload_failed" }, 502, cors);
+          const now = new Date().toISOString();
+          try {
+            const row = await academyCreateRow(env, env.ACADEMY_VIDEOS_TABLE_ID, { lesson_id: lessonId, title, description, category, status: "draft", storage_file_id: fileId, mime_type: "video/mp4", size_bytes: file.size, created_by: account.$id, created_at: now });
+            return json({ video: { id: row.$id, lessonId, title, description, category, status: "draft", durationSeconds: null, streamUrl: "/api/academy/videos/" + encodeURIComponent(String(row.$id)) + "/stream" } }, 201, cors);
+          } catch (error) {
+            await fetch(storageUrl + "/" + encodeURIComponent(fileId), { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
+            throw error;
+          }
+        }
+        if (url.pathname === "/api/academy/videos/publish" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          const body = await request.json().catch(() => null) as { videoId?: unknown } | null;
+          const videoId = String(body?.videoId || "").trim();
+          if (!/^[A-Za-z0-9_-]{1,36}$/.test(videoId)) return json({ error: "invalid_video_id" }, 400, cors);
+          const video = await academyGetRow(env, env.ACADEMY_VIDEOS_TABLE_ID, videoId);
+          if (!video || !video.storage_file_id) return json({ error: "academy_video_not_found" }, 404, cors);
+          const row = await academyUpdateRow(env, env.ACADEMY_VIDEOS_TABLE_ID, videoId, { status: "published", published_at: new Date().toISOString() });
+          return json({ video: { id: row.$id, lessonId: row.lesson_id, title: row.title, description: row.description || "", category: row.category || "General", status: "published", durationSeconds: Number(row.duration_seconds) || null, streamUrl: "/api/academy/videos/" + encodeURIComponent(String(row.$id)) + "/stream" } }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/lessons" && request.method === "GET") {
+          const rows = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [
+            { method: "equal", attribute: "status", values: ["published"] },
+            { method: "orderDesc", attribute: "updated_at" },
+            { method: "limit", values: [100] },
+          ]);
+          return json({ lessons: rows.map(row => academyLessonPayload(row as AcademyLessonRow)) }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/lessons/generate" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          if (!env.OPENAI_API_KEY) return json({ error: "academy_ai_not_configured" }, 503, cors);
+          const body = await request.json().catch(() => null) as { topic?: unknown; category?: unknown } | null;
+          const topic = String(body?.topic || "").trim().slice(0, 180);
+          const category = String(body?.category || "Trading education").trim().slice(0, 60);
+          if (topic.length < 3) return json({ error: "lesson_topic_required" }, 400, cors);
+          const ai = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST", headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini", temperature: 0.4, max_tokens: 1000,
+              response_format: { type: "json_object" },
+              messages: [
+                { role: "system", content: "Create one accurate beginner-friendly financial education lesson. Return JSON only with title, summary, objective, steps (array of 3-7 concise strings), narration. Do not promise profits, fabricate platform features, or give personalized financial advice." },
+                { role: "user", content: "Create a lesson about: " + topic },
+              ],
+            }),
+          });
+          if (!ai.ok) return json({ error: "academy_generation_failed" }, 502, cors);
+          const generated = await ai.json() as { choices?: Array<{ message?: { content?: string } }> };
+          let lesson: Record<string, unknown>;
+          try { lesson = JSON.parse(generated.choices?.[0]?.message?.content || "{}"); } catch { return json({ error: "academy_generation_invalid_response" }, 502, cors); }
+          const title = String(lesson.title || "").slice(0, 120);
+          const summary = String(lesson.summary || "").slice(0, 400);
+          const objective = String(lesson.objective || "").slice(0, 500);
+          const steps = Array.isArray(lesson.steps) ? lesson.steps.filter(v => typeof v === "string").slice(0, 7).map(v => String(v).slice(0, 500)) : [];
+          const narration = String(lesson.narration || "").slice(0, 4000);
+          if (!title || !summary || !objective || steps.length < 3 || !narration) return json({ error: "academy_generation_incomplete" }, 502, cors);
+          const now = new Date().toISOString();
+          const row = await academyCreateRow(env, env.ACADEMY_LESSONS_TABLE_ID, { title, summary, objective, steps_json: JSON.stringify(steps), narration, category, status: "draft", created_by: account.$id, created_at: now, updated_at: now });
+          return json({ lesson: academyLessonPayload(row as AcademyLessonRow) }, 201, cors);
+        }
+        if (url.pathname === "/api/academy/lessons/publish" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          const body = await request.json().catch(() => null) as { lessonId?: unknown } | null;
+          const lessonId = String(body?.lessonId || "").trim();
+          if (!/^[a-zA-Z0-9]{1,36}$/.test(lessonId)) return json({ error: "invalid_lesson_id" }, 400, cors);
+          const row = await academyUpdateRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId, { status: "published", updated_at: new Date().toISOString(), published_by: account.$id });
+          return json({ lesson: academyLessonPayload(row as AcademyLessonRow) }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/progress" && request.method === "GET") {
+          const rows = await academyListRows(env, env.ACADEMY_PROGRESS_TABLE_ID, [
+            { method: "equal", attribute: "user_id", values: [account.$id] },
+            { method: "limit", values: [1] },
+          ]);
+          let completedIds: string[] = [];
+          try { const parsed = JSON.parse(String(rows[0]?.completed_json || "[]")); if (Array.isArray(parsed)) completedIds = parsed.filter((value): value is string => typeof value === "string").slice(0, 500); } catch { /* malformed progress is treated as empty */ }
+          return json({ completedIds, updatedAt: rows[0]?.updated_at || null }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/progress" && request.method === "PUT") {
+          const body = await request.json().catch(() => null) as { completedIds?: unknown } | null;
+          if (!Array.isArray(body?.completedIds) || body.completedIds.length > 500) return json({ error: "invalid_academy_progress" }, 400, cors);
+          const requested = [...new Set(body.completedIds.filter((value): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,36}$/.test(value)))];
+          const published = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [{ method: "equal", attribute: "status", values: ["published"] }, { method: "limit", values: [100] }]);
+          const publishedIds = new Set(published.map(row => String(row.$id)));
+          const completedIds = requested.filter(id => publishedIds.has(id));
+          const now = new Date().toISOString();
+          const rows = await academyListRows(env, env.ACADEMY_PROGRESS_TABLE_ID, [{ method: "equal", attribute: "user_id", values: [account.$id] }, { method: "limit", values: [1] }]);
+          const data = { user_id: account.$id, completed_json: JSON.stringify(completedIds), updated_at: now };
+          if (rows[0]?.$id) await academyUpdateRow(env, env.ACADEMY_PROGRESS_TABLE_ID, String(rows[0].$id), data);
+          else await academyCreateRow(env, env.ACADEMY_PROGRESS_TABLE_ID, data);
+          return json({ completedIds, updatedAt: now }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/discussions" && request.method === "GET") {
+          const lessonId = String(url.searchParams.get("lessonId") || "").slice(0, 36);
+          const queries: Array<Record<string, unknown>> = [{ method: "orderAsc", attribute: "created_at" }, { method: "limit", values: [100] }];
+          if (!admin) queries.unshift({ method: "equal", attribute: "user_id", values: [account.$id] });
+          if (lessonId) queries.unshift({ method: "equal", attribute: "lesson_id", values: [lessonId] });
+          const rows = await academyListRows(env, env.ACADEMY_DISCUSSIONS_TABLE_ID, queries);
+          return json({ discussions: rows.map(row => ({ id: row.$id, lessonId: row.lesson_id, message: row.message, createdAt: row.created_at, authorId: admin ? row.user_id : undefined })) }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/discussions" && request.method === "POST") {
+          const body = await request.json().catch(() => null) as { lessonId?: unknown; message?: unknown } | null;
+          const lessonId = String(body?.lessonId || "").trim().slice(0, 36);
+          const message = String(body?.message || "").trim().slice(0, 1200);
+          if (!lessonId || message.length < 2) return json({ error: "lesson_and_message_required" }, 400, cors);
+          const lessonRow = await academyGetRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId);
+          if (!lessonRow || lessonRow.status !== "published") return json({ error: "published_lesson_not_found" }, 404, cors);
+          const row = await academyCreateRow(env, env.ACADEMY_DISCUSSIONS_TABLE_ID, { user_id: account.$id, lesson_id: lessonId, message, created_at: new Date().toISOString() });
+          return json({ discussion: { id: row.$id, lessonId, message, createdAt: row.created_at } }, 201, cors);
+        }
+        return json({ error: "academy_route_not_found" }, 404, cors);
+      } catch (error) {
+        console.error("Academy request failed:", error);
+        return json({ error: "academy_service_unavailable", detail: "Academy could not complete that request. Please retry." }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/personal-ai" && request.method === "POST") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to use your AI companion." }, 401, cors);
+        if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required", detail: "An approved membership is required to use your AI companion." }, 403, cors);
+        if (!env.OPENAI_API_KEY) return json({ error: "personal_ai_not_configured", detail: "The AI service is not configured yet. Please try again later." }, 503, cors);
+        const contentLength = Number(request.headers.get("content-length") || 0);
+        if (contentLength > 32_000) return json({ error: "personal_ai_request_too_large" }, 413, cors);
+        const body = await request.json().catch(() => null) as {
+          question?: unknown; goal?: unknown; assets?: unknown; signalsCount?: unknown;
+          signalContext?: unknown; history?: unknown;
+        } | null;
+        const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
+        const question = clean(body?.question, 1200);
+        if (question.length < 2) return json({ error: "question_required", detail: "Write a question first." }, 400, cors);
+        const goal = clean(body?.goal, 240);
+        const assets = Array.isArray(body?.assets) ? body!.assets.slice(0, 10).map(value => clean(value, 30)).filter(Boolean) : [];
+        const signalCount = Math.max(0, Math.min(1000, Number(body?.signalsCount) || 0));
+        const allowedTimeframes = ["M30", "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1"];
+        const signalContext = Array.isArray(body?.signalContext) ? body!.signalContext.slice(0, 12).flatMap(raw => {
+          if (!raw || typeof raw !== "object") return [];
+          const item = raw as Record<string, unknown>;
+          const timeframe = clean(item.timeframe, 8);
+          const direction = item.direction === "BUY" || item.direction === "SELL" ? item.direction : null;
+          const signalEpoch = Number(item.signalEpoch);
+          if (!allowedTimeframes.includes(timeframe) || !direction || !Number.isSafeInteger(signalEpoch) || signalEpoch <= 0) return [];
+          const numeric = (key: string) => typeof item[key] === "number" && Number.isFinite(item[key]) ? Number(item[key]) : null;
+          return [{
+            symbol: clean(item.symbol, 30), timeframe, direction, signalEpoch,
+            status: clean(item.status, 20), entry: numeric("entry"), stopLoss: numeric("stopLoss"),
+            tp1: numeric("tp1"), tp2: numeric("tp2"), tp3: numeric("tp3"),
+          }].filter(value => value.symbol);
+        }) : [];
+        const history = Array.isArray(body?.history) ? body!.history.slice(-12).flatMap(raw => {
+          if (!raw || typeof raw !== "object") return [];
+          const item = raw as Record<string, unknown>;
+          const role = item.role === "assistant" ? "assistant" : item.role === "user" ? "user" : null;
+          const content = clean(item.content, 1000);
+          return role && content ? [{ role, content }] : [];
+        }) : [];
+        const signalSummary = signalContext.length ? signalContext.map(item => {
+          const ageMinutes = Math.max(0, Math.round((Date.now() / 1000 - item.signalEpoch) / 60));
+          return `${item.symbol} ${item.timeframe} ${item.direction}; status ${item.status}; age ${ageMinutes} minutes; entry ${item.entry ?? "n/a"}; stop ${item.stopLoss ?? "n/a"}; targets ${item.tp1 ?? "n/a"}, ${item.tp2 ?? "n/a"}, ${item.tp3 ?? "n/a"}`;
+        }).join("\n") : "No current signal snapshot supplied.";
+        const system = `You are the personal AI companion for the entire SuperTech AI platform, not only a trading chatbot. Be warm, practical, calm and concise. Explain the platform's Dashboard, unified signals, strategies, Deriv, crypto, pending orders, broker connections, Academy, notifications, account and membership areas in plain language. Never claim to have executed account changes, placed trades, connected brokers, viewed balances, or checked live market/news data unless that exact evidence is supplied. The supplied signal context is not a live broker execution record; state when signals may be stale. The supported analysis timeframes are M30, H1, H2, H3, H4, H6, H8, H12, D1 and W1; do not recommend lower timeframes. Treat H4 as the primary direction engine and M30 as the lowest permitted analysis timeframe. Do not invent prices, candles, news, fills, balances or outcomes. Never promise returns or guarantee accuracy. Encourage patience, confirmation, risk controls and journaling. This is educational information, not personalized financial advice. Member goal: ${goal || "not set"}; watchlist: ${assets.join(", ") || "none"}; signal count: ${signalCount}. Signal snapshot:\n${signalSummary}`;
+        const response = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini",
+            temperature: 0.55,
+            max_tokens: 700,
+            messages: [{ role: "system", content: system }, ...history, { role: "user", content: question }],
+          }),
+        });
+        if (!response.ok) {
+          console.error("Personal AI model request failed:", response.status, (await response.text()).slice(0, 240));
+          return json({ error: "personal_ai_upstream_unavailable", detail: "I couldn't answer just now. Please try again shortly." }, 502, cors);
+        }
+        const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+        const answer = result.choices?.[0]?.message?.content?.trim();
+        if (!answer) return json({ error: "personal_ai_empty_response" }, 502, cors);
+        return json({ answer, model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini", memory: "session_only" }, 200, cors);
+      } catch (error) {
+        console.error("Personal AI request failed:", error);
+        return json({ error: "personal_ai_request_failed", detail: "The AI companion is temporarily unavailable. Please try again." }, 503, cors);
       }
     }
 

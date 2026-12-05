@@ -3,7 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const entry = path.join(root, 'src/main.tsx');
+const entries = [
+  path.join(root, 'src/main.tsx'),
+  path.join(root, 'workers/independent-api/src/index.ts'),
+];
 const visited = new Set();
 const violations = [];
 const importPattern = /(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
@@ -43,10 +46,12 @@ function visit(file) {
   }
 }
 
-visit(entry);
+for (const entry of entries) visit(entry);
 if (violations.length) {
   console.error('Independent-platform boundary check failed:');
   for (const item of violations) console.error(`- ${item.file}: ${item.rule}`);
   process.exit(1);
 }
-console.log(`Independent-platform boundary check passed (${visited.size} reachable source files; no Supabase references).`);
+const frontendFiles = [...visited].filter(file => file.startsWith(path.join(root, 'src') + path.sep)).length;
+const workerFiles = [...visited].filter(file => file.startsWith(path.join(root, 'workers/independent-api/src') + path.sep)).length;
+console.log(`Independent-platform boundary check passed (${frontendFiles} frontend and ${workerFiles} Worker source files; no Supabase references).`);
