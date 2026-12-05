@@ -617,9 +617,10 @@ export default {
         }
         if (url.pathname === "/api/academy/videos" && request.method === "GET") {
           if (!env.ACADEMY_VIDEOS_TABLE_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
+          const includeDrafts = admin && url.searchParams.get("includeDrafts") === "1";
           const rows = await academyListRows(env, env.ACADEMY_VIDEOS_TABLE_ID, [
-            { method: "equal", attribute: "status", values: ["published"] },
-            { method: "orderDesc", attribute: "published_at" },
+            ...(includeDrafts ? [] : [{ method: "equal", attribute: "status", values: ["published"] }]),
+            { method: "orderDesc", attribute: "created_at" },
             { method: "limit", values: [100] },
           ]);
           return json({ videos: rows.map(row => ({
@@ -649,6 +650,48 @@ export default {
             if (value) responseHeaders.set(key, value);
           }
           return new Response(asset.body, { status: asset.status, headers: responseHeaders });
+        }
+        if (url.pathname === "/api/academy/videos/upload" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
+          const contentLength = Number(request.headers.get("content-length") || 0);
+          if (contentLength > 100 * 1024 * 1024) return json({ error: "video_too_large", maxBytes: 100 * 1024 * 1024 }, 413, cors);
+          const form = await request.formData().catch(() => null);
+          const file = form?.get("file");
+          const lessonId = String(form?.get("lessonId") || "").trim();
+          const title = String(form?.get("title") || "").trim().slice(0, 180);
+          const description = String(form?.get("description") || "").trim().slice(0, 700);
+          const category = String(form?.get("category") || "Trading education").trim().slice(0, 80);
+          if (!(file instanceof File) || file.size < 1 || file.size > 100 * 1024 * 1024) return json({ error: "valid_video_file_required" }, 400, cors);
+          if (file.type !== "video/mp4" || !file.name.toLowerCase().endsWith(".mp4")) return json({ error: "mp4_video_required" }, 400, cors);
+          if (!/^[A-Za-z0-9_-]{1,36}$/.test(lessonId) || !title) return json({ error: "video_title_and_lesson_required" }, 400, cors);
+          const lesson = await academyGetRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId);
+          if (!lesson) return json({ error: "academy_lesson_not_found" }, 404, cors);
+          const fileId = crypto.randomUUID();
+          const uploadForm = new FormData();
+          uploadForm.append("fileId", fileId);
+          uploadForm.append("file", file, file.name);
+          const storageUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.ACADEMY_VIDEO_BUCKET_ID) + "/files";
+          const storageResponse = await fetch(storageUrl, { method: "POST", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, body: uploadForm });
+          if (!storageResponse.ok) return json({ error: "academy_video_upload_failed", detail: "Appwrite could not store this video (" + storageResponse.status + ")." }, 502, cors);
+          const now = new Date().toISOString();
+          try {
+            const row = await academyCreateRow(env, env.ACADEMY_VIDEOS_TABLE_ID, { lesson_id: lessonId, title, description, category, status: "draft", storage_file_id: fileId, mime_type: "video/mp4", size_bytes: file.size, created_by: account.$id, created_at: now });
+            return json({ video: { id: row.$id, lessonId, title, description, category, status: "draft", durationSeconds: null, streamUrl: "/api/academy/videos/" + encodeURIComponent(String(row.$id)) + "/stream" } }, 201, cors);
+          } catch (error) {
+            await fetch(storageUrl + "/" + encodeURIComponent(fileId), { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
+            throw error;
+          }
+        }
+        if (url.pathname === "/api/academy/videos/publish" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          const body = await request.json().catch(() => null) as { videoId?: unknown } | null;
+          const videoId = String(body?.videoId || "").trim();
+          if (!/^[A-Za-z0-9_-]{1,36}$/.test(videoId)) return json({ error: "invalid_video_id" }, 400, cors);
+          const video = await academyGetRow(env, env.ACADEMY_VIDEOS_TABLE_ID, videoId);
+          if (!video || !video.storage_file_id) return json({ error: "academy_video_not_found" }, 404, cors);
+          const row = await academyUpdateRow(env, env.ACADEMY_VIDEOS_TABLE_ID, videoId, { status: "published", published_at: new Date().toISOString() });
+          return json({ video: { id: row.$id, lessonId: row.lesson_id, title: row.title, description: row.description || "", category: row.category || "General", status: "published", durationSeconds: Number(row.duration_seconds) || null, streamUrl: "/api/academy/videos/" + encodeURIComponent(String(row.$id)) + "/stream" } }, 200, cors);
         }
         if (url.pathname === "/api/academy/lessons" && request.method === "GET") {
           const rows = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [
