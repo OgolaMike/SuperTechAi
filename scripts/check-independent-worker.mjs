@@ -9,12 +9,14 @@ const companySettingsPath = path.join(root, 'workers/independent-api/src/company
 const referralsPath = path.join(root, 'workers/independent-api/src/referrals.ts');
 const financePath = path.join(root, 'workers/independent-api/src/business-finance.ts');
 const newsIntelligencePath = path.join(root, 'workers/independent-api/src/news-intelligence.ts');
+const academyProvisionPath = path.join(root, 'scripts/provision-appwrite-academy.mjs');
 const worker = fs.readFileSync(workerPath, 'utf8');
 const config = fs.readFileSync(configPath, 'utf8');
 const companySettings = fs.readFileSync(companySettingsPath, 'utf8');
 const referrals = fs.readFileSync(referralsPath, 'utf8');
 const businessFinance = fs.readFileSync(financePath, 'utf8');
 const newsIntelligence = fs.readFileSync(newsIntelligencePath, 'utf8');
+const provision = fs.readFileSync(academyProvisionPath, 'utf8');
 const failures = [];
 
 for (const [label, condition] of [
