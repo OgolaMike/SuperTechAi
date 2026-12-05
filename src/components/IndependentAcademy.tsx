@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Circle, GraduationCap, MessageCircle, Send, Sparkles } from 'lucide-react';
 import lessons from '../../scripts/academy_video_worker/lessons.json';
-import { askIndependentPersonalAI, fetchAcademyLessons, fetchAcademyDiscussions, postAcademyDiscussion, generateAcademyLesson, publishAcademyLesson, getMembershipAccess, type AcademyLesson, type AcademyDiscussion } from '@/lib/independentApi';
+import { askIndependentPersonalAI, fetchAcademyLessons, fetchAcademyDiscussions, postAcademyDiscussion, generateAcademyLesson, publishAcademyLesson, fetchAcademyProgress, saveAcademyProgress, getMembershipAccess, type AcademyLesson, type AcademyDiscussion } from '@/lib/independentApi';
 
 type Lesson = AcademyLesson;
 const bundledLessons = lessons as Lesson[];
@@ -27,7 +27,7 @@ export function IndependentAcademy() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const selected = useMemo(() => curriculum.find((lesson) => lesson.id === selectedId) ?? curriculum[0], [curriculum, selectedId]);
-  useEffect(() => { let active = true; Promise.all([fetchAcademyLessons(), getMembershipAccess()]).then(([result, access]) => { if (!active) return; if (result.lessons.length) { setCurriculum(result.lessons); setSelectedId(result.lessons[0].id); } setIsAdmin(access.isAdmin); setCloudStatus('connected'); }).catch(() => { if (active) setCloudStatus('offline'); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; Promise.all([fetchAcademyLessons(), getMembershipAccess(), fetchAcademyProgress()]).then(([result, access, progress]) => { if (!active) return; if (result.lessons.length) { setCurriculum(result.lessons); setSelectedId(result.lessons[0].id); } setIsAdmin(access.isAdmin); setCompleted(current => [...new Set([...current, ...progress.completedIds])]); setCloudStatus('connected'); }).catch(() => { if (active) setCloudStatus('offline'); }); return () => { active = false; }; }, []);
   useEffect(() => { if (!selected) return; let active = true; fetchAcademyDiscussions(selected.id).then(result => { if (active) setDiscussions(result.discussions); }).catch(() => { if (active) setDiscussions([]); }); return () => { active = false; }; }, [selected?.id]);
   const submitDiscussion = async (event: React.FormEvent) => { event.preventDefault(); if (!selected || discussionDraft.trim().length < 2) return; try { const result = await postAcademyDiscussion(selected.id, discussionDraft.trim()); setDiscussions(current => [...current, result.discussion]); setDiscussionDraft(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Discussion could not be posted.'); } };
   const createLesson = async (event: React.FormEvent) => { event.preventDefault(); if (lessonTopic.trim().length < 3 || publishing) return; setPublishing(true); setError(''); try { const result = await generateAcademyLesson(lessonTopic.trim()); setCurriculum(current => [result.lesson, ...current]); setSelectedId(result.lesson.id); setLessonTopic(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Lesson generation failed.'); } finally { setPublishing(false); } };
@@ -36,6 +36,7 @@ export function IndependentAcademy() {
     const next = completed.includes(id) ? completed.filter((item) => item !== id) : [...completed, id];
     setCompleted(next);
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
+    if (cloudStatus === 'connected') saveAcademyProgress(next).catch(() => setCloudStatus('offline'));
   };
   const askTutor = async (event: React.FormEvent) => {
     event.preventDefault();
