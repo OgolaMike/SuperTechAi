@@ -667,7 +667,7 @@ export default {
           const title = String(form?.get("title") || "").trim().slice(0, 180);
           const description = String(form?.get("description") || "").trim().slice(0, 700);
           const category = String(form?.get("category") || "Trading education").trim().slice(0, 80);
-          if (!(file instanceof File) || file.size < 1 || file.size > 100 * 1024 * 1024) return json({ error: "valid_video_file_required" }, 400, cors);
+          if (!(file instanceof File) || file.size < 1 || file.size > 50 * 1024 * 1024) return json({ error: "valid_video_file_required" }, 400, cors);
           if (file.type !== "video/mp4" || !file.name.toLowerCase().endsWith(".mp4")) return json({ error: "mp4_video_required" }, 400, cors);
           if (!/^[A-Za-z0-9_-]{1,36}$/.test(lessonId) || !title) return json({ error: "video_title_and_lesson_required" }, 400, cors);
           const lesson = await academyGetRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId);
