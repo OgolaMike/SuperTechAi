@@ -30,6 +30,8 @@ export interface Env {
   ACADEMY_LESSONS_TABLE_ID?: string;
   ACADEMY_DISCUSSIONS_TABLE_ID?: string;
   ACADEMY_PROGRESS_TABLE_ID?: string;
+  ACADEMY_VIDEOS_TABLE_ID?: string;
+  ACADEMY_VIDEO_BUCKET_ID?: string;
 }
 
 type AppwriteAccount = {
@@ -601,15 +603,48 @@ export default {
     }
 
 
-    if (url.pathname.startsWith("/api/academy/") && ["GET", "POST", "PATCH"].includes(request.method)) {
+    if (url.pathname.startsWith("/api/academy/") && ["GET", "POST", "PUT", "PATCH"].includes(request.method)) {
       try {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required" }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
-        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID || !env.ACADEMY_PROGRESS_TABLE_ID) {
+        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID || !env.ACADEMY_PROGRESS_TABLE_ID || !env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) {
           return json({ error: "academy_backend_not_configured", detail: "Academy cloud services are being prepared. Please try again later." }, 503, cors);
         }
         const admin = isConfiguredAdmin(account, env);
+        if (url.pathname === "/api/academy/videos" && request.method === "GET") {
+          const rows = await academyListRows(env, env.ACADEMY_VIDEOS_TABLE_ID, [
+            { method: "equal", attribute: "status", values: ["published"] },
+            { method: "orderDesc", attribute: "published_at" },
+            { method: "limit", values: [100] },
+          ]);
+          return json({ videos: rows.map(row => ({
+            id: row.$id, lessonId: row.lesson_id, title: row.title || "Academy video",
+            description: row.description || "", category: row.category || "General",
+            durationSeconds: Number(row.duration_seconds) || null,
+            streamUrl: "/api/academy/videos/" + encodeURIComponent(String(row.$id)) + "/stream",
+          })) }, 200, cors);
+        }
+        const videoStreamMatch = url.pathname.match(/^\/api\/academy\/videos\/([A-Za-z0-9_-]{1,36})\/stream$/);
+        if (videoStreamMatch && request.method === "GET") {
+          const video = await academyGetRow(env, env.ACADEMY_VIDEOS_TABLE_ID, videoStreamMatch[1]);
+          if (!video || video.status !== "published" || !video.storage_file_id) return json({ error: "published_video_not_found" }, 404, cors);
+          const storageUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.ACADEMY_VIDEO_BUCKET_ID) + "/files/" + encodeURIComponent(String(video.storage_file_id)) + "/download";
+          const headers = new Headers({ "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! });
+          const range = request.headers.get("range");
+          if (range) headers.set("Range", range);
+          const asset = await fetch(storageUrl, { headers });
+          if (!asset.ok && asset.status !== 206) return json({ error: "academy_video_unavailable" }, asset.status === 404 ? 404 : 503, cors);
+          const responseHeaders = new Headers(cors);
+          responseHeaders.set("Content-Type", String(video.mime_type || "video/mp4"));
+          responseHeaders.set("Cache-Control", "private, no-store");
+          responseHeaders.set("Accept-Ranges", "bytes");
+          for (const key of ["content-length", "content-range"]) {
+            const value = asset.headers.get(key);
+            if (value) responseHeaders.set(key, value);
+          }
+          return new Response(asset.body, { status: asset.status, headers: responseHeaders });
+        }
         if (url.pathname === "/api/academy/lessons" && request.method === "GET") {
           const rows = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [
             { method: "equal", attribute: "status", values: ["published"] },
