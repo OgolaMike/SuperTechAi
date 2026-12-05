@@ -377,7 +377,10 @@ export function saveAcademyProgress(completedIds: string[]): Promise<AcademyProg
 }
 
 export type AcademyVideo = { id: string; lessonId: string; title: string; description: string; category: string; status?: string; durationSeconds: number | null; streamUrl: string };
-export function academyVideoStreamUrl(path: string): string { return apiBase + path; }
+export async function academyVideoStreamUrl(path: string): Promise<string> {
+  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", { method: "POST", body: {} });
+  return apiBase + path + (path.includes("?") ? "&" : "?") + "jwt=" + encodeURIComponent(jwt.jwt);
+}
 export async function fetchAcademyVideos(includeDrafts = false): Promise<{ videos: AcademyVideo[] }> { return authenticatedRequest("/api/academy/videos" + (includeDrafts ? "?includeDrafts=1" : "")); }
 export function publishAcademyVideo(videoId: string): Promise<{ video: AcademyVideo }> { return authenticatedRequest("/api/academy/videos/publish", { method: "POST", body: JSON.stringify({ videoId }) }); }
 export async function uploadAcademyVideo(input: { lessonId: string; title: string; description: string; category: string; file: File }): Promise<{ video: AcademyVideo }> {
