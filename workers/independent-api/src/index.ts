@@ -660,7 +660,7 @@ export default {
           if (!admin) return json({ error: "admin_required" }, 403, cors);
           if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID) return json({ error: "academy_video_service_not_configured" }, 503, cors);
           const contentLength = Number(request.headers.get("content-length") || 0);
-          if (contentLength > 50 * 1024 * 1024) return json({ error: "video_too_large", maxBytes: 50 * 1024 * 1024 }, 413, cors);
+          if (contentLength > 51 * 1024 * 1024) return json({ error: "video_too_large", maxBytes: 50 * 1024 * 1024 }, 413, cors);
           const form = await request.formData().catch(() => null);
           const file = form?.get("file");
           const lessonId = String(form?.get("lessonId") || "").trim();
