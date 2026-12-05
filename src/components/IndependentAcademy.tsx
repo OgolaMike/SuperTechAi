@@ -1,0 +1,98 @@
+import { useMemo, useState } from 'react';
+import { BookOpen, CheckCircle2, Circle, GraduationCap, MessageCircle, Send, Sparkles } from 'lucide-react';
+import lessons from '../../scripts/academy_video_worker/lessons.json';
+import { askIndependentPersonalAI } from '@/lib/independentApi';
+
+type Lesson = { id: string; title: string; summary: string; objective: string; steps: string[]; narration: string };
+const curriculum = lessons as Lesson[];
+const PROGRESS_KEY = 'supertech-appwrite-academy-progress';
+
+export function IndependentAcademy() {
+  const [selectedId, setSelectedId] = useState(curriculum[0]?.id ?? '');
+  const [completed, setCompleted] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? '[]');
+      return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === 'string') : [];
+    } catch { return []; }
+  });
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const selected = useMemo(() => curriculum.find((lesson) => lesson.id === selectedId) ?? curriculum[0], [selectedId]);
+  const toggleComplete = (id: string) => {
+    const next = completed.includes(id) ? completed.filter((item) => item !== id) : [...completed, id];
+    setCompleted(next);
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
+  };
+  const askTutor = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const prompt = question.trim();
+    if (!prompt || busy) return;
+    setBusy(true);
+    setError('');
+    setAnswer('');
+    try {
+      const result = await askIndependentPersonalAI({
+        question: `Act as my SuperTech AI Academy tutor. Current lesson: ${selected?.title ?? 'General trading education'}. Lesson objective: ${selected?.objective ?? 'Build sound trading knowledge'}. Lesson content: ${selected?.steps?.join(' ') ?? ''}. Explain clearly for a beginner, use practical examples, and do not invent platform capabilities. My question: ${prompt}`,
+        goal: 'Learn trading and use SuperTech AI safely through the Academy',
+        assets: [], signalsCount: 0, signalContext: [], history: [],
+      });
+      setAnswer(result.answer);
+      setQuestion('');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The Academy tutor is temporarily unavailable.');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <main className="mt-7 space-y-5">
+      <section className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-br from-accent/[0.14] via-surface/[0.04] to-surface/[0.015] p-5 sm:p-7">
+        <div className="flex items-start gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10"><GraduationCap className="h-6 w-6 text-accent"/></div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-accent">Learn • practise • grow</p><h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">SuperTech AI Academy</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">Practical lessons that take you from platform basics to trading knowledge, with an AI tutor available when you need clarification.</p></div>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-canvas/60"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${curriculum.length ? completed.filter((id) => curriculum.some((lesson) => lesson.id === id)).length / curriculum.length * 100 : 0}%` }}/></div>
+          <span className="text-xs font-semibold text-ink-2">{completed.filter((id) => curriculum.some((lesson) => lesson.id === id)).length} / {curriculum.length} lessons completed</span>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-[.85fr_1.15fr]">
+        <aside className="rounded-2xl border border-line/15 bg-surface/[0.035] p-3 sm:p-4">
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ink">Your learning path</h2><span className="text-xs text-ink-3">{curriculum.length} lessons</span></div>
+          <div className="space-y-1">
+            {curriculum.map((lesson, index) => {
+              const active = lesson.id === selected?.id;
+              const done = completed.includes(lesson.id);
+              return <button key={lesson.id} type="button" onClick={() => setSelectedId(lesson.id)} className={`flex w-full items-start gap-3 rounded-xl p-3 text-left transition ${active ? 'border border-accent/25 bg-accent/[.08]' : 'border border-transparent hover:bg-surface/[.06]'}`}>
+                {done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent"/> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-ink-3"/>}
+                <span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-wider text-ink-3">Lesson {index + 1}</span><span className="mt-0.5 block text-sm font-medium leading-snug text-ink">{lesson.title}</span><span className="mt-1 block text-xs leading-relaxed text-ink-3">{lesson.summary}</span></span>
+              </button>;
+            })}
+          </div>
+        </aside>
+
+        {selected && <article className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-6">
+          <div className="flex items-center gap-2 text-accent"><BookOpen className="h-4 w-4"/><span className="text-xs font-bold uppercase tracking-[.16em]">Lesson guide</span></div>
+          <h2 className="mt-2 text-xl font-bold text-ink">{selected.title}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-2">{selected.summary}</p>
+          <div className="mt-4 rounded-xl border border-line/10 bg-canvas/40 p-4"><p className="text-xs font-bold uppercase tracking-wider text-ink-3">What you will learn</p><p className="mt-2 text-sm leading-relaxed text-ink">{selected.objective}</p></div>
+          <ol className="mt-4 space-y-3">{selected.steps.map((step, index) => <li key={index} className="flex gap-3 text-sm leading-relaxed text-ink-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-bold text-accent">{index + 1}</span><span>{step}</span></li>)}</ol>
+          <div className="mt-5 rounded-xl border border-line/10 bg-canvas/40 p-4"><p className="text-xs font-bold uppercase tracking-wider text-ink-3">Lesson narration</p><p className="mt-2 text-sm leading-relaxed text-ink-2">{selected.narration}</p></div>
+          <button type="button" onClick={() => toggleComplete(selected.id)} className="mt-5 inline-flex items-center gap-2 rounded-xl border border-accent/25 bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent">{completed.includes(selected.id) ? <CheckCircle2 className="h-4 w-4"/> : <Circle className="h-4 w-4"/>}{completed.includes(selected.id) ? 'Mark as not completed' : 'Mark lesson complete'}</button>
+        </article>}
+      </section>
+
+      <section className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
+        <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Ask your Academy AI tutor</h2></div>
+        <p className="mt-1 text-sm text-ink-2">Ask about this lesson, request a simpler explanation, or test your understanding. The tutor uses the Appwrite-backed Personal AI service.</p>
+        <form onSubmit={askTutor} className="mt-3 flex items-end gap-2"><textarea value={question} onChange={(event) => setQuestion(event.target.value)} rows={2} maxLength={800} placeholder="What would you like me to explain?" className="min-w-0 flex-1 resize-y rounded-xl border border-line/15 bg-canvas/60 p-3 text-sm text-ink outline-none focus:border-accent/50"/><button type="submit" disabled={!question.trim() || busy} aria-label="Ask Academy tutor" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-canvas disabled:opacity-40"><Send className="h-4 w-4"/></button></form>
+        {busy && <p className="mt-3 animate-pulse text-xs text-ink-3">Your tutor is preparing an explanation…</p>}
+        {error && <p role="alert" className="mt-3 text-xs text-amber-400">{error}</p>}
+        {answer && <div className="mt-4 rounded-xl border border-accent/15 bg-accent/[.05] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-accent"><MessageCircle className="h-4 w-4"/>Academy tutor</div><p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{answer}</p></div>}
+      </section>
+      <p className="text-xs leading-relaxed text-ink-3">Learning progress is saved on this device. Lessons are currently bundled with the Appwrite edition; private cloud progress, member discussions, admin publishing and hosted lesson videos are the next Academy backend phase.</p>
+    </main>
+  );
+}
