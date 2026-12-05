@@ -112,7 +112,7 @@ let bucket;
 try { bucket = await storageRequest("/" + encodeURIComponent(bucketId)); }
 catch (error) {
   if (error.status !== 404) throw error;
-  try { bucket = await storageRequest("", "POST", { bucketId, name: "SuperTech AI Academy Videos", permissions: [], fileSecurity: true, enabled: true, maximumFileSize: 104857600, allowedFileExtensions: ["mp4"] }); }
+  try { bucket = await storageRequest("", "POST", { bucketId, name: "SuperTech AI Academy Videos", permissions: [], fileSecurity: true, enabled: true, maximumFileSize: 52428800, allowedFileExtensions: ["mp4"] }); }
   catch (createError) { if (createError.status !== 409) throw createError; bucket = await storageRequest("/" + encodeURIComponent(bucketId)); }
 }
 if ((bucket.$permissions || []).length || bucket.fileSecurity !== true || bucket.enabled !== true) {
