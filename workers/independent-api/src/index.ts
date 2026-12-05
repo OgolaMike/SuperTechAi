@@ -27,6 +27,8 @@ export interface Env {
   OPENAI_API_KEY?: string;
   OPENAI_NEWS_MODEL?: string;
   PERSONAL_AI_MODEL?: string;
+  ACADEMY_LESSONS_TABLE_ID?: string;
+  ACADEMY_DISCUSSIONS_TABLE_ID?: string;
 }
 
 type AppwriteAccount = {
@@ -495,6 +497,44 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
   return Response.redirect(destination.toString(), 302);
 }
 
+
+type AcademyLessonRow = { $id: string; title?: string; summary?: string; objective?: string; steps_json?: string; narration?: string; category?: string; status?: string; created_at?: string; updated_at?: string };
+type AcademyDiscussionRow = { $id: string; user_id?: string; lesson_id?: string; message?: string; created_at?: string };
+function academyTableUrl(env: Env, tableId: string): string {
+  return `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${tableId}/rows`;
+}
+async function academyListRows(env: Env, tableId: string, queries: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>> {
+  const url = new URL(academyTableUrl(env, tableId));
+  for (const query of queries) url.searchParams.append("queries[]", JSON.stringify(query));
+  const response = await fetch(url, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, cache: "no-store" });
+  if (!response.ok) throw new Error(`academy_list_failed_${response.status}`);
+  const result = await response.json() as { rows?: Array<Record<string, unknown>> };
+  return result.rows || [];
+}
+async function academyCreateRow(env: Env, tableId: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const response = await fetch(academyTableUrl(env, tableId), {
+    method: "POST",
+    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" },
+    body: JSON.stringify({ rowId: crypto.randomUUID().replace(/-/g, ""), data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error(`academy_create_failed_${response.status}`);
+  return await response.json() as Record<string, unknown>;
+}
+async function academyUpdateRow(env: Env, tableId: string, rowId: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const response = await fetch(`${academyTableUrl(env, tableId)}/${encodeURIComponent(rowId)}`, {
+    method: "PATCH",
+    headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" },
+    body: JSON.stringify({ data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error(`academy_update_failed_${response.status}`);
+  return await response.json() as Record<string, unknown>;
+}
+function academyLessonPayload(row: AcademyLessonRow) {
+  let steps: string[] = [];
+  try { const parsed = JSON.parse(row.steps_json || "[]"); if (Array.isArray(parsed)) steps = parsed.filter((v): v is string => typeof v === "string").slice(0, 20); } catch { /* malformed stored lesson is returned without steps */ }
+  return { id: row.$id, title: row.title || "Untitled lesson", summary: row.summary || "", objective: row.objective || "", steps, narration: row.narration || "", category: row.category || "General", status: row.status || "draft", updatedAt: row.updated_at || row.created_at || null };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin") || "";
@@ -547,6 +587,88 @@ export default {
         }, 200, cors);
       } catch {
         return json({ error: "identity_service_unavailable" }, 503, cors);
+      }
+    }
+
+
+    if (url.pathname.startsWith("/api/academy/") && ["GET", "POST", "PATCH"].includes(request.method)) {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "sign_in_required" }, 401, cors);
+        if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
+        if (!env.APPWRITE_API_KEY || !env.ACADEMY_LESSONS_TABLE_ID || !env.ACADEMY_DISCUSSIONS_TABLE_ID) {
+          return json({ error: "academy_backend_not_configured", detail: "Academy cloud services are being prepared. Please try again later." }, 503, cors);
+        }
+        const admin = isConfiguredAdmin(account, env);
+        if (url.pathname === "/api/academy/lessons" && request.method === "GET") {
+          const rows = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [
+            { method: "equal", attribute: "status", values: ["published"] },
+            { method: "orderDesc", attribute: "updated_at" },
+            { method: "limit", values: [100] },
+          ]);
+          return json({ lessons: rows.map(row => academyLessonPayload(row as AcademyLessonRow)) }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/lessons/generate" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          if (!env.OPENAI_API_KEY) return json({ error: "academy_ai_not_configured" }, 503, cors);
+          const body = await request.json().catch(() => null) as { topic?: unknown; category?: unknown } | null;
+          const topic = String(body?.topic || "").trim().slice(0, 180);
+          const category = String(body?.category || "Trading education").trim().slice(0, 60);
+          if (topic.length < 3) return json({ error: "lesson_topic_required" }, 400, cors);
+          const ai = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST", headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini", temperature: 0.4, max_tokens: 1000,
+              response_format: { type: "json_object" },
+              messages: [
+                { role: "system", content: "Create one accurate beginner-friendly financial education lesson. Return JSON only with title, summary, objective, steps (array of 3-7 concise strings), narration. Do not promise profits, fabricate platform features, or give personalized financial advice." },
+                { role: "user", content: "Create a lesson about: " + topic },
+              ],
+            }),
+          });
+          if (!ai.ok) return json({ error: "academy_generation_failed" }, 502, cors);
+          const generated = await ai.json() as { choices?: Array<{ message?: { content?: string } }> };
+          let lesson: Record<string, unknown>;
+          try { lesson = JSON.parse(generated.choices?.[0]?.message?.content || "{}"); } catch { return json({ error: "academy_generation_invalid_response" }, 502, cors); }
+          const title = String(lesson.title || "").slice(0, 120);
+          const summary = String(lesson.summary || "").slice(0, 400);
+          const objective = String(lesson.objective || "").slice(0, 500);
+          const steps = Array.isArray(lesson.steps) ? lesson.steps.filter(v => typeof v === "string").slice(0, 7).map(v => String(v).slice(0, 500)) : [];
+          const narration = String(lesson.narration || "").slice(0, 4000);
+          if (!title || !summary || !objective || steps.length < 3 || !narration) return json({ error: "academy_generation_incomplete" }, 502, cors);
+          const now = new Date().toISOString();
+          const row = await academyCreateRow(env, env.ACADEMY_LESSONS_TABLE_ID, { title, summary, objective, steps_json: JSON.stringify(steps), narration, category, status: "draft", created_by: account.$id, created_at: now, updated_at: now });
+          return json({ lesson: academyLessonPayload(row as AcademyLessonRow) }, 201, cors);
+        }
+        if (url.pathname === "/api/academy/lessons/publish" && request.method === "POST") {
+          if (!admin) return json({ error: "admin_required" }, 403, cors);
+          const body = await request.json().catch(() => null) as { lessonId?: unknown } | null;
+          const lessonId = String(body?.lessonId || "").trim();
+          if (!/^[a-zA-Z0-9]{1,36}$/.test(lessonId)) return json({ error: "invalid_lesson_id" }, 400, cors);
+          const row = await academyUpdateRow(env, env.ACADEMY_LESSONS_TABLE_ID, lessonId, { status: "published", updated_at: new Date().toISOString(), published_by: account.$id });
+          return json({ lesson: academyLessonPayload(row as AcademyLessonRow) }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/discussions" && request.method === "GET") {
+          const lessonId = String(url.searchParams.get("lessonId") || "").slice(0, 36);
+          const queries: Array<Record<string, unknown>> = [{ method: "orderAsc", attribute: "created_at" }, { method: "limit", values: [100] }];
+          if (!admin) queries.unshift({ method: "equal", attribute: "user_id", values: [account.$id] });
+          if (lessonId) queries.unshift({ method: "equal", attribute: "lesson_id", values: [lessonId] });
+          const rows = await academyListRows(env, env.ACADEMY_DISCUSSIONS_TABLE_ID, queries);
+          return json({ discussions: rows.map(row => ({ id: row.$id, lessonId: row.lesson_id, message: row.message, createdAt: row.created_at, authorId: admin ? row.user_id : undefined })) }, 200, cors);
+        }
+        if (url.pathname === "/api/academy/discussions" && request.method === "POST") {
+          const body = await request.json().catch(() => null) as { lessonId?: unknown; message?: unknown } | null;
+          const lessonId = String(body?.lessonId || "").trim().slice(0, 36);
+          const message = String(body?.message || "").trim().slice(0, 1200);
+          if (!lessonId || message.length < 2) return json({ error: "lesson_and_message_required" }, 400, cors);
+          const lessonRows = await academyListRows(env, env.ACADEMY_LESSONS_TABLE_ID, [{ method: "equal", attribute: "$id", values: [lessonId] }, { method: "limit", values: [1] }]);
+          if (!lessonRows.some(row => row.status === "published")) return json({ error: "published_lesson_not_found" }, 404, cors);
+          const row = await academyCreateRow(env, env.ACADEMY_DISCUSSIONS_TABLE_ID, { user_id: account.$id, lesson_id: lessonId, message, created_at: new Date().toISOString() });
+          return json({ discussion: { id: row.$id, lessonId, message, createdAt: row.created_at } }, 201, cors);
+        }
+        return json({ error: "academy_route_not_found" }, 404, cors);
+      } catch (error) {
+        console.error("Academy request failed:", error);
+        return json({ error: "academy_service_unavailable", detail: "Academy could not complete that request. Please retry." }, 503, cors);
       }
     }
 
