@@ -27,6 +27,12 @@ for (const [label, condition] of [
   ['new profile rows receive member-scoped read/update permissions', worker.slice(worker.indexOf('if (method === "GET")'), worker.indexOf('if (method === "PATCH")')).includes('permissions: [`read("user:')],
   ['only display name is accepted from profile payload', worker.includes('typeof body.displayName !== "string"')],
   ['unknown routes are rejected', worker.includes('error: "not_found"')],
+  ['Personal AI endpoint requires a verified Appwrite identity', worker.includes('/api/personal-ai') && worker.includes('authenticate(request, env)')],
+  ['Personal AI endpoint enforces approved membership', worker.includes('isApprovedMember(account, env)') && worker.includes('approved_membership_required')],
+  ['Personal AI uses only a server-side OpenAI secret', worker.includes('env.OPENAI_API_KEY') && !/^OPENAI_API_KEY\\s*=/m.test(config)],
+  ['Personal AI request context is bounded and sanitized', worker.includes('personal_ai_request_too_large') && worker.includes('body!.history.slice(-12)')],
+  ['Personal AI does not claim persistent memory', worker.includes('memory: "session_only"')],
+
   ['signal history is scoped to the authenticated member', worker.includes('column: "user_id", values: [account.$id]')],
   ['signal history uses deterministic member-specific row IDs', worker.includes('sha256(`${account.$id}|${record.signal_key}`)')],
   ['signal history batches are bounded', worker.includes('body.records.length > 50') && worker.includes('contentLength > 64_000')],
