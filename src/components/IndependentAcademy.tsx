@@ -121,7 +121,7 @@ export function IndependentAcademy() {
         {error && <p role="alert" className="mt-3 text-xs text-amber-400">{error}</p>}
         {answer && <div className="mt-4 rounded-xl border border-accent/15 bg-accent/[.05] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-accent"><MessageCircle className="h-4 w-4"/>Academy tutor</div><p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{answer}</p></div>}
       </section>
-      <p className="text-xs leading-relaxed text-ink-3">Learning progress is saved on this device. Published lessons are loaded from Appwrite when the Academy service is configured. Cloud progress, discussions, admin publishing and hosted lesson videos are being added in stages.</p>
+      <p className="text-xs leading-relaxed text-ink-3">Your lesson progress syncs with Appwrite when the cloud is available. Published lessons and member discussions are served from the Appwrite Academy; hosted video lessons are the next publishing stage.</p>
     </main>
   );
 }
