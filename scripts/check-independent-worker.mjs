@@ -49,6 +49,7 @@ for (const [label, condition] of [
   ['Academy progress PUT requests are routed', worker.includes('["GET", "POST", "PUT", "PATCH"].includes(request.method)')],
   ['Academy video listing returns published videos only', worker.includes('url.pathname === "/api/academy/videos"') && worker.includes('attribute: "status", values: ["published"]')],
   ['Academy video streaming requires published metadata and Appwrite storage', worker.includes('video.status !== "published"') && worker.includes('/storage/buckets/') && worker.includes('X-Appwrite-Key')],
+  ['HTML video playback uses an authenticated session JWT', worker.includes('url.searchParams.get("jwt")') && worker.includes('playbackHeaders.set("Authorization", "Bearer " + playbackJwt)')],
   ['Academy video metadata table and private bucket are configured', config.includes('ACADEMY_VIDEOS_TABLE_ID') && config.includes('ACADEMY_VIDEO_BUCKET_ID') && provision.includes('fileSecurity: true')],
   ['Academy lesson and progress APIs remain available without video bucket configuration', worker.includes('!env.ACADEMY_PROGRESS_TABLE_ID)') && !worker.slice(worker.indexOf('academy_backend_not_configured'), worker.indexOf('const admin = isConfiguredAdmin')).includes('ACADEMY_VIDEO_BUCKET_ID')],
   ['Video routes fail closed when private storage is not configured', worker.includes('if (!env.ACADEMY_VIDEOS_TABLE_ID || !env.ACADEMY_VIDEO_BUCKET_ID)')],
