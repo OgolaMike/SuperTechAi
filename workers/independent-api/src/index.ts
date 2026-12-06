@@ -808,6 +808,22 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/personal-ai/status" && request.method === "GET") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to use your AI companion." }, 401, cors);
+        if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required", detail: "An approved membership is required to use your AI companion." }, 403, cors);
+        return json({
+          configured: Boolean(env.OPENAI_API_KEY),
+          model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini",
+          memory: "session_only",
+        }, 200, cors);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "personal_ai_status_unavailable";
+        return json({ error: "personal_ai_status_unavailable", detail }, 503, cors);
+      }
+    }
+
     if (url.pathname === "/api/personal-ai" && request.method === "POST") {
       try {
         const account = await authenticate(request, env);
