@@ -343,6 +343,10 @@ export type PersonalAIRequest = {
   history: Array<{ role: "user" | "assistant"; content: string }>;
 };
 
+export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean; model: string; memory: "session_only" }> {
+  return authenticatedRequest("/api/personal-ai/status");
+}
+
 export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; memory: "session_only" }> {
   return authenticatedRequest("/api/personal-ai", {
     method: "POST",
