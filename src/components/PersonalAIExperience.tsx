@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BrainCircuit, Sparkles, ShieldAlert, BookOpen, MessageCircle, Send, Compass, Target } from 'lucide-react';
-import { askIndependentPersonalAI } from '@/lib/independentApi';
+import { askIndependentPersonalAI, getIndependentPersonalAIStatus } from '@/lib/independentApi';
 
 type SignalContextItem = { symbol: string; timeframe: string; direction: 'BUY' | 'SELL'; signalEpoch: number; status: string; entry: number; stopLoss: number; tp1: number; tp2: number; tp3: number };
 type Props = { signalsCount?: number; monitoredAssets?: string[]; signalContext?: SignalContextItem[] };
@@ -28,6 +28,22 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
     const savedGoal = localStorage.getItem('supertech-ai-member-goal');
     if (savedGoal) setGoal(savedGoal);
     setProfileLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getIndependentPersonalAIStatus()
+      .then((status) => {
+        if (!active) return;
+        setServiceStatus(status.configured ? 'connected' : 'unavailable');
+        if (!status.configured) setError('The AI service is not configured yet. Please contact the SuperTech AI team.');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setServiceStatus('unavailable');
+        setError(err instanceof Error ? err.message : 'Could not verify AI service access.');
+      });
+    return () => { active = false; };
   }, []);
 
   const saveGoal = async () => {
