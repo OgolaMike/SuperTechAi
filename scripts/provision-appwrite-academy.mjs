@@ -39,7 +39,7 @@ const schemas = [
   ], indexes: [
     ["academy_discussions_user_created","key",["user_id","created_at"]],
     ["academy_discussions_lesson_created","key",["lesson_id","created_at"]],
-    ["academy_discussions_member_lesson_created","key",["user_id","lesson_id","created_at"]]
+    ["academy_disc_member_lesson","key",["user_id","lesson_id","created_at"]]
   ]},
   { id: process.env.ACADEMY_PROGRESS_TABLE_ID || "academy_progress", name: "Academy Progress", columns: [
     ["user_id","string",36],["completed_json","string",12000],["updated_at","datetime"]
@@ -58,6 +58,9 @@ const schemas = [
   ]}
 ];
 for (const schema of schemas) {
+  if (schema.id.length > 36 || schema.columns.some(([key]) => key.length > 36) || schema.indexes.some(([key]) => key.length > 36)) {
+    throw new Error("Appwrite table, column, and index IDs must be 36 characters or fewer: " + schema.id);
+  }
   let table;
   try { table = await request("/" + encodeURIComponent(schema.id)); }
   catch (error) {
