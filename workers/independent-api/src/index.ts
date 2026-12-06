@@ -813,9 +813,31 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to use your AI companion." }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required", detail: "An approved membership is required to use your AI companion." }, 403, cors);
+        const model = env.PERSONAL_AI_MODEL || "gpt-4.1-mini";
+        let providerStatus = "not_configured";
+        let providerHttpStatus: number | null = null;
+        if (env.OPENAI_API_KEY) {
+          try {
+            const provider = await fetch(`https://api.openai.com/v1/models/${encodeURIComponent(model)}`, {
+              headers: { Authorization: "Bearer " + env.OPENAI_API_KEY },
+              signal: AbortSignal.timeout(8000),
+            });
+            providerHttpStatus = provider.status;
+            providerStatus = provider.ok ? "ready"
+              : provider.status === 401 ? "invalid_api_key"
+              : provider.status === 403 ? "model_access_denied"
+              : provider.status === 404 ? "model_unavailable"
+              : provider.status === 429 ? "quota_or_rate_limit"
+              : "provider_error";
+          } catch {
+            providerStatus = "provider_network_error";
+          }
+        }
         return json({
           configured: Boolean(env.OPENAI_API_KEY),
-          model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini",
+          model,
+          providerStatus,
+          providerHttpStatus,
           memory: "session_only",
         }, 200, cors);
       } catch (error) {
@@ -880,8 +902,23 @@ export default {
           }),
         });
         if (!response.ok) {
-          console.error("Personal AI model request failed:", response.status, (await response.text()).slice(0, 240));
-          return json({ error: "personal_ai_upstream_unavailable", detail: "I couldn't answer just now. Please try again shortly." }, 502, cors);
+          const providerBody = (await response.text()).slice(0, 240);
+          console.error("Personal AI model request failed:", response.status, providerBody);
+          const providerError = response.status === 401 ? "personal_ai_provider_auth_failed"
+            : response.status === 403 ? "personal_ai_model_access_denied"
+            : response.status === 404 ? "personal_ai_model_unavailable"
+            : response.status === 429 ? "personal_ai_quota_or_rate_limit"
+            : "personal_ai_upstream_unavailable";
+          const detail = response.status === 401
+            ? "The AI provider rejected the configured API key. The platform team needs to replace or correct it."
+            : response.status === 403
+              ? "The configured AI account does not have access to this model."
+              : response.status === 404
+                ? "The configured AI model is unavailable. The platform team needs to select an available model."
+                : response.status === 429
+                  ? "The AI provider reported a quota or rate limit. Please try again later."
+                  : "The AI provider is temporarily unavailable. Please try again shortly.";
+          return json({ error: providerError, detail }, 502, cors);
         }
         const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
         const answer = result.choices?.[0]?.message?.content?.trim();

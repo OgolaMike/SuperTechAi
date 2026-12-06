@@ -35,8 +35,18 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
     getIndependentPersonalAIStatus()
       .then((status) => {
         if (!active) return;
-        setServiceStatus(status.configured ? 'connected' : 'unavailable');
-        if (!status.configured) setError('The AI service is not configured yet. Please contact the SuperTech AI team.');
+        const providerMessages: Record<string, string> = {
+          not_configured: 'The AI provider key is not configured on the server.',
+          invalid_api_key: 'The AI provider rejected its API key. The platform team must correct the server secret.',
+          model_access_denied: 'The AI provider account does not have access to the selected model.',
+          model_unavailable: 'The selected AI model is unavailable. The platform team must choose an available model.',
+          quota_or_rate_limit: 'The AI provider reported a quota or rate limit. Please try again later.',
+          provider_network_error: 'The AI provider could not be reached from the server.',
+          provider_error: 'The AI provider returned an unexpected service error.',
+        };
+        const ready = status.configured && status.providerStatus === 'ready';
+        setServiceStatus(ready ? 'connected' : 'unavailable');
+        setError(ready ? '' : providerMessages[status.providerStatus] || 'The AI service is not ready. Please contact the SuperTech AI team.');
       })
       .catch((err) => {
         if (!active) return;
@@ -101,7 +111,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Markets you're watching</p><p className="mt-1 text-xl font-bold text-ink">{monitoredAssets.length}</p></div>
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Current signal count</p><p className="mt-1 text-xl font-bold text-ink">{signalsCount}</p></div>
-          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'Your last request received a response.' : serviceStatus === 'unavailable' ? 'Your last request could not reach the AI service.' : 'Service status is confirmed when you send a message.'}</p></div>
+          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'AI provider verified and ready.' : serviceStatus === 'unavailable' ? (error || 'The AI provider is unavailable.') : 'Checking AI provider connection…'}</p></div>
         </div>
       </section>
 
