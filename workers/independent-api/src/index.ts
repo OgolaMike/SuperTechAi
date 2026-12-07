@@ -10,6 +10,7 @@ export interface Env {
   MEMBER_PROFILES_TABLE_ID: string;
   PUSH_SUBSCRIPTIONS_TABLE_ID?: string;
   PUSH_SUBSCRIPTION_ENCRYPTION_KEY?: string;
+  VAPID_PUBLIC_KEY?: string;
   SIGNAL_RECORDS_TABLE_ID?: string;
   ALERT_PREFERENCES_TABLE_ID?: string;
   SUPER_SIGNAL_RECORDS_TABLE_ID?: string;
@@ -588,6 +589,10 @@ export default {
       }, 200, cors);
     }
 
+
+    if (url.pathname === "/api/push/config" && request.method === "GET") {
+      return json({ enabled: Boolean(env.VAPID_PUBLIC_KEY), publicKey: env.VAPID_PUBLIC_KEY || null }, 200, cors);
+    }
 
     if (url.pathname === "/api/push/subscription" && (request.method === "POST" || request.method === "DELETE")) {
       try {
