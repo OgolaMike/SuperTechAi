@@ -619,7 +619,8 @@ export default {
         const p256dh = String(subscription?.keys?.p256dh || "");
         const authSecret = String(subscription?.keys?.auth || "");
         if (!/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{20,32}$/.test(authSecret)) return json({ error: "invalid_push_subscription_keys" }, 400, cors);
-        const keyBytes = Uint8Array.from(atob(env.PUSH_SUBSCRIPTION_ENCRYPTION_KEY.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+        const encodedKey = env.PUSH_SUBSCRIPTION_ENCRYPTION_KEY.replace(/-/g, "+").replace(/_/g, "/");
+        const keyBytes = Uint8Array.from(atob(encodedKey + "=".repeat((4 - encodedKey.length % 4) % 4)), c => c.charCodeAt(0));
         if (keyBytes.length !== 32) return json({ error: "push_encryption_key_invalid" }, 503, cors);
         const cryptoKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
         const iv = crypto.getRandomValues(new Uint8Array(12));
