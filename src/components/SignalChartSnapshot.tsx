@@ -57,6 +57,21 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
 
+  // Mark target/stop levels only when a post-signal candle wick actually reaches them.
+  // Candle OHLC cannot establish the intrabar order when multiple levels are crossed.
+  const reachedLevels = (() => {
+    if (!levels || !direction) return { tp1: false, tp2: false, tp3: false, stop: false };
+    const postSignalCandles = candles.filter((candle) => signalEpoch == null || candle.epoch >= signalEpoch);
+    const touched = (price: number, candle: Candle) => direction === 'BUY' ? candle.high >= price : candle.low <= price;
+    const stopped = (candle: Candle) => direction === 'BUY' ? candle.low <= levels.stopLoss : candle.high >= levels.stopLoss;
+    return {
+      tp1: postSignalCandles.some((candle) => touched(levels.tp1, candle)),
+      tp2: postSignalCandles.some((candle) => touched(levels.tp2, candle)),
+      tp3: postSignalCandles.some((candle) => touched(levels.tp3, candle)),
+      stop: postSignalCandles.some(stopped),
+    };
+  })();
+
   const exportChart = async (share: boolean) => {
     const svg = chartSvgRef.current;
     if (!svg || exporting) return;
@@ -133,10 +148,10 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
         const priceCards = [
           { label: 'ENTRY PRICE', value: levels?.entry?.toFixed(digits) ?? '—', color: '#bfdbfe' },
-          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80' },
-          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e' },
-          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a' },
-          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185' },
+          { label: reachedLevels.tp1 ? '✓ TAKE PROFIT 1 HIT' : 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80' },
+          { label: reachedLevels.tp2 ? '✓ TAKE PROFIT 2 HIT' : 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e' },
+          { label: reachedLevels.tp3 ? '✓ TAKE PROFIT 3 HIT' : 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a' },
+          { label: reachedLevels.stop ? '✓ STOP LOSS TOUCHED' : 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185' },
         ];
         const cardGap = 12;
         const cardWidth = (WIDTH - 56 - cardGap * 4) / 5;
@@ -163,7 +178,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         };
         if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
           try {
-            await navigator.share({ title: `SuperTech AI · ${symbol} ${timeframe}`, text: `${direction ?? 'Market'} chart · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'} · TP1 ${levels?.tp1?.toFixed(digits) ?? '—'} · TP2 ${levels?.tp2?.toFixed(digits) ?? '—'} · TP3 ${levels?.tp3?.toFixed(digits) ?? '—'}`, files: [file] });
+            await navigator.share({ title: `SuperTech AI · ${symbol} ${timeframe}`, text: `${direction ?? 'Market'} chart · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'}${reachedLevels.stop ? ' (touched)' : ''} · TP1 ${levels?.tp1?.toFixed(digits) ?? '—'}${reachedLevels.tp1 ? ' ✓ HIT' : ''} · TP2 ${levels?.tp2?.toFixed(digits) ?? '—'}${reachedLevels.tp2 ? ' ✓ HIT' : ''} · TP3 ${levels?.tp3?.toFixed(digits) ?? '—'}${reachedLevels.tp3 ? ' ✓ HIT' : ''}`, files: [file] });
             setExportMessage('Chart shared successfully.');
           } catch (shareError) {
             if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
