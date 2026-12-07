@@ -75,6 +75,41 @@ function corsHeaders(origin: string, allowedOrigin: string): HeadersInit {
   };
 }
 
+function classifyPersonalAIProviderStatus(status: number, payload: unknown): string {
+  const error = payload && typeof payload === "object" && "error" in payload
+    ? (payload as { error?: { type?: unknown; code?: unknown } }).error
+    : undefined;
+  const code = typeof error?.code === "string" ? error.code : "";
+  const type = typeof error?.type === "string" ? error.type : "";
+  const quotaCodes = new Set([
+    "credit_balance_exhausted",
+    "organization_usage_limit_exceeded",
+    "organization_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
+  ]);
+  if (status === 429 && (type === "insufficient_quota" || quotaCodes.has(code))) return "quota_exhausted";
+  if (status === 429 && (type === "rate_limit_error" || code === "rate_limit_exceeded")) return "rate_limited";
+  if (status === 401) return "invalid_api_key";
+  if (status === 403) return "model_access_denied";
+  if (status === 404) return "model_unavailable";
+  if (status === 429) return "quota_or_rate_limit";
+  return "provider_error";
+}
+
+function safePersonalAIProviderCode(payload: unknown): string | null {
+  const error = payload && typeof payload === "object" && "error" in payload
+    ? (payload as { error?: { code?: unknown } }).error
+    : undefined;
+  const code = typeof error?.code === "string" ? error.code : "";
+  const allowed = new Set([
+    "credit_balance_exhausted", "organization_usage_limit_exceeded",
+    "organization_spend_limit_exceeded", "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded", "rate_limit_exceeded",
+  ]);
+  return allowed.has(code) ? code : null;
+}
+
 async function authenticate(request: Request, env: Env): Promise<AppwriteAccount | null> {
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
@@ -816,6 +851,8 @@ export default {
         const model = env.PERSONAL_AI_MODEL || "gpt-4.1-mini";
         let providerStatus = "not_configured";
         let providerHttpStatus: number | null = null;
+        let providerErrorCode: string | null = null;
+        let retryAfterSeconds: number | null = null;
         if (env.OPENAI_API_KEY) {
           try {
             const provider = await fetch(`https://api.openai.com/v1/models/${encodeURIComponent(model)}`, {
@@ -823,12 +860,11 @@ export default {
               signal: AbortSignal.timeout(8000),
             });
             providerHttpStatus = provider.status;
-            providerStatus = provider.ok ? "ready"
-              : provider.status === 401 ? "invalid_api_key"
-              : provider.status === 403 ? "model_access_denied"
-              : provider.status === 404 ? "model_unavailable"
-              : provider.status === 429 ? "quota_or_rate_limit"
-              : "provider_error";
+            const providerPayload = await provider.json().catch(() => null) as unknown;
+            providerStatus = provider.ok ? "ready" : classifyPersonalAIProviderStatus(provider.status, providerPayload);
+            providerErrorCode = safePersonalAIProviderCode(providerPayload);
+            const retryAfter = Number(provider.headers.get("retry-after") || 0);
+            retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(3600, Math.ceil(retryAfter)) : null;
           } catch {
             providerStatus = "provider_network_error";
           }
@@ -838,6 +874,8 @@ export default {
           model,
           providerStatus,
           providerHttpStatus,
+          providerErrorCode,
+          retryAfterSeconds,
           memory: "session_only",
         }, 200, cors);
       } catch (error) {
@@ -902,23 +940,32 @@ export default {
           }),
         });
         if (!response.ok) {
-          const providerBody = (await response.text()).slice(0, 240);
-          console.error("Personal AI model request failed:", response.status, providerBody);
+          const providerPayload = await response.json().catch(() => null) as unknown;
+          const status = classifyPersonalAIProviderStatus(response.status, providerPayload);
+          const providerCode = safePersonalAIProviderCode(providerPayload);
+          console.error("Personal AI model request failed:", response.status, status, providerCode || "no_safe_provider_code");
           const providerError = response.status === 401 ? "personal_ai_provider_auth_failed"
             : response.status === 403 ? "personal_ai_model_access_denied"
             : response.status === 404 ? "personal_ai_model_unavailable"
-            : response.status === 429 ? "personal_ai_quota_or_rate_limit"
+            : response.status === 429 ? status === "quota_exhausted" ? "personal_ai_quota_exhausted"
+              : status === "rate_limited" ? "personal_ai_rate_limited" : "personal_ai_quota_or_rate_limit"
             : "personal_ai_upstream_unavailable";
-          const detail = response.status === 401
-            ? "The AI provider rejected the configured API key. The platform team needs to replace or correct it."
-            : response.status === 403
-              ? "The configured AI account does not have access to this model."
-              : response.status === 404
-                ? "The configured AI model is unavailable. The platform team needs to select an available model."
-                : response.status === 429
-                  ? "The AI provider reported a quota or rate limit. Please try again later."
-                  : "The AI provider is temporarily unavailable. Please try again shortly.";
-          return json({ error: providerError, detail }, 502, cors);
+          const detail = status === "quota_exhausted"
+            ? "The AI provider account has exhausted its available API credits or reached a spending limit. The platform team must review API billing and usage limits."
+            : status === "rate_limited"
+              ? "The AI provider is temporarily rate-limiting requests. Wait before trying again."
+              : response.status === 401
+                ? "The AI provider rejected the configured API key. The platform team needs to replace or correct it."
+                : response.status === 403
+                  ? "The configured AI account does not have access to this model."
+                  : response.status === 404
+                    ? "The configured AI model is unavailable. The platform team needs to select an available model."
+                    : response.status === 429
+                      ? "The AI provider reported a quota or rate limit. Please try again later."
+                      : "The AI provider is temporarily unavailable. Please try again shortly.";
+          const retryAfter = Number(response.headers.get("retry-after") || 0);
+          const retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(3600, Math.ceil(retryAfter)) : null;
+          return json({ error: providerError, detail, providerCode, retryAfterSeconds }, 502, cors);
         }
         const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
         const answer = result.choices?.[0]?.message?.content?.trim();
