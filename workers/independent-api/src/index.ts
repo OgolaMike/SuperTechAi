@@ -1196,7 +1196,6 @@ export default {
           const member = await memberResponse.json() as { $id: string; email: string; name?: string; emailVerification?: boolean };
           const isTargetAdmin = admins.includes(userId) || (env.APPWRITE_ADMIN_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).includes(member.email.toLowerCase());
           if (isTargetAdmin && status !== "approved") return json({ error: "cannot_revoke_configured_admin_access" }, 403, cors);
-          if (status === "approved" && member.emailVerification !== true) return json({ error: "member_email_must_be_verified_before_approval" }, 403, cors);
           const rowUrl = `${root}/${encodeURIComponent(userId)}`;
           const prior = await fetch(rowUrl, { headers });
           const now = new Date().toISOString();
