@@ -310,6 +310,22 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     !level.label.startsWith('TAKE PROFIT') ||
     all.findIndex((candidate) => candidate.label.startsWith('TAKE PROFIT') && candidate.value === level.value) === index
   ) : [];
+  // Mark the first candle that actually trades through each TP price after the signal.
+  // The marker is part of the SVG, so it appears both on-screen and in downloaded/shared images.
+  const targetTouchMarkers = direction && levels ? [
+    { label: 'TP1', value: levels.tp1 },
+    { label: 'TP2', value: levels.tp2 },
+    { label: 'TP3', value: levels.tp3 },
+  ].filter((target, index, all) =>
+    Number.isFinite(target.value) &&
+    all.findIndex((candidate) => candidate.value === target.value) === index
+  ).flatMap((target) => {
+    const hitIndex = data.findIndex((candle) =>
+      (signalEpoch == null || candle.epoch >= signalEpoch) &&
+      (direction === 'BUY' ? candle.high >= target.value : candle.low <= target.value)
+    );
+    return hitIndex < 0 ? [] : [{ ...target, hitIndex }];
+  }) : [];
   // Keep nearby price-level tags readable without moving their actual price lines.
   const levelLabelY = new Map<string, number>();
   const sortedLevelLabels = levelsToDraw.map((level) => ({ label: level.label, target: y(level.value) })).sort((a, b) => a.target - b.target);
@@ -398,6 +414,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
+          {targetTouchMarkers.map((target) => <g key={target.label} pointerEvents="none" aria-label={`${target.label} touched`}>
+            <circle cx={x(target.hitIndex)} cy={y(target.value)} r="13" fill="#facc15" fillOpacity="0.96" stroke="#fff7cc" strokeWidth="2" />
+            <path d={`M ${x(target.hitIndex)-5} ${y(target.value)} l 3 4 l 7 -8`} fill="none" stroke="#422006" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <text x={x(target.hitIndex)} y={y(target.value)-20} textAnchor="middle" fill="#fde68a" fontSize="12" fontWeight="900">{target.label} HIT</text>
+          </g>)}
           {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
             <rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height}
               rx="3" fill={zone.color} fillOpacity="0.24" stroke={zone.color} strokeWidth="3" strokeDasharray="9 3" />
