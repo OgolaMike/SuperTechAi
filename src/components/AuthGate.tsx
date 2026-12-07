@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Loader2, WifiOff } from 'lucide-react';
 import { AuthScreen } from '@/components/AuthScreen';
+import { LazySectionBoundary } from '@/components/LazySectionBoundary';
 import { PendingApproval } from '@/components/PendingApproval';
 import { UplineRequired } from '@/components/UplineRequired';
-import { IndependentTradingTerminal } from '@/components/IndependentTradingTerminal';
+const IndependentTradingTerminal = lazy(() => import('@/components/IndependentTradingTerminal').then((module) => ({ default: module.IndependentTradingTerminal })));
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { signOut } from '@/lib/auth';
 import { activateMemberReferral, assignMemberToGenesis, getMemberReferralProfile } from '@/lib/independentApi';
@@ -71,5 +72,5 @@ export function AuthGate() {
   if (!isAdmin && networkState === 'checking') return <div className="flex min-h-screen items-center justify-center bg-canvas text-ink"><div className="flex items-center gap-3 text-sm text-ink-2"><Loader2 className="h-5 w-5 animate-spin text-accent" /> Verifying your member network…</div></div>;
   if (!isAdmin && networkState === 'error') return <div className="flex min-h-screen items-center justify-center bg-canvas px-4 text-ink"><div className="w-full max-w-md rounded-2xl border border-line/15 bg-surface/[.04] p-6 text-center"><WifiOff className="mx-auto mb-3 h-8 w-8 text-amber-400" /><h1 className="text-xl font-semibold">We couldn't verify your team</h1><p className="mt-2 text-sm leading-6 text-ink-2">{networkError}</p><button onClick={() => setNetworkRetry(value => value + 1)} className="mt-5 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-canvas">Try again</button></div></div>;
   if (!isAdmin && networkState === 'required') return <UplineRequired onActivated={() => setNetworkState('assigned')} />;
-  return <IndependentTradingTerminal email={session.user.email} userId={session.user.id} isAdmin={isAdmin} />;
+  return <LazySectionBoundary><Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-canvas text-ink"><Loader2 className="h-6 w-6 animate-spin text-accent" aria-label="Loading your workspace" /></div>}><IndependentTradingTerminal email={session.user.email} userId={session.user.id} isAdmin={isAdmin} /></Suspense></LazySectionBoundary>;
 }

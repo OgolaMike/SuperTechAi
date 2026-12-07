@@ -1,10 +1,11 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { formatLocalDateTime } from '@/lib/localTime';
-import { AppwriteMembershipAdmin } from '@/components/AppwriteMembershipAdmin';
-import { MembershipPaymentPanel } from '@/components/MembershipPaymentPanel';
-import { MemberReferralsPanel } from '@/components/MemberReferralsPanel';
-import { IndependentFinancePanel } from '@/components/IndependentFinancePanel';
-import { AppwriteNetworkPanel } from '@/components/AppwriteNetworkPanel';
+import { LazySectionBoundary } from '@/components/LazySectionBoundary';
+const AppwriteMembershipAdmin = lazy(() => import('@/components/AppwriteMembershipAdmin').then((module) => ({ default: module.AppwriteMembershipAdmin })));
+const MembershipPaymentPanel = lazy(() => import('@/components/MembershipPaymentPanel').then((module) => ({ default: module.MembershipPaymentPanel })));
+const MemberReferralsPanel = lazy(() => import('@/components/MemberReferralsPanel').then((module) => ({ default: module.MemberReferralsPanel })));
+const IndependentFinancePanel = lazy(() => import('@/components/IndependentFinancePanel').then((module) => ({ default: module.IndependentFinancePanel })));
+const AppwriteNetworkPanel = lazy(() => import('@/components/AppwriteNetworkPanel').then((module) => ({ default: module.AppwriteNetworkPanel })));
 import { SessionContext } from '@/lib/sessionContext';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { IndependentAssetSelector } from '@/components/IndependentAssetSelector';
@@ -13,23 +14,23 @@ import { ViewNav, type View } from '@/components/ViewNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Toasts } from '@/components/Toasts';
 import { DashboardView } from '@/components/DashboardView';
-import { AnalysisPanel } from '@/components/AnalysisPanel';
-import { NewsIntelligence } from '@/components/NewsIntelligence';
-import { DerivMarket } from '@/components/DerivMarket';
-import { ExchangeMarkets } from '@/components/ExchangeMarkets';
-import { CryptoMovers } from '@/components/CryptoMovers';
-import { PendingOrdersPanel } from '@/components/PendingOrdersPanel';
-import { SuperSignalPanel } from '@/components/SuperSignalPanel';
-import { BreakRetestPanel } from '@/components/BreakRetestPanel';
-import { ThreeHourWickStrategy } from '@/components/ThreeHourWickStrategy';
-import { FiveMinuteMomentum } from '@/components/FiveMinuteMomentum';
-import { IndependentOptionsBoard } from '@/components/IndependentOptionsBoard';
-import { IndependentBrokerConnections } from '@/components/IndependentBrokerConnections';
-import { PersonalAIExperience } from '@/components/PersonalAIExperience';
-import { IndependentAcademy } from '@/components/IndependentAcademy';
-import { IndependentAlertSettings } from '@/components/IndependentAlertSettings';
-import { MarketStructureSarPanel } from '@/components/MarketStructureSarPanel';
-import { StrategyConfluencePanel } from '@/components/StrategyConfluencePanel';
+const AnalysisPanel = lazy(() => import('@/components/AnalysisPanel').then((module) => ({ default: module.AnalysisPanel })));
+const NewsIntelligence = lazy(() => import('@/components/NewsIntelligence').then((module) => ({ default: module.NewsIntelligence })));
+const DerivMarket = lazy(() => import('@/components/DerivMarket').then((module) => ({ default: module.DerivMarket })));
+const ExchangeMarkets = lazy(() => import('@/components/ExchangeMarkets').then((module) => ({ default: module.ExchangeMarkets })));
+const CryptoMovers = lazy(() => import('@/components/CryptoMovers').then((module) => ({ default: module.CryptoMovers })));
+const PendingOrdersPanel = lazy(() => import('@/components/PendingOrdersPanel').then((module) => ({ default: module.PendingOrdersPanel })));
+const SuperSignalPanel = lazy(() => import('@/components/SuperSignalPanel').then((module) => ({ default: module.SuperSignalPanel })));
+const BreakRetestPanel = lazy(() => import('@/components/BreakRetestPanel').then((module) => ({ default: module.BreakRetestPanel })));
+const ThreeHourWickStrategy = lazy(() => import('@/components/ThreeHourWickStrategy').then((module) => ({ default: module.ThreeHourWickStrategy })));
+const FiveMinuteMomentum = lazy(() => import('@/components/FiveMinuteMomentum').then((module) => ({ default: module.FiveMinuteMomentum })));
+const IndependentOptionsBoard = lazy(() => import('@/components/IndependentOptionsBoard').then((module) => ({ default: module.IndependentOptionsBoard })));
+const IndependentBrokerConnections = lazy(() => import('@/components/IndependentBrokerConnections').then((module) => ({ default: module.IndependentBrokerConnections })));
+const PersonalAIExperience = lazy(() => import('@/components/PersonalAIExperience').then((module) => ({ default: module.PersonalAIExperience })));
+const IndependentAcademy = lazy(() => import('@/components/IndependentAcademy').then((module) => ({ default: module.IndependentAcademy })));
+const IndependentAlertSettings = lazy(() => import('@/components/IndependentAlertSettings').then((module) => ({ default: module.IndependentAlertSettings })));
+const MarketStructureSarPanel = lazy(() => import('@/components/MarketStructureSarPanel').then((module) => ({ default: module.MarketStructureSarPanel })));
+const StrategyConfluencePanel = lazy(() => import('@/components/StrategyConfluencePanel').then((module) => ({ default: module.StrategyConfluencePanel })));
 import { buildIndependentStrategyAssessments } from '@/lib/independentStrategies';
 import { evaluateStrategyConfluence } from '@/lib/strategyConfluence';
 import { useDerivSignals } from '@/hooks/useDerivSignals';
@@ -76,7 +77,8 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const assetMap=useMemo(()=>new Map(assets.map(asset=>[asset.symbol,asset])),[assets]);
  const views=useMemo(()=>flattenSignals(assets,states),[assets,states]);
  const superSignals=useMemo(()=>buildSuperSignals(assets,states,now),[assets,states,now]);
- const strategyAssessments=useMemo(()=>buildIndependentStrategyAssessments(assets,states,views,pendingIdeas,superSignals,now),[assets,states,views,pendingIdeas,superSignals,now]);
+ // Strategy-only assessment is deferred until the Strategies section is opened; dashboard and alert calculations remain unchanged.
+ const strategyAssessments=useMemo(()=>view==='strategies'?buildIndependentStrategyAssessments(assets,states,views,pendingIdeas,superSignals,now):[],[view,assets,states,views,pendingIdeas,superSignals,now]);
  const strategyConfluence=useMemo(()=>evaluateStrategyConfluence(strategyAssessments,now),[strategyAssessments,now]);
  const unifiedViews=useMemo(()=>views.filter(item=>item.granularity===14400&&superSignals.some(signal=>signal.symbol===item.symbol&&signal.direction===item.signal.direction&&signal.signalEpoch===item.signal.signalEpoch)),[views,superSignals]);
  const signalAlerts=useSignalAlerts(unifiedViews,loaded&&alertReady,soundsEnabled);
@@ -101,6 +103,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"><ViewNav view={view} isAdmin={isAdmin} onChange={setView}/><IndependentAssetSelector assets={assets} selected={selectedSymbols} onChange={updateSelected} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/></div>
     </header>
     <div className="mt-6"><StatusBar status={status.status} detail={status.detail} lastTick={lastTick} monitoredCount={selectedSymbols.length} saveError={sync.error}/></div>
+    <LazySectionBoundary key={view}>
     <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]"/>}>
      <div key={view} className="view-transition">
       {view==='dashboard'&&<DashboardView selectedSymbols={selectedSymbols} assetMap={assetMap} states={states} prices={prices} loaded={loaded} soundsEnabled={soundsEnabled} aiModel={aiModel} unifiedSignals={superSignals} onNavigate={setView}/>}
@@ -128,6 +131,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {['finance','marketing','governance'].includes(view)&&<section className="mt-8 rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h2 className="text-lg font-semibold">{view.replace(/-/g,' ')}</h2><p className="mt-2 text-sm text-ink-2">This member/business module is being connected separately from the trading engines.</p></section>}
      </div>
     </Suspense>
+    </LazySectionBoundary>
     <footer className="mt-10 rounded-2xl border border-line/10 bg-surface/[.03] p-5 text-xs leading-relaxed text-ink-2"><p className="font-medium text-ink">Trading involves risk. Past signals do not guarantee future results.</p><p className="mt-1">Signals and tracked ideas are not proof of broker execution.</p></footer>
    </div>
    <Toasts toasts={commonAlerts} onDismiss={id=>{signalAlerts.dismiss(id);breakAlerts.dismiss(id);pendingAlerts.dismiss(id)}} onOpenChart={openChart}/>
