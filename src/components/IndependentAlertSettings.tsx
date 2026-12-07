@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Volume2 } from 'lucide-react';
+import { BrowserPushSettings } from '@/components/BrowserPushSettings';
 import type { Asset } from '@/lib/sma';
 import {
   ALERT_CATEGORIES, loadAlertModes, loadMemberAlertModes, saveMemberAlertModes,
@@ -58,6 +59,7 @@ export function IndependentAlertSettings({ userId, assets, soundsEnabled, onTogg
         <button type="button" onClick={onToggleSounds} className="rounded-lg border border-line/15 px-3 py-2 text-xs font-semibold text-ink">{soundsEnabled ? 'Turn sounds off' : 'Turn sounds on'}</button>
       </div>
     </div>
+    <BrowserPushSettings/>
     {loading ? <p className="text-sm text-ink-2">Loading your saved choices…</p> : <>
       <div className="space-y-2">
         {ALERT_CATEGORIES.map(item => <div key={item.key} className="flex flex-col gap-2 rounded-xl border border-line/10 bg-surface/[.025] p-3 sm:flex-row sm:items-center sm:justify-between">
