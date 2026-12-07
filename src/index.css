@@ -785,3 +785,47 @@ body, #root { touch-action: pan-y pinch-zoom; }
 .supertech-workspace header::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1rem; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(212 175 55 / .24), rgb(34 230 255 / .25), transparent); opacity: .7; }
 .supertech-workspace nav[aria-label="Main navigation"] button[aria-current="page"], .supertech-workspace nav[aria-label="Sections"] button[aria-current="page"] { border: 1px solid rgb(212 175 55 / .32); background: linear-gradient(135deg, rgb(212 175 55 / .10), rgb(34 230 255 / .09)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 8px 24px -18px rgb(34 230 255 / .8); }
 @media (max-width: 640px) { .supertech-workspace { background-attachment: scroll; } .supertech-workspace header::after { bottom: -.6rem; } }
+
+
+/* Premium Appwrite workspace chrome: clear hierarchy, subtle metallic edge and calm live status. */
+.workspace-header {
+  background-image: linear-gradient(135deg, rgb(var(--surface) / .055), transparent 42%, rgb(var(--accent) / .025));
+  box-shadow: 0 24px 80px -58px rgb(0 0 0 / .9), inset 0 1px 0 rgb(255 255 255 / .035);
+}
+.workspace-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 8% 0%, rgb(var(--accent) / .09), transparent 34%), radial-gradient(ellipse at 92% 100%, rgb(var(--up) / .055), transparent 32%);
+  pointer-events: none;
+}
+.brand-emblem { isolation: isolate; }
+.brand-emblem::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from 120deg, transparent 0 24%, rgb(var(--accent) / .45) 38%, transparent 54% 72%, rgb(var(--warn) / .28) 88%, transparent);
+  opacity: .55;
+  filter: blur(8px);
+}
+.status-ribbon::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: linear-gradient(180deg, transparent, rgb(var(--accent) / .8), transparent);
+  opacity: .8;
+}
+.status-ribbon-dot { box-shadow: 0 0 12px currentColor; }
+.workspace-nav-divider { min-width: 0; }
+@media (max-width: 640px) {
+  .workspace-header { border-radius: 1.35rem; padding: .7rem; }
+  .workspace-header .brand-emblem { border-radius: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-emblem::before { filter: none; }
+}
