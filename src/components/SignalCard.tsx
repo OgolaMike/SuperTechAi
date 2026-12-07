@@ -21,7 +21,9 @@ type Props = {
 export function SignalCard({ asset, tf, loaded, price, aiModel, confluenceCount, unifiedOnly = false }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
   const signal = tf.latestSignal;
-  const loading = !loaded || tf.candles.length === 0;
+  // A timeframe card is usable as soon as its own candle history arrives; do not
+  // hold it behind the global Deriv + Binance readiness gate.
+  const loading = tf.candles.length === 0;
   const isWeekend = [0, 6].includes(new Date().getDay());
   const marketGroup = (asset.market ?? '').toLowerCase();
   const weekendTrading = marketGroup.includes('synthetic') || marketGroup.includes('crypto');
