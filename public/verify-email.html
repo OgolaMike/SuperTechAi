@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b14">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Verify your email · SuperTech AI</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#070b14;color:#edf6ff;font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+    main{width:min(100%,440px);padding:32px 26px;border:1px solid rgba(72,190,255,.24);border-radius:22px;background:linear-gradient(145deg,#101b2b,#0a111d);box-shadow:0 18px 70px #0009;text-align:center}
+    .mark{width:58px;height:58px;margin:0 auto 20px;border-radius:18px;display:grid;place-items:center;background:#102b3b;border:1px solid #2d9bc8;color:#62d4ff;font-size:28px}
+    h1{margin:0 0 10px;font-size:25px;line-height:1.2}p{margin:0;color:#a9b9ca;font-size:14px}
+    .state{margin:22px 0 0;padding:14px;border-radius:12px;background:#101d2b;color:#dcecff;font-size:14px}
+    .state.error{border:1px solid #a84c59;color:#ffd3d8;background:#32151d}
+    .state.success{border:1px solid #27896a;color:#b8ffe0;background:#10291f}
+    a{display:inline-block;margin-top:22px;padding:12px 18px;border-radius:12px;background:#59d2ff;color:#04111b;text-decoration:none;font-weight:700}
+    a[hidden]{display:none}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">✦</div>
+    <h1 id="heading">Verifying your email</h1>
+    <p id="description">Please keep this page open while SuperTech AI securely confirms your email address.</p>
+    <div id="status" class="state" role="status" aria-live="polite">Connecting securely to Appwrite…</div>
+    <a id="continue" href="/" hidden>Continue to SuperTech AI</a>
+  </main>
+  <script>
+    (async function () {
+      const heading = document.getElementById('heading');
+      const description = document.getElementById('description');
+      const status = document.getElementById('status');
+      const link = document.getElementById('continue');
+      const params = new URLSearchParams(window.location.search);
+      const userId = params.get('userId');
+      const secret = params.get('secret');
+      // Remove the one-time token from the visible URL and browser history.
+      window.history.replaceState({}, document.title, '/verify-email.html');
+
+      function fail(message) {
+        heading.textContent = 'Email verification unsuccessful';
+        description.textContent = 'Your account has not been marked as verified.';
+        status.className = 'state error';
+        status.textContent = message;
+        link.hidden = false;
+      }
+
+      if (!userId || !secret) {
+        fail('This link is incomplete. Please request a new verification email and open its newest link.');
+        return;
+      }
+
+      try {
+        const response = await fetch('/appwrite/account/verification', {
+          method: 'PUT',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Appwrite-Project': '6b06de46003dde834eb6'
+          },
+          body: JSON.stringify({ userId, secret })
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          const detail = payload && typeof payload.message === 'string'
+            ? payload.message
+            : 'Appwrite could not validate this link. It may have expired or already been used.';
+          fail(detail);
+          return;
+        }
+
+        heading.textContent = 'Your email is verified';
+        description.textContent = 'Your SuperTech AI email address has been successfully confirmed.';
+        status.className = 'state success';
+        status.textContent = 'Verification complete. You can now return to SuperTech AI and sign in.';
+        link.hidden = false;
+      } catch (error) {
+        fail('We could not reach the verification service. Check your internet connection and open this link again.');
+      }
+    })();
+  </script>
+</body>
+</html>
