@@ -22,7 +22,7 @@ export function StatusBar({ status, detail, lastTick, monitoredCount, saveError 
   const meta = STATUS_META[status];
   const pulsing = status === 'connecting' || status === 'reconnecting';
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line/10 bg-surface/[0.03] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="status-ribbon relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-line/15 bg-surface/[0.045] px-4 py-3.5 shadow-[0_14px_45px_-35px_rgba(34,230,255,.55)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
         <span className={`inline-flex h-2.5 w-2.5 flex-shrink-0 rounded-full ${meta.dot} ${pulsing ? 'animate-pulse' : ''}`} />
         <span className={`text-sm font-medium tracking-wide ${meta.text}`}>{meta.label}</span>
