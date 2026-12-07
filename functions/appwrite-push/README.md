@@ -44,6 +44,18 @@ Header: `X-SuperTech-Notification-Token: <server-only-secret>`
 
 The function validates the caller, content, recipient IDs, and payload size; checks every recipient against the Appwrite member profile table; and sends only to approved members through Appwrite Messaging. It does not support arbitrary topics or unfiltered broadcasts.
 
-## Important delivery prerequisite
+## Important delivery prerequisites and platform limitation
 
-Appwrite Push must be enabled as a provider in Appwrite Messaging. Web Push messages are delivered to active Appwrite SDK subscriptions while the web app is open. Background browser delivery and Android native background delivery have separate platform requirements; this function alone does not create client subscriptions.
+Appwrite Push must be enabled as a provider in Appwrite Messaging.
+
+The current SuperTech AI product is a web app used in an Android browser, not a native Android application. Appwrite's Web SDK can receive messages while the web page is open, but Appwrite documents that mobile browsers do not display its Web SDK notifications. Do not promise Android-browser background notifications from this function.
+
+For reliable background notifications on Android when members use the website/PWA, implement the standard browser Web Push flow separately:
+- Generate and protect VAPID public/private keys.
+- Add a service worker push and notificationclick handler.
+- Request browser notification permission from a user gesture.
+- Store each browser PushSubscription in the Appwrite database with per-user ownership permissions.
+- Send encrypted Web Push payloads from a server-side worker using the VAPID private key.
+- Add unsubscribe, expired-subscription cleanup, and delivery-failure handling.
+
+The Appwrite Push function in this directory is useful for Appwrite SDK clients (including native Android) and connected Appwrite user sessions. It is not, by itself, the Android-browser Web Push implementation. No client subscription or background web-push capability is claimed until that separate flow is built and tested.
