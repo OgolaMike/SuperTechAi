@@ -44,6 +44,27 @@ async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Pr
   return payload as T;
 }
 
+
+export async function getPushSubscriptionConfig(): Promise<{ enabled: boolean; publicKey: string | null }> {
+  const response = await fetch(`${apiBase}/api/push/config`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Could not load browser notification settings.');
+  return response.json();
+}
+
+export function savePushSubscription(subscription: PushSubscriptionJSON): Promise<{ saved: boolean }> {
+  return authenticatedRequest('/api/push/subscription', {
+    method: 'POST',
+    body: JSON.stringify({ subscription }),
+  });
+}
+
+export function removePushSubscription(subscription: PushSubscriptionJSON): Promise<{ removed: boolean }> {
+  return authenticatedRequest('/api/push/subscription', {
+    method: 'DELETE',
+    body: JSON.stringify({ subscription }),
+  });
+}
+
 export function getIndependentApiIdentity(): Promise<ApiIdentity> {
   return authenticatedRequest<ApiIdentity>('/api/me');
 }
