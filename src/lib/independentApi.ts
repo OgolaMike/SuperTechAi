@@ -343,11 +343,11 @@ export type PersonalAIRequest = {
   history: Array<{ role: "user" | "assistant"; content: string }>;
 };
 
-export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean; provider: "xAI / Grok"; model: string; providerStatus: string; providerHttpStatus: number | null; memory: "session_only" }> {
+export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean; provider: string; providers?: string[]; model: string; providerStatus: string; providerHttpStatus: number | null; memory: "session_only" }> {
   return authenticatedRequest("/api/personal-ai/status");
 }
 
-export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; provider: "xAI / Grok"; memory: "session_only" }> {
+export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; provider: string; memory: "session_only" }> {
   return authenticatedRequest("/api/personal-ai", {
     method: "POST",
     body: JSON.stringify(input),
