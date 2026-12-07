@@ -36,13 +36,13 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
       .then((status) => {
         if (!active) return;
         const providerMessages: Record<string, string> = {
-          not_configured: 'The AI provider key is not configured on the server.',
-          invalid_api_key: 'The AI provider rejected its API key. The platform team must correct the server secret.',
-          model_access_denied: 'The AI provider account does not have access to the selected model.',
-          model_unavailable: 'The selected AI model is unavailable. The platform team must choose an available model.',
-          quota_or_rate_limit: 'The AI provider reported a quota or rate limit. Please try again later.',
-          provider_network_error: 'The AI provider could not be reached from the server.',
-          provider_error: 'The AI provider returned an unexpected service error.',
+          not_configured: 'The Grok API key is not configured on the secure server.',
+          invalid_api_key: 'Grok rejected its API key. The platform team must correct the secure server secret.',
+          model_access_denied: 'The xAI account does not have access to the selected Grok model.',
+          model_unavailable: 'The selected Grok model is unavailable. The platform team must choose an available model.',
+          quota_or_rate_limit: 'Grok reported a quota or rate limit. Please try again later.',
+          provider_network_error: 'The xAI service could not be reached from the server.',
+          provider_error: 'Grok returned an unexpected service error.',
         };
         const ready = status.configured && status.providerStatus === 'ready';
         setServiceStatus(ready ? 'connected' : 'unavailable');
