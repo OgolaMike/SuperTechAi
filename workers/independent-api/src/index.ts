@@ -602,7 +602,7 @@ export default {
         if (!env.APPWRITE_API_KEY || !env.PUSH_SUBSCRIPTIONS_TABLE_ID || !env.PUSH_SUBSCRIPTION_ENCRYPTION_KEY || !env.APPWRITE_DATABASE_ID) {
           return json({ error: "push_subscription_storage_not_configured" }, 503, cors);
         }
-        const endpoint = env.APPWRITE_ENDPOINT.replace(/\\/$/, "");
+        const endpoint = env.APPWRITE_ENDPOINT.replace(/\/$/, "");
         const rowsUrl = `${endpoint}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.PUSH_SUBSCRIPTIONS_TABLE_ID}/rows`;
         const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
         const body = await request.json().catch(() => null) as { subscription?: { endpoint?: string; expirationTime?: number | null; keys?: { p256dh?: string; auth?: string } } } | null;
