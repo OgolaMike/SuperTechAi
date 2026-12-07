@@ -26,6 +26,7 @@ export interface Env {
   TRONGRID_API_KEY?: string;
   OPENAI_API_KEY?: string;
   OPENAI_NEWS_MODEL?: string;
+  XAI_API_KEY?: string;
   PERSONAL_AI_MODEL?: string;
   ACADEMY_LESSONS_TABLE_ID?: string;
   ACADEMY_DISCUSSIONS_TABLE_ID?: string;
@@ -813,13 +814,13 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to use your AI companion." }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required", detail: "An approved membership is required to use your AI companion." }, 403, cors);
-        const model = env.PERSONAL_AI_MODEL || "gpt-4.1-mini";
+        const model = env.PERSONAL_AI_MODEL || "grok-4.7";
         let providerStatus = "not_configured";
         let providerHttpStatus: number | null = null;
-        if (env.OPENAI_API_KEY) {
+        if (env.XAI_API_KEY) {
           try {
-            const provider = await fetch(`https://api.openai.com/v1/models/${encodeURIComponent(model)}`, {
-              headers: { Authorization: "Bearer " + env.OPENAI_API_KEY },
+            const provider = await fetch(`https://api.x.ai/v1/models/${encodeURIComponent(model)}`, {
+              headers: { Authorization: "Bearer " + env.XAI_API_KEY },
               signal: AbortSignal.timeout(8000),
             });
             providerHttpStatus = provider.status;
@@ -834,7 +835,8 @@ export default {
           }
         }
         return json({
-          configured: Boolean(env.OPENAI_API_KEY),
+          configured: Boolean(env.XAI_API_KEY),
+          provider: "xAI / Grok",
           model,
           providerStatus,
           providerHttpStatus,
@@ -851,7 +853,7 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to use your AI companion." }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required", detail: "An approved membership is required to use your AI companion." }, 403, cors);
-        if (!env.OPENAI_API_KEY) return json({ error: "personal_ai_not_configured", detail: "The AI service is not configured yet. Please try again later." }, 503, cors);
+        if (!env.XAI_API_KEY) return json({ error: "personal_ai_not_configured", detail: "The Grok AI service is not configured yet. Please try again later." }, 503, cors);
         const contentLength = Number(request.headers.get("content-length") || 0);
         if (contentLength > 32_000) return json({ error: "personal_ai_request_too_large" }, 413, cors);
         const body = await request.json().catch(() => null) as {
@@ -891,19 +893,20 @@ export default {
           return `${item.symbol} ${item.timeframe} ${item.direction}; status ${item.status}; age ${ageMinutes} minutes; entry ${item.entry ?? "n/a"}; stop ${item.stopLoss ?? "n/a"}; targets ${item.tp1 ?? "n/a"}, ${item.tp2 ?? "n/a"}, ${item.tp3 ?? "n/a"}`;
         }).join("\n") : "No current signal snapshot supplied.";
         const system = `You are the personal AI companion for the entire SuperTech AI platform, not only a trading chatbot. Be warm, practical, calm and concise. Explain the platform's Dashboard, unified signals, strategies, Deriv, crypto, pending orders, broker connections, Academy, notifications, account and membership areas in plain language. Never claim to have executed account changes, placed trades, connected brokers, viewed balances, or checked live market/news data unless that exact evidence is supplied. The supplied signal context is not a live broker execution record; state when signals may be stale. The supported analysis timeframes are M30, H1, H2, H3, H4, H6, H8, H12, D1 and W1; do not recommend lower timeframes. Treat H4 as the primary direction engine and M30 as the lowest permitted analysis timeframe. Do not invent prices, candles, news, fills, balances or outcomes. Never promise returns or guarantee accuracy. Encourage patience, confirmation, risk controls and journaling. This is educational information, not personalized financial advice. Member goal: ${goal || "not set"}; watchlist: ${assets.join(", ") || "none"}; signal count: ${signalCount}. Signal snapshot:\n${signalSummary}`;
-        const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        const model = env.PERSONAL_AI_MODEL || "grok-4.7";
+        const response = await fetch("https://api.x.ai/v1/responses", {
           method: "POST",
-          headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+          headers: { Authorization: "Bearer " + env.XAI_API_KEY, "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(30_000),
           body: JSON.stringify({
-            model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini",
-            temperature: 0.55,
-            max_tokens: 700,
-            messages: [{ role: "system", content: system }, ...history, { role: "user", content: question }],
+            model,
+            input: [{ role: "system", content: system }, ...history, { role: "user", content: question }],
+            max_output_tokens: 700,
+            store: false,
           }),
         });
         if (!response.ok) {
-          const providerBody = (await response.text()).slice(0, 240);
-          console.error("Personal AI model request failed:", response.status, providerBody);
+          console.error("Personal AI Grok request failed:", response.status);
           const providerError = response.status === 401 ? "personal_ai_provider_auth_failed"
             : response.status === 403 ? "personal_ai_model_access_denied"
             : response.status === 404 ? "personal_ai_model_unavailable"
@@ -920,10 +923,18 @@ export default {
                   : "The AI provider is temporarily unavailable. Please try again shortly.";
           return json({ error: providerError, detail }, 502, cors);
         }
-        const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
-        const answer = result.choices?.[0]?.message?.content?.trim();
+        const result = await response.json() as {
+          output_text?: string;
+          output?: Array<{ content?: Array<{ type?: string; text?: string }> }>;
+        };
+        const answer = result.output_text?.trim() || (result.output || [])
+          .flatMap(item => item.content || [])
+          .filter(item => item.type === "output_text" && typeof item.text === "string")
+          .map(item => item.text)
+          .join("\\n")
+          .trim();
         if (!answer) return json({ error: "personal_ai_empty_response" }, 502, cors);
-        return json({ answer, model: env.PERSONAL_AI_MODEL || "gpt-4.1-mini", memory: "session_only" }, 200, cors);
+        return json({ answer, model, provider: "xAI / Grok", memory: "session_only" }, 200, cors);
       } catch (error) {
         console.error("Personal AI request failed:", error);
         return json({ error: "personal_ai_request_failed", detail: "The AI companion is temporarily unavailable. Please try again." }, 503, cors);
