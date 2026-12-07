@@ -7,7 +7,7 @@ This API stores authenticated members' browser PushSubscriptions for the Android
 Add these Worker secrets/variables (never expose them as Vite/browser variables):
 
 - `PUSH_SUBSCRIPTIONS_TABLE_ID`: Appwrite TablesDB table ID for browser push subscriptions.
-- `PUSH_SUBSCRIPTION_ENCRYPTION_KEY`: a random 32-byte AES key encoded as unpadded base64url.
+- `PUSH_SUBSCRIPTION_ENCRYPTION_KEY`: a random 32-byte AES key encoded as unpadded base64url.\n- `VAPID_PUBLIC_KEY`: the public half of the VAPID key pair, encoded as unpadded base64url. The current frontend uses it to request a browser subscription; VAPID sending is not implemented yet. Keep the VAPID private key secret for the future delivery implementation.
 
 The existing `APPWRITE_API_KEY` must have read, create, update, and delete access to this table. Keep it server-side.
 
