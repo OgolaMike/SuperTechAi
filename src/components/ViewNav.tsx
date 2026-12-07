@@ -143,9 +143,9 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
         </div>
       </nav>
 
-      <nav className="fixed inset-x-0 bottom-0 z-[60] border-t border-line/15 bg-canvas/95 pb-[max(env(safe-area-inset-bottom),0.45rem)] pt-2 shadow-[0_-12px_36px_rgba(0,0,0,0.18)] backdrop-blur-xl lg:hidden" aria-label="Main navigation">
+      <nav className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.55rem)] z-[60] rounded-2xl border border-accent/25 bg-canvas/92 p-2 pt-3 shadow-[0_0_0_1px_rgba(255,255,255,0.035),0_-8px_30px_rgba(0,0,0,0.22),0_0_28px_-12px_rgb(var(--accent)/.55)] backdrop-blur-2xl ring-1 ring-white/[0.045] lg:hidden" aria-label="Main navigation">
         <div className="relative mx-auto max-w-2xl">
-          <div className="mobile-nav-rail flex snap-x snap-mandatory items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <div className="mobile-nav-rail flex snap-x snap-mandatory items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
             {MOBILE_ITEMS.filter((item) => !item.adminOnly || isAdmin).map(({ id, label, icon: Icon }) => {
               const active = id === 'referrals'
                 ? accountViews.includes(view)
@@ -154,7 +154,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
                 <button key={id} type="button" onClick={() => choose(id)} aria-current={active ? 'page' : undefined}
                   aria-label={label} title={label}
                   className={`flex w-[76px] shrink-0 snap-center flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all duration-200 ${active ? 'text-accent' : 'text-ink-3 hover:text-ink-2'}`}>
-                  <span className={`flex h-9 w-11 items-center justify-center rounded-xl transition-all ${active ? 'bg-accent/12 shadow-[0_0_20px_-8px_rgb(var(--accent)/.9)]' : 'bg-surface/[0.035]'}`}>
+                  <span className={`flex h-9 w-11 items-center justify-center rounded-xl transition-all ${active ? 'border border-accent/45 bg-accent/12 shadow-[0_0_8px_rgb(var(--accent)/.28),0_0_22px_-6px_rgb(var(--accent)/.9),inset_0_0_12px_rgb(var(--accent)/.12)]' : 'border border-transparent bg-surface/[0.035]'}`}>
                     <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.15 : 1.7}/>
                   </span>
                   <span className="min-h-7 w-full text-center leading-[1.05]">{label}</span>
