@@ -3,7 +3,9 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive, Newspaper, Layers3, Menu,
+  UserRoundPlus, Archive, Newspaper, Layers3, House, ChartNoAxesCombined,
+  UserRound, PlugZap, BellRing, Wallet, UsersRound, Shield,
+  RadioTower, ChartCandlestick, Gauge, Settings2, Coins, History, SlidersHorizontal,
 } from 'lucide-react';
 
 export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
@@ -62,6 +64,38 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { id: 'admin', label: 'Member Approvals', icon: Users, adminOnly: true },
   ] },
 ];
+const MOBILE_ITEMS: NavItem[] = [
+  { id: 'dashboard', label: 'Home', icon: House },
+  { id: 'super', label: 'Super Signals', icon: Sparkles },
+  { id: 'crypto', label: 'Crypto', icon: ChartNoAxesCombined },
+  { id: 'deriv-market', label: 'Deriv', icon: Activity },
+  { id: 'analysis', label: 'Analysis', icon: ScanSearch },
+  { id: 'binance', label: 'Automate', icon: Bot },
+  { id: 'referrals', label: 'Account', icon: UserRound },
+  { id: 'news', label: 'News', icon: Newspaper },
+  { id: 'exchange-markets', label: 'Exchanges', icon: ChartCandlestick },
+  { id: 'strategies', label: 'Strategies', icon: Layers3 },
+  { id: 'break-retest', label: 'Break & Retest', icon: Repeat2 },
+  { id: 'five-minute', label: 'Momentum', icon: Gauge },
+  { id: 'orders', label: 'Orders', icon: ListOrdered },
+  { id: 'records', label: 'History', icon: Archive },
+  { id: 'bubble-history', label: 'Bubble History', icon: History },
+  { id: 'academy', label: 'Academy', icon: GraduationCap },
+  { id: 'options', label: 'Options', icon: SlidersHorizontal },
+  { id: 'connections', label: 'Connections', icon: PlugZap },
+  { id: 'ctrader', label: 'cTrader', icon: Cable },
+  { id: 'mt5', label: 'MetaTrader', icon: Settings2 },
+  { id: 'okx', label: 'OKX', icon: Coins },
+  { id: 'personal-ai', label: 'AI Companion', icon: BrainCircuit },
+  { id: 'alerts', label: 'Alerts', icon: BellRing },
+  { id: 'earnings', label: 'Wallet', icon: Wallet },
+  { id: 'network', label: 'Network', icon: UsersRound },
+  { id: 'smart-community', label: 'Membership', icon: Shield },
+  { id: 'governance', label: 'Owners', icon: Gavel, adminOnly: true },
+  { id: 'marketing', label: 'Marketing', icon: Megaphone, adminOnly: true },
+  { id: 'finance', label: 'Finance', icon: Landmark, adminOnly: true },
+  { id: 'admin', label: 'Approvals', icon: RadioTower, adminOnly: true },
+];
 type Props = { view: View; isAdmin: boolean; onChange: (view: View) => void };
 
 export function ViewNav({ view, isAdmin, onChange }: Props) {
@@ -109,50 +143,30 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
         </div>
       </nav>
 
-      <nav className="fixed inset-x-0 bottom-0 z-[60] border-t border-line/15 bg-canvas/95 px-2 pb-[max(env(safe-area-inset-bottom),0.45rem)] pt-2 shadow-[0_-12px_36px_rgba(0,0,0,0.18)] backdrop-blur-xl lg:hidden" aria-label="Main navigation">
-        <div className="mx-auto grid max-w-2xl grid-cols-6 gap-1">
-          {([
-            { id: 'dashboard' as View, label: 'Home', icon: LayoutDashboard, active: view === 'dashboard' },
-            { id: 'super' as View, label: 'Super Signals', icon: Sparkles, active: view === 'super' },
-            { id: 'crypto' as View, label: 'Crypto', icon: BarChart3, active: view === 'crypto' },
-            { id: 'deriv-market' as View, label: 'Deriv', icon: Activity, active: view === 'deriv-market' },
-            { id: 'analysis' as View, label: 'Market Analysis', icon: ScanSearch, active: view === 'analysis' },
-          ]).map(({ id, label, icon: Icon, active }) => (
-            <button key={id} type="button" onClick={() => choose(id)} aria-current={active ? 'page' : undefined}
-              className={`flex min-w-0 flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 py-1 text-[10px] font-semibold transition-colors ${active ? 'text-accent' : 'text-ink-3'}`}>
-              <span className={`flex h-7 w-full shrink-0 items-center justify-center rounded-xl ${active ? 'bg-accent/10' : ''}`}><Icon className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
-              <span className="flex min-h-7 w-full items-center justify-center whitespace-normal break-words px-0.5 text-center text-[10px] leading-[1.05]">{label}</span>
-            </button>
-          ))}
-          <button type="button" onClick={() => setMoreOpen((open) => !open)} aria-expanded={moreOpen}
-            className={`flex min-w-0 flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 py-1 text-[10px] font-semibold ${isMoreActive || moreOpen ? 'text-accent' : 'text-ink-3'}`}>
-            <span className={`flex h-7 w-full shrink-0 items-center justify-center rounded-xl ${isMoreActive || moreOpen ? 'bg-accent/10' : ''}`}><Menu className="h-[21px] w-[21px]" strokeWidth={1.8}/></span>
-            <span className="flex min-h-7 items-center justify-center text-center text-[10px] leading-tight">Menu</span>
-          </button>
+      <nav className="fixed inset-x-0 bottom-0 z-[60] border-t border-line/15 bg-canvas/95 pb-[max(env(safe-area-inset-bottom),0.45rem)] pt-2 shadow-[0_-12px_36px_rgba(0,0,0,0.18)] backdrop-blur-xl lg:hidden" aria-label="Main navigation">
+        <div className="relative mx-auto max-w-2xl">
+          <div className="mobile-nav-rail flex snap-x snap-mandatory items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
+            {MOBILE_ITEMS.filter((item) => !item.adminOnly || isAdmin).map(({ id, label, icon: Icon }) => {
+              const active = id === 'referrals'
+                ? accountViews.includes(view)
+                : id === 'binance' ? tradeViews.includes(view) : view === id;
+              return (
+                <button key={id} type="button" onClick={() => choose(id)} aria-current={active ? 'page' : undefined}
+                  aria-label={label} title={label}
+                  className={`flex w-[76px] shrink-0 snap-center flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all duration-200 ${active ? 'text-accent' : 'text-ink-3 hover:text-ink-2'}`}>
+                  <span className={`flex h-9 w-11 items-center justify-center rounded-xl transition-all ${active ? 'bg-accent/12 shadow-[0_0_20px_-8px_rgb(var(--accent)/.9)]' : 'bg-surface/[0.035]'}`}>
+                    <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.15 : 1.7}/>
+                  </span>
+                  <span className="min-h-7 w-full text-center leading-[1.05]">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-canvas/70 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-2 bg-gradient-to-l from-canvas/70 to-transparent" />
         </div>
       </nav>
-      {moreOpen && <section className="fixed inset-x-0 top-0 bottom-[calc(4.65rem+env(safe-area-inset-bottom))] z-[55] overflow-y-auto border-b border-line/15 bg-canvas px-5 pb-6 pt-[max(env(safe-area-inset-top),1.25rem)] shadow-2xl lg:hidden" aria-label="All SuperTech AI sections">
-        <div className="mb-6 flex items-center justify-between gap-3 border-b border-line/15 pb-4">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-accent">SuperTech AI</p><h2 className="mt-1 text-xl font-semibold text-ink">Explore</h2><p className="mt-1 text-xs text-ink-3">Every tool, clearly organised in one place</p></div>
-          <button type="button" onClick={() => setMoreOpen(false)} aria-label="Close menu" className="rounded-full border border-line/15 p-2.5 text-ink-2 hover:bg-surface/[.08]"><X className="h-5 w-5"/></button>
-        </div>
-        {MORE_GROUPS.map((group) => {
-          const items = group.items.filter((item) => !item.adminOnly || isAdmin);
-          return items.length ? <div key={group.title} className="mb-6 last:mb-0">
-            <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[.18em] text-ink-3">{group.title}</p>
-            <div className="divide-y divide-line/10 border-y border-line/10">
-              {items.map(({ id, label: itemLabel, icon: ItemIcon }) => (
-                <button key={id} type="button" onClick={() => choose(id)} aria-current={view === id ? 'page' : undefined}
-                  className={`flex min-h-[54px] w-full items-center gap-4 px-1 py-3 text-left transition-colors ${view === id ? 'text-accent' : 'text-ink hover:text-accent'}`}>
-                  <ItemIcon className="h-5 w-5 shrink-0 opacity-80" strokeWidth={1.8}/>
-                  <span className="min-w-0 flex-1 text-[15px] leading-snug">{itemLabel}</span>
-                  <span className="text-ink-3">›</span>
-                </button>
-              ))}
-            </div>
-          </div> : null;
-        })}
-      </section>}
+
     </>
   );
 }
