@@ -55,6 +55,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const chartViewportRef = useRef<HTMLDivElement>(null);
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
 
   const exportChart = async (share: boolean) => {
     const svg = chartSvgRef.current;
@@ -150,9 +151,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create the chart image.')), 'image/png'));
         const safeSymbol = symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${timeframe}.png`, { type: 'image/png' });
-        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          await navigator.share({ title: `SuperTech AI · ${symbol} ${timeframe}`, text: `${direction ?? 'Market'} chart · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'} · Target ${levels?.tp1?.toFixed(digits) ?? '—'}`, files: [file] });
-        } else {
+        const downloadImage = () => {
           const downloadUrl = URL.createObjectURL(png);
           const link = document.createElement('a');
           link.href = downloadUrl;
@@ -160,11 +159,25 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           document.body.appendChild(link);
           link.click();
           link.remove();
-          URL.revokeObjectURL(downloadUrl);
+          window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1500);
+        };
+        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          try {
+            await navigator.share({ title: `SuperTech AI · ${symbol} ${timeframe}`, text: `${direction ?? 'Market'} chart · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'} · TP1 ${levels?.tp1?.toFixed(digits) ?? '—'} · TP2 ${levels?.tp2?.toFixed(digits) ?? '—'} · TP3 ${levels?.tp3?.toFixed(digits) ?? '—'}`, files: [file] });
+            setExportMessage('Chart shared successfully.');
+          } catch (shareError) {
+            if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
+            downloadImage();
+            setExportMessage('Your browser could not open sharing. The chart image was downloaded instead.');
+          }
+        } else {
+          downloadImage();
+          setExportMessage(share ? 'Image downloaded. Attach it in WhatsApp or another app to share.' : 'Chart image downloaded.');
         }
       } finally { URL.revokeObjectURL(imageUrl); }
     } catch (error) {
       console.error('SuperTech AI chart export failed', error);
+      setExportMessage(error instanceof Error ? error.message : 'Chart image could not be prepared.');
     } finally { setExporting(false); }
   };
 
@@ -308,6 +321,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => void exportChart(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5" />{exporting ? 'Preparing…' : 'Share image'}</button>
           <button type="button" onClick={() => void exportChart(false)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50" aria-label="Download chart image"><Download className="h-3.5 w-3.5" />Download</button>
+          {exportMessage && <span role="status" className="max-w-xs text-[10px] leading-relaxed text-cyan-200">{exportMessage}</span>}
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
             <span className="text-cyan-200/70">LIVE</span><span>{currentPrice.toFixed(digits)}</span><span className="text-cyan-200/40">·</span><span className="text-cyan-200/70">CLOSES IN</span><span>{countdown}</span>
           </span>
