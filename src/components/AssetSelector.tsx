@@ -38,7 +38,7 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
   };
 
   return (
-    <div ref={ref} className="relative w-full sm:w-auto lg:self-end">
+    <div ref={ref} className={`relative w-full sm:w-auto lg:self-end ${open ? 'z-50' : 'z-auto'}`}>
       <div className="flex gap-2">
         <button
           type="button"
@@ -73,13 +73,13 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
       </div>
 
       {open && (
-        <div className="absolute right-0 z-30 mt-2 max-h-[min(70vh,32rem)] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line/10 bg-canvas/95 p-2 shadow-2xl backdrop-blur-xl">
+        <div className="absolute right-0 z-50 mt-2 max-h-[min(70vh,32rem)] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line/10 bg-canvas/95 p-2 shadow-2xl backdrop-blur-xl">
           <div className="mb-2 flex items-center justify-between px-1 text-xs uppercase tracking-wider text-ink-3">
             <span>1 active dashboard asset</span>
             <span>Deriv + Binance Spot markets</span>
           </div>
           <label className="mb-2 flex items-center gap-2 rounded-lg border border-line/10 bg-surface/[0.03] px-2.5 py-2">
-            <Search className="h-4 w-4 text-ink-3" />
+            <Search className="h-4 w-4 flex-shrink-0 text-ink-3" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -89,23 +89,17 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
             />
           </label>
           <div role="listbox" aria-multiselectable="false" className="max-h-80 overflow-y-auto">
-            {filtered.map((asset) => {
+            {filtered.length > 0 ? filtered.map((asset) => {
               const active = selected[0] === asset.symbol;
-              const disabled = false;
               return (
                 <button
                   key={asset.symbol}
                   type="button"
                   role="option"
                   aria-selected={active}
-                  disabled={disabled}
                   onClick={() => toggle(asset.symbol)}
                   className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors ${
-                    active
-                      ? 'bg-accent/10 text-accent'
-                      : disabled
-                      ? 'cursor-not-allowed text-ink-3/50'
-                      : 'text-ink hover:bg-surface/5'
+                    active ? 'bg-accent/10 text-accent' : 'text-ink hover:bg-surface/5'
                   }`}
                 >
                   <span className="min-w-0">
@@ -117,7 +111,9 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
                   {active && <Check className="h-4 w-4 flex-shrink-0 text-accent" />}
                 </button>
               );
-            })}
+            }) : (
+              <p className="px-3 py-5 text-center text-sm text-ink-3">No matching assets. Try another symbol or market name.</p>
+            )}
           </div>
         </div>
       )}
