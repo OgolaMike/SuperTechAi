@@ -63,8 +63,10 @@ export async function appwriteRequest<T>(
 }
 
 const callbackUrl = (flow: 'verify' | 'recovery') => {
-  const url = new URL('/', window.location.origin);
-  url.searchParams.set('auth', flow);
+  // Email verification uses a tiny static callback page so the token exchange
+  // still runs if the main React bundle fails to load in a mobile email browser.
+  const url = new URL(flow === 'verify' ? '/verify-email.html' : '/', window.location.origin);
+  if (flow === 'recovery') url.searchParams.set('auth', flow);
   return url.toString();
 };
 
