@@ -3,9 +3,9 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive, Newspaper, Layers3, House, ChartNoAxesCombined,
-  UserRound, PlugZap, BrainCircuit, BellRing, Wallet, UsersRound, Shield,
-  RadioTower, ChartCandlestick, Gauge, Settings2,
+  UserRoundPlus, Archive, Newspaper, Layers3, House, ChartNoAxesCombined,
+  UserRound, PlugZap, BellRing, Wallet, UsersRound, Shield,
+  RadioTower, ChartCandlestick, Gauge, Settings2, Coins, History, SlidersHorizontal,
 } from 'lucide-react';
 
 export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
@@ -79,11 +79,13 @@ const MOBILE_ITEMS: NavItem[] = [
   { id: 'five-minute', label: 'Momentum', icon: Gauge },
   { id: 'orders', label: 'Orders', icon: ListOrdered },
   { id: 'records', label: 'History', icon: Archive },
+  { id: 'bubble-history', label: 'Bubble History', icon: History },
   { id: 'academy', label: 'Academy', icon: GraduationCap },
+  { id: 'options', label: 'Options', icon: SlidersHorizontal },
   { id: 'connections', label: 'Connections', icon: PlugZap },
   { id: 'ctrader', label: 'cTrader', icon: Cable },
   { id: 'mt5', label: 'MetaTrader', icon: Settings2 },
-  { id: 'okx', label: 'OKX', icon: Activity },
+  { id: 'okx', label: 'OKX', icon: Coins },
   { id: 'personal-ai', label: 'AI Companion', icon: BrainCircuit },
   { id: 'alerts', label: 'Alerts', icon: BellRing },
   { id: 'earnings', label: 'Wallet', icon: Wallet },
