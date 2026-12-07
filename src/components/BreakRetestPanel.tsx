@@ -22,6 +22,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   const [zoom, setZoom] = useState(1);
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
   const exportChartImage = async (share: boolean) => {
     const svg = chartSvgRef.current;
     if (!svg || exporting) return;
@@ -111,14 +112,26 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create chart image.')), 'image/png'));
         const safeSymbol = setup.symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${setup.timeframe}-BreakRetest.png`, { type: 'image/png' });
-        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)} · Stop ${fmt(setup.stopLoss)}`, files: [file] });
-        } else {
+        const downloadImage = () => {
           const url = URL.createObjectURL(png); const link = document.createElement('a');
-          link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+          link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        };
+        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          try {
+            await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)} · Stop ${fmt(setup.stopLoss)}`, files: [file] });
+            setExportMessage('Chart shared successfully.');
+          } catch (shareError) {
+            if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
+            downloadImage();
+            setExportMessage('Your browser could not open sharing. The chart image was downloaded instead.');
+          }
+        } else {
+          downloadImage();
+          setExportMessage(share ? 'Image downloaded. Attach it in WhatsApp or another app to share.' : 'Chart image downloaded.');
         }
       } finally { URL.revokeObjectURL(svgUrl); }
-    } catch (error) { console.error('SuperTech AI Break & Retest chart export failed', error); }
+    } catch (error) { console.error('SuperTech AI Break & Retest chart export failed', error); setExportMessage(error instanceof Error ? error.message : 'Chart image could not be prepared.'); }
     finally { setExporting(false); }
   };
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
@@ -194,6 +207,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
         <button type="button" onClick={() => void exportChartImage(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/40 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5"/>{exporting ? 'Preparing…' : 'Share image'}</button>
         <button type="button" onClick={() => void exportChartImage(false)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50" aria-label="Download chart image"><Download className="h-3.5 w-3.5"/>Download</button>
+        {exportMessage && <span role="status" className="max-w-xs text-[10px] leading-relaxed text-cyan-200">{exportMessage}</span>}
       </div>
       {!fullscreen && <div className="flex shrink-0 items-center gap-1.5">
         <button type="button" onClick={()=>setZoom(v=>Math.max(1,v-0.25))} disabled={zoom<=1} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#111c2c] text-white disabled:opacity-35" aria-label="Zoom out chart"><ZoomOut className="h-4 w-4"/></button>
