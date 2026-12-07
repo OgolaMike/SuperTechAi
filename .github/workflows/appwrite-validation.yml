@@ -51,6 +51,12 @@ jobs:
         run: npm run check:independent
       - name: Verify independent Worker configuration
         run: npm run check:independent-worker
+      - name: Validate Appwrite Push function source archive
+        run: |
+          test -s functions/appwrite-push/package.json
+          test -s functions/appwrite-push/src/main.js
+          node --check functions/appwrite-push/src/main.js
+          node -e "JSON.parse(require('node:fs').readFileSync('functions/appwrite-push/package.json', 'utf8'))"
       - name: Compile Appwrite Worker and validate Academy provisioning script
         run: |
           node --check scripts/provision-appwrite-academy.mjs
