@@ -1195,7 +1195,7 @@ export default {
           const memberResponse = await fetch(env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/users/" + encodeURIComponent(userId), { headers });
           if (!memberResponse.ok) return json({ error: "member_account_not_found" }, 404, cors);
           const member = await memberResponse.json() as { $id: string; email: string; name?: string; emailVerification?: boolean };
-          const isTargetAdmin = admins.includes(userId) || userId === genesisId || (env.APPWRITE_ADMIN_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).includes(member.email.toLowerCase());
+          const isTargetAdmin = isConfiguredAdmin({ $id: userId, email: member.email, emailVerification: member.emailVerification === true, status: true }, env);
           if (isTargetAdmin && status !== "approved") return json({ error: "cannot_revoke_configured_admin_access" }, 403, cors);
           if (status === "approved" && member.emailVerification !== true) return json({ error: "member_email_must_be_verified_before_approval" }, 403, cors);
           const rowUrl = `${root}/${encodeURIComponent(userId)}`;
