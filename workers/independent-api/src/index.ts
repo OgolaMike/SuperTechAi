@@ -609,7 +609,7 @@ export default {
         const subscription = body?.subscription;
         const pushEndpoint = String(subscription?.endpoint || "");
         if (!pushEndpoint.startsWith("https://") || pushEndpoint.length > 2048) return json({ error: "invalid_push_endpoint" }, 400, cors);
-        const rowId = await sha256(pushEndpoint);
+        const rowId = (await sha256(pushEndpoint)).slice(0, 32);
         const rowUrl = `${rowsUrl}/${rowId}`;
         if (request.method === "DELETE") {
           const existing = await fetch(rowUrl, { headers });
