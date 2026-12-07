@@ -8,6 +8,8 @@ export interface Env {
   APPWRITE_PROJECT_ID: string;
   APPWRITE_DATABASE_ID: string;
   MEMBER_PROFILES_TABLE_ID: string;
+  PUSH_SUBSCRIPTIONS_TABLE_ID?: string;
+  PUSH_SUBSCRIPTION_ENCRYPTION_KEY?: string;
   SIGNAL_RECORDS_TABLE_ID?: string;
   ALERT_PREFERENCES_TABLE_ID?: string;
   SUPER_SIGNAL_RECORDS_TABLE_ID?: string;
@@ -584,6 +586,61 @@ export default {
         identityReady: true,
         memberProfilesReady: databaseReady(env),
       }, 200, cors);
+    }
+
+
+    if (url.pathname === "/api/push/subscription" && (request.method === "POST" || request.method === "DELETE")) {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "sign_in_required" }, 401, cors);
+        if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
+        if (!env.APPWRITE_API_KEY || !env.PUSH_SUBSCRIPTIONS_TABLE_ID || !env.PUSH_SUBSCRIPTION_ENCRYPTION_KEY || !env.APPWRITE_DATABASE_ID) {
+          return json({ error: "push_subscription_storage_not_configured" }, 503, cors);
+        }
+        const endpoint = env.APPWRITE_ENDPOINT.replace(/\\/$/, "");
+        const rowsUrl = `${endpoint}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.PUSH_SUBSCRIPTIONS_TABLE_ID}/rows`;
+        const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
+        const body = await request.json().catch(() => null) as { subscription?: { endpoint?: string; expirationTime?: number | null; keys?: { p256dh?: string; auth?: string } } } | null;
+        const subscription = body?.subscription;
+        const pushEndpoint = String(subscription?.endpoint || "");
+        if (!pushEndpoint.startsWith("https://") || pushEndpoint.length > 2048) return json({ error: "invalid_push_endpoint" }, 400, cors);
+        const rowId = await sha256(pushEndpoint);
+        const rowUrl = `${rowsUrl}/${rowId}`;
+        if (request.method === "DELETE") {
+          const existing = await fetch(rowUrl, { headers });
+          if (existing.status === 404) return json({ removed: true }, 200, cors);
+          if (!existing.ok) return json({ error: "push_subscription_lookup_failed" }, 503, cors);
+          const row = await existing.json() as { user_id?: string };
+          if (row.user_id !== account.$id) return json({ error: "push_subscription_owner_mismatch" }, 403, cors);
+          const removed = await fetch(rowUrl, { method: "DELETE", headers });
+          if (!removed.ok && removed.status !== 404) return json({ error: "push_subscription_delete_failed" }, 503, cors);
+          return json({ removed: true }, 200, cors);
+        }
+        const p256dh = String(subscription?.keys?.p256dh || "");
+        const authSecret = String(subscription?.keys?.auth || "");
+        if (!/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{20,32}$/.test(authSecret)) return json({ error: "invalid_push_subscription_keys" }, 400, cors);
+        const keyBytes = Uint8Array.from(atob(env.PUSH_SUBSCRIPTION_ENCRYPTION_KEY.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+        if (keyBytes.length !== 32) return json({ error: "push_encryption_key_invalid" }, 503, cors);
+        const cryptoKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const plaintext = new TextEncoder().encode(JSON.stringify({ endpoint: pushEndpoint, keys: { p256dh, auth: authSecret }, expirationTime: subscription?.expirationTime ?? null }));
+        const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, plaintext);
+        const encrypted = btoa(String.fromCharCode(...iv)) + "." + btoa(String.fromCharCode(...new Uint8Array(ciphertext)));
+        const data = { user_id: account.$id, encrypted_subscription: encrypted, created_at: new Date().toISOString() };
+        const existing = await fetch(rowUrl, { headers });
+        let saved: Response;
+        if (existing.ok) {
+          const row = await existing.json() as { user_id?: string };
+          if (row.user_id !== account.$id) return json({ error: "push_subscription_owner_mismatch" }, 403, cors);
+          saved = await fetch(rowUrl, { method: "PATCH", headers, body: JSON.stringify({ data, permissions: [] }) });
+        } else if (existing.status === 404) {
+          saved = await fetch(rowsUrl, { method: "POST", headers, body: JSON.stringify({ rowId, data, permissions: [] }) });
+        } else return json({ error: "push_subscription_lookup_failed" }, 503, cors);
+        if (!saved.ok) return json({ error: "push_subscription_save_failed" }, 503, cors);
+        return json({ saved: true }, 200, cors);
+      } catch {
+        return json({ error: "push_subscription_request_failed" }, 503, cors);
+      }
     }
 
     if (url.pathname === "/api/me" && request.method === "GET") {
