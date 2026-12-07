@@ -23,6 +23,9 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
+  const postSignalCandles = candles.filter((candle) => candle.epoch >= setup.confirmationEpoch);
+  const targetReached = postSignalCandles.some((candle) => setup.direction === 'BUY' ? candle.high >= setup.target : candle.low <= setup.target);
+  const stopTouched = postSignalCandles.some((candle) => setup.direction === 'BUY' ? candle.low <= setup.stopLoss : candle.high >= setup.stopLoss);
   const exportChartImage = async (share: boolean) => {
     const svg = chartSvgRef.current;
     if (!svg || exporting) return;
@@ -97,8 +100,8 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
           { label: 'ENTRY PRICE', value: fmt(setup.entry), color: '#bfdbfe' },
           { label: 'BREAK LEVEL', value: fmt((setup.zoneLow + setup.zoneHigh) / 2), color: '#fbbf24' },
           { label: 'RETEST ZONE', value: `${fmt(setup.zoneLow)} – ${fmt(setup.zoneHigh)}`, color: '#c4b5fd' },
-          { label: 'TAKE PROFIT', value: fmt(setup.target), color: '#4ade80' },
-          { label: 'STOP LOSS', value: fmt(setup.stopLoss), color: '#fb7185' },
+          { label: targetReached ? '✓ TAKE PROFIT HIT' : 'TAKE PROFIT', value: fmt(setup.target), color: '#4ade80' },
+          { label: stopTouched ? '✓ STOP LOSS TOUCHED' : 'STOP LOSS', value: fmt(setup.stopLoss), color: '#fb7185' },
         ];
         const cardGap = 12;
         const cardWidth = (W - 56 - cardGap * 4) / 5;
@@ -119,7 +122,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
         };
         if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
           try {
-            await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)} · Stop ${fmt(setup.stopLoss)}`, files: [file] });
+            await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)}${targetReached ? ' ✓ HIT' : ''} · Stop ${fmt(setup.stopLoss)}${stopTouched ? ' (touched)' : ''}`, files: [file] });
             setExportMessage('Chart shared successfully.');
           } catch (shareError) {
             if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
