@@ -40,6 +40,8 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
           invalid_api_key: 'The AI provider rejected its API key. The platform team must correct the server secret.',
           model_access_denied: 'The AI provider account does not have access to the selected model.',
           model_unavailable: 'The selected AI model is unavailable. The platform team must choose an available model.',
+          quota_exhausted: 'The AI provider has exhausted its API credits or reached a spending limit. The platform team must review API billing and usage limits.',
+          rate_limited: 'The AI provider is temporarily rate-limiting requests. Wait before trying again.',
           quota_or_rate_limit: 'The AI provider reported a quota or rate limit. Please try again later.',
           provider_network_error: 'The AI provider could not be reached from the server.',
           provider_error: 'The AI provider returned an unexpected service error.',
