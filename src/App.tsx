@@ -186,13 +186,15 @@ function App() {
           </div>
           <div className="flex flex-col gap-3 lg:flex-col lg:items-stretch">
             <ViewNav view={view} isAdmin={isAdmin} onChange={setView} />
-            <AssetSelector
-              assets={assets}
-              selected={selectedSymbols}
-              onChange={updateSelected}
-              soundsEnabled={soundsEnabled}
-              onToggleSounds={toggleSounds}
-            />
+            <div className="relative z-0 rounded-2xl border border-line/15 bg-surface/[0.025] p-2 shadow-[0_8px_24px_rgba(0,0,0,0.12)] ring-1 ring-white/[0.025]">
+              <AssetSelector
+                assets={assets}
+                selected={selectedSymbols}
+                onChange={updateSelected}
+                soundsEnabled={soundsEnabled}
+                onToggleSounds={toggleSounds}
+              />
+            </div>
           </div>
         </header>
 

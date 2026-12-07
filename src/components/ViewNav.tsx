@@ -143,7 +143,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
         </div>
       </nav>
 
-      <nav className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.55rem)] z-[60] rounded-2xl border border-accent/25 bg-canvas/92 p-2 pt-3 shadow-[0_0_0_1px_rgba(255,255,255,0.035),0_-8px_30px_rgba(0,0,0,0.22),0_0_28px_-12px_rgb(var(--accent)/.55)] backdrop-blur-2xl ring-1 ring-white/[0.045] lg:hidden" aria-label="Main navigation">
+      <nav className="relative z-10 mx-0 w-full rounded-2xl border border-accent/25 bg-canvas/92 p-2 pt-3 shadow-[0_8px_28px_rgba(0,0,0,0.18),0_0_24px_-12px_rgb(var(--accent)/.45)] backdrop-blur-2xl ring-1 ring-white/[0.045] lg:hidden" aria-label="Main navigation">
         <div className="relative mx-auto max-w-2xl">
           <div className="mobile-nav-rail flex snap-x snap-mandatory items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
             {MOBILE_ITEMS.filter((item) => !item.adminOnly || isAdmin).map(({ id, label, icon: Icon }) => {
