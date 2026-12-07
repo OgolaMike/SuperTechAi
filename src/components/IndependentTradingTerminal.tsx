@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { formatLocalDateTime } from '@/lib/localTime';
+import { LazySectionBoundary } from '@/components/LazySectionBoundary';
 const AppwriteMembershipAdmin = lazy(() => import('@/components/AppwriteMembershipAdmin').then((module) => ({ default: module.AppwriteMembershipAdmin })));
 const MembershipPaymentPanel = lazy(() => import('@/components/MembershipPaymentPanel').then((module) => ({ default: module.MembershipPaymentPanel })));
 const MemberReferralsPanel = lazy(() => import('@/components/MemberReferralsPanel').then((module) => ({ default: module.MemberReferralsPanel })));
@@ -102,6 +103,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"><ViewNav view={view} isAdmin={isAdmin} onChange={setView}/><IndependentAssetSelector assets={assets} selected={selectedSymbols} onChange={updateSelected} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/></div>
     </header>
     <div className="mt-6"><StatusBar status={status.status} detail={status.detail} lastTick={lastTick} monitoredCount={selectedSymbols.length} saveError={sync.error}/></div>
+    <LazySectionBoundary key={view}>
     <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]"/>}>
      <div key={view} className="view-transition">
       {view==='dashboard'&&<DashboardView selectedSymbols={selectedSymbols} assetMap={assetMap} states={states} prices={prices} loaded={loaded} soundsEnabled={soundsEnabled} aiModel={aiModel} unifiedSignals={superSignals} onNavigate={setView}/>}
@@ -129,6 +131,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {['finance','marketing','governance'].includes(view)&&<section className="mt-8 rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h2 className="text-lg font-semibold">{view.replace(/-/g,' ')}</h2><p className="mt-2 text-sm text-ink-2">This member/business module is being connected separately from the trading engines.</p></section>}
      </div>
     </Suspense>
+    </LazySectionBoundary>
     <footer className="mt-10 rounded-2xl border border-line/10 bg-surface/[.03] p-5 text-xs leading-relaxed text-ink-2"><p className="font-medium text-ink">Trading involves risk. Past signals do not guarantee future results.</p><p className="mt-1">Signals and tracked ideas are not proof of broker execution.</p></footer>
    </div>
    <Toasts toasts={commonAlerts} onDismiss={id=>{signalAlerts.dismiss(id);breakAlerts.dismiss(id);pendingAlerts.dismiss(id)}} onOpenChart={openChart}/>
