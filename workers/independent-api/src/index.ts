@@ -861,7 +861,7 @@ export default {
             });
             providerHttpStatus = provider.status;
             const providerPayload = await provider.json().catch(() => null) as unknown;
-            providerStatus = provider.ok ? "ready" : classifyPersonalAIProviderStatus(provider.status, providerPayload);
+            providerStatus = provider.ok ? "model_accessible" : classifyPersonalAIProviderStatus(provider.status, providerPayload);
             providerErrorCode = safePersonalAIProviderCode(providerPayload);
             const retryAfter = Number(provider.headers.get("retry-after") || 0);
             retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(3600, Math.ceil(retryAfter)) : null;
