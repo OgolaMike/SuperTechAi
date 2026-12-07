@@ -27,4 +27,5 @@ DERIV_REDIRECT_URI = "https://supertechai-independent-api.mikedavid45.workers.de
 # FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
 # COMMISSION_EVENTS_TABLE_ID = "commission_events"
 
-# Keep OPENAI_API_KEY only for the separate News/Academy AI features. My AI Companion uses the server-only xAI secret.\n# Set with: npx wrangler secret put XAI_API_KEY --config workers/independent-api/wrangler.toml
+# Keep OPENAI_API_KEY only for the separate News/Academy AI features. My AI Companion uses the server-only xAI secret.
+# Set with: npx wrangler secret put XAI_API_KEY --config workers/independent-api/wrangler.toml
