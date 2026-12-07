@@ -28,9 +28,9 @@ export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
 ];
 
 export const FAST_TIMEFRAMES: Timeframe[] = [
-  { granularity: 10, label: '10s', role: 'Fast independent signal and entry analysis', candleCount: 1500 },
-  { granularity: 15, label: '15s', role: 'Fast independent signal and confirmation', candleCount: 1500 },
-  { granularity: 30, label: '30s', role: 'Short-term independent signal and confirmation', candleCount: 1500 },
+  { granularity: 10, label: 'S10', role: 'Fast independent signal and entry analysis', candleCount: 1500 },
+  { granularity: 15, label: 'S15', role: 'Fast independent signal and confirmation', candleCount: 1500 },
+  { granularity: 30, label: 'S30', role: 'Short-term independent signal and confirmation', candleCount: 1500 },
 ];
 
 // All 16 intervals are first-class signal timeframes. The original 13 remain
