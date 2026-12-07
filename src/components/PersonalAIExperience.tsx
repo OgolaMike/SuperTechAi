@@ -97,21 +97,21 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
   };
 
   return (
-    <main className="mt-7 space-y-5">
-      <section className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-br from-accent/[0.14] via-surface/[0.04] to-surface/[0.015] p-5 shadow-lg sm:p-7">
-        <div className="absolute -right-14 -top-14 h-48 w-48 rounded-full bg-accent/10 blur-3xl" />
+    <main className="personal-ai-shell mt-7 space-y-5">
+      <section className="personal-ai-hero relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-br from-accent/[0.14] via-surface/[0.04] to-surface/[0.015] p-5 shadow-lg sm:p-7">
+        <div className="personal-ai-orbit personal-ai-orbit-gold" aria-hidden="true" /><div className="personal-ai-orbit personal-ai-orbit-blue" aria-hidden="true" /><div className="absolute -right-14 -top-14 h-48 w-48 rounded-full bg-accent/10 blur-3xl" />
         <div className="relative flex items-start gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10"><BrainCircuit className="h-6 w-6 text-accent" /></div>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent">Your personal intelligence</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Welcome to your trading companion.</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">A space for your goals, market focus, signal guidance and trading discipline. Your watchlist and personal goal shape the guidance shown here.</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Your SuperTech AI Companion.</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">Your intelligent partner across markets, strategies, learning and trading discipline. Clear guidance, grounded in the signal context available to your account.</p>
           </div>
         </div>
         <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Markets you're watching</p><p className="mt-1 text-xl font-bold text-ink">{monitoredAssets.length}</p></div>
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Current signal count</p><p className="mt-1 text-xl font-bold text-ink">{signalsCount}</p></div>
-          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'AI provider verified and ready.' : serviceStatus === 'unavailable' ? (error || 'The AI provider is unavailable.') : 'Checking AI provider connection…'}</p></div>
+          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'Grok intelligence verified and ready.' : serviceStatus === 'unavailable' ? (error || 'The AI provider is unavailable.') : 'Checking secure Grok connection…'}</p></div>
         </div>
       </section>
 
@@ -134,12 +134,12 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
       <section className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
         <div className="mb-3 flex items-center gap-2"><MessageCircle className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Talk with your AI companion</h2><button type="button" onClick={() => setMessages([])} className="ml-auto text-xs text-ink-3 hover:text-ink">Clear conversation</button></div>
         <div className="max-h-80 space-y-3 overflow-y-auto rounded-xl bg-canvas/30 p-3">
-          {messages.length === 0 && <div className="py-5 text-center text-sm text-ink-3">Ask a question or choose a prompt. Your companion uses your goal, watchlist and available signal context to respond.</div>}
+          {messages.length === 0 && <div className="py-5 text-center text-sm text-ink-3">Ask a question or choose a prompt. Your Companion uses your goal, watchlist and available signal context to respond. It does not place trades.</div>}
           {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}>{message.text}</div>)}
         </div>
-        {loading && <p className="mt-2 text-xs text-ink-3 animate-pulse">Your companion is thinking…</p>}
+        {loading && <p className="mt-2 text-xs text-ink-3 animate-pulse">Grok is thinking through your question…</p>}
         {error && <p className="mt-2 text-xs text-amber-400">{error}</p>}
-        <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} className="mt-3 flex items-end gap-2"><textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={500} placeholder="Ask your trading companion…" className="min-w-0 flex-1 resize-none rounded-xl border border-line/15 bg-canvas/60 p-3 text-sm text-ink outline-none focus:border-accent/50"/><button type="submit" disabled={!question.trim() || loading} aria-label="Send question" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-canvas disabled:opacity-40"><Send className="h-4 w-4"/></button></form>
+        <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} className="mt-3 flex items-end gap-2"><textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={500} placeholder="Ask your SuperTech AI Companion…" className="min-w-0 flex-1 resize-none rounded-xl border border-line/15 bg-canvas/60 p-3 text-sm text-ink outline-none focus:border-accent/50"/><button type="submit" disabled={!question.trim() || loading} aria-label="Send question" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-canvas disabled:opacity-40"><Send className="h-4 w-4"/></button></form>
       </section>
     </main>
   );
