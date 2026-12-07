@@ -93,12 +93,27 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  return <>
   <div className="supertech-workspace relative min-h-screen overflow-x-clip bg-canvas text-ink"><AmbientBackground/>
    <div className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 sm:py-10 lg:pb-10">
-    <header className="flex flex-col gap-4">
-     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3"><HeaderBrand/><div><p className="text-xs font-black tracking-[.2em] text-ink">SUPERTECH <span className="text-accent">AI</span></p><p className="mt-1 text-[10px] uppercase tracking-[.18em] text-ink-3">Be part of the AI revolution.</p></div></div>
-      <div className="flex items-center gap-3"><span className="hidden max-w-52 truncate text-xs text-ink-3 sm:block">{email}</span><ThemeToggle theme={theme} onToggle={toggleTheme}/><button onClick={()=>window.dispatchEvent(new Event('supertech-independent-signout'))} className="rounded-xl border border-line/15 px-3 py-2 text-xs text-ink-2 hover:bg-surface/10">Sign out</button></div>
+    <header className="workspace-header relative isolate overflow-visible rounded-[1.75rem] border border-line/15 bg-surface/[.035] p-3 shadow-[0_22px_70px_-48px_rgba(0,0,0,.85)] backdrop-blur-xl sm:p-4">
+     <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent"/>
+     <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3 sm:px-2 sm:pb-4">
+      <div className="flex min-w-0 items-center gap-3">
+       <div className="brand-emblem relative grid h-[3.65rem] w-[3.65rem] shrink-0 place-items-center rounded-2xl border border-accent/25 bg-canvas/75 p-1 shadow-[0_0_28px_-12px_rgba(34,230,255,.55)] sm:h-[4.15rem] sm:w-[4.15rem]"><HeaderBrand/></div>
+       <div className="min-w-0">
+        <p className="text-[9px] font-bold uppercase tracking-[.24em] text-accent/85 sm:text-[10px]">Intelligence workspace</p>
+        <p className="mt-0.5 text-lg font-black tracking-[.12em] text-ink sm:text-xl">SUPERTECH <span className="text-accent">AI</span></p>
+        <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[.12em] text-ink-3 sm:text-[10px]">Be part of the AI revolution.</p>
+       </div>
+      </div>
+      <div className="flex items-center gap-2 sm:gap-3">
+       <span className="hidden max-w-52 truncate rounded-full border border-line/10 bg-canvas/45 px-3 py-2 text-[11px] text-ink-3 md:block">{email}</span>
+       <ThemeToggle theme={theme} onToggle={toggleTheme}/>
+       <button onClick={()=>window.dispatchEvent(new Event('supertech-independent-signout'))} className="rounded-xl border border-line/15 bg-canvas/35 px-3 py-2 text-xs font-semibold text-ink-2 hover:border-accent/35 hover:bg-surface/10">Sign out</button>
+      </div>
      </div>
-     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"><ViewNav view={view} isAdmin={isAdmin} onChange={setView}/><IndependentAssetSelector assets={assets} selected={selectedSymbols} onChange={updateSelected} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/></div>
+     <div className="workspace-nav-divider flex flex-col gap-3 border-t border-line/10 pt-3 lg:flex-row lg:items-center lg:justify-between">
+      <ViewNav view={view} isAdmin={isAdmin} onChange={setView}/>
+      <IndependentAssetSelector assets={assets} selected={selectedSymbols} onChange={updateSelected} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/>
+     </div>
     </header>
     <div className="mt-6"><StatusBar status={status.status} detail={status.detail} lastTick={lastTick} monitoredCount={selectedSymbols.length} saveError={sync.error}/></div>
     <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]"/>}>
