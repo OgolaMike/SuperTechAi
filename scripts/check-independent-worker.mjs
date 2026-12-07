@@ -94,7 +94,7 @@ for (const [label, condition] of [
   ['Binance Futures status and disconnect are member-scoped', worker.includes('/api/brokers/binance-futures/status') && worker.includes('/api/brokers/binance-futures/disconnect') && worker.includes('binance_futures_ownership_mismatch')],
   ['Binance Futures order execution remains disabled', worker.includes('binance_futures: Boolean(configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID') && worker.includes('executionEnabled: false')],
   ['broker execution remains disabled by capability response', worker.includes('executionEnabled: false')],
-  ['broker POST routes are allowed by CORS', worker.includes('GET, POST, PUT, PATCH, OPTIONS')],
+  ['broker POST routes are allowed by CORS', worker.includes('GET, POST, PUT, PATCH') && worker.includes('DELETE, OPTIONS')],
   ['cTrader status endpoint returns no token material', worker.includes('/api/brokers/ctrader/status') && worker.includes('tokenExpiresAt: grant.token_expires_at')],
   ['cTrader discovery uses outbound JSON WebSocket on port 5036', worker.includes('new WebSocket(`wss://${host}:5036`)')],
   ['cTrader discovery follows official application and account-list message IDs', worker.includes('sendCTraderJsonMessage(socket, 2100') && worker.includes('sendCTraderJsonMessage(socket, 2149')],
