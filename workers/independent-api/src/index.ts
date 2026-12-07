@@ -103,7 +103,8 @@ function databaseReady(env: Env): boolean {
 function isConfiguredAdmin(account: AppwriteAccount, env: Env): boolean {
   const ids = (env.APPWRITE_ADMIN_USER_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
   const emails = (env.APPWRITE_ADMIN_EMAILS || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
-  return ids.includes(account.$id) || emails.includes(account.email.toLowerCase());
+  const genesisId = (env.GENESIS_ACCOUNT_ID || "").trim();
+  return ids.includes(account.$id) || account.$id === genesisId || emails.includes(account.email.toLowerCase());
 }
 
 async function isApprovedMember(account: AppwriteAccount, env: Env): Promise<boolean> {
@@ -1194,7 +1195,7 @@ export default {
           const memberResponse = await fetch(env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/users/" + encodeURIComponent(userId), { headers });
           if (!memberResponse.ok) return json({ error: "member_account_not_found" }, 404, cors);
           const member = await memberResponse.json() as { $id: string; email: string; name?: string; emailVerification?: boolean };
-          const isTargetAdmin = admins.includes(userId) || (env.APPWRITE_ADMIN_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).includes(member.email.toLowerCase());
+          const isTargetAdmin = isConfiguredAdmin({ $id: userId, email: member.email, emailVerification: member.emailVerification === true, status: true }, env);
           if (isTargetAdmin && status !== "approved") return json({ error: "cannot_revoke_configured_admin_access" }, 403, cors);
           if (status === "approved" && member.emailVerification !== true) return json({ error: "member_email_must_be_verified_before_approval" }, 403, cors);
           const rowUrl = `${root}/${encodeURIComponent(userId)}`;
@@ -1237,8 +1238,9 @@ export default {
             const profile = await response.json() as { user_id?: string; onboarding_status?: string };
             if (profile.user_id === user.$id && ["approved", "suspended"].includes(profile.onboarding_status || "")) status = profile.onboarding_status!;
           }
-          if (admins.includes(user.$id) || (env.APPWRITE_ADMIN_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).includes(user.email.toLowerCase())) status = "approved";
-          return { id: user.$id, email: user.email, name: user.name || "", emailConfirmed: user.emailVerification, createdAt: user.registration, lastSignInAt: user.accessedAt || null, status, isAdmin: admins.includes(user.$id) || (env.APPWRITE_ADMIN_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).includes(user.email.toLowerCase()) };
+          const isAdmin = isConfiguredAdmin({ $id: user.$id, email: user.email, emailVerification: user.emailVerification, status: true }, env);
+          if (isAdmin) status = "approved";
+          return { id: user.$id, email: user.email, name: user.name || "", emailConfirmed: user.emailVerification, createdAt: user.registration, lastSignInAt: user.accessedAt || null, status, isAdmin };
         }));
         return json({ members }, 200, cors);
       } catch { return json({ error: "membership_admin_failed" }, 503, cors); }
