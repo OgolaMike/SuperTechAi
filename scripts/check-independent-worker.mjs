@@ -31,7 +31,9 @@ for (const [label, condition] of [
   ['unknown routes are rejected', worker.includes('error: "not_found"')],
   ['Personal AI endpoint requires a verified Appwrite identity', worker.includes('/api/personal-ai') && worker.includes('authenticate(request, env)')],
   ['Personal AI endpoint enforces approved membership', worker.includes('isApprovedMember(account, env)') && worker.includes('approved_membership_required')],
-  ['Personal AI uses only a server-side OpenAI secret', worker.includes('env.OPENAI_API_KEY') && !/^OPENAI_API_KEY\\s*=/m.test(config)],
+  ['Personal AI uses only the server-side xAI secret', worker.includes('env.XAI_API_KEY') && worker.includes('https://api.x.ai/v1/responses') && !/^XAI_API_KEY\\s*=/m.test(config)],
+  ['Personal AI defaults to Grok and disables provider-side conversation storage', worker.includes('env.PERSONAL_AI_MODEL || "grok-4.7"') && worker.includes('store: false')],
+  ['Personal AI parses Responses API output text', worker.includes('result.output_text') && worker.includes('item.type === "output_text"')],
   ['Personal AI request context is bounded and sanitized', worker.includes('personal_ai_request_too_large') && worker.includes('body!.history.slice(-12)')],
   ['Personal AI does not claim persistent memory', worker.includes('memory: "session_only"')],
   ['Academy API requires verified Appwrite identity', worker.includes('/api/academy/') && worker.includes('authenticate(request, env)')],
@@ -158,6 +160,7 @@ for (const [label, condition] of [
   ['calendar AI maps only defensible asset relationships and avoids price levels', newsIntelligence.includes('Do not invent prices or levels')],
   ['economic calendar preserves source confidence and reschedule metadata', newsIntelligence.includes('moved_from: String(e.moved_from') && newsIntelligence.includes('confidence: String(e.confidence')],
   ['OpenAI API key is not committed to Wrangler vars', !/^OPENAI_API_KEY\\s*=/m.test(config)],
+  ['xAI API key is not committed to Wrangler vars', !/^XAI_API_KEY\\s*=/m.test(config)],
   ['Genesis secrets are not committed to Wrangler vars', !/^GENESIS_(ACCOUNT_ID|ADMIN_TOKEN)\\s*=/m.test(config)],
 
   ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],

@@ -91,7 +91,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const toggleSounds=()=>{const next=!soundsEnabled;setSoundsEnabled(next);localStorage.setItem(SOUND_KEY,String(next));if(next){playAlertTone('BUY');ensureNotificationPermission()}};
  const commonAlerts=[...pendingAlerts.toasts,...breakAlerts.toasts,...signalAlerts.toasts];
  return <>
-  <div className="relative min-h-screen overflow-x-clip bg-canvas text-ink"><AmbientBackground/>
+  <div className="supertech-workspace relative min-h-screen overflow-x-clip bg-canvas text-ink"><AmbientBackground/>
    <div className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 sm:py-10 lg:pb-10">
     <header className="flex flex-col gap-4">
      <div className="flex flex-wrap items-center justify-between gap-3">
