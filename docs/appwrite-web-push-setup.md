@@ -21,7 +21,7 @@ Create a private TablesDB table in the configured Appwrite database with ID matc
 | `encrypted_subscription` | varchar (4096) | yes | AES-256-GCM encrypted JSON, IV and ciphertext |
 | `created_at` | datetime or varchar (40) | yes | ISO timestamp |
 
-The row ID is SHA-256 of the browser subscription endpoint. Row permissions are empty; access is performed only by the Worker using its server-side Appwrite API key. The Worker checks the authenticated account ID on every read, update, and delete. Subscription endpoint and keys are encrypted before storage.
+The row ID is the first 32 hexadecimal characters of SHA-256 of the browser subscription endpoint (a deterministic 128-bit identifier within Appwrite's row-ID length limit). Row permissions are empty; access is performed only by the Worker using its server-side Appwrite API key. The Worker checks the authenticated account ID on every read, update, and delete. Subscription endpoint and keys are encrypted before storage.
 
 ## API
 
