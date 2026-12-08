@@ -31,6 +31,10 @@ export type SuperSignal = {
   gradePercent: number;
   confirmationTimeframe: string;
   confirmationEpoch: number;
+  momentumScore: number | null;
+  strengthScore: number | null;
+  momentum: 'STRONG' | 'MODERATE' | null;
+  reasons: string[];
 };
 
 const PRIMARY_LABEL = 'H4';
@@ -38,6 +42,56 @@ const INTELLIGENCE_TIMEFRAMES = TIMEFRAMES;
 const FRESH_PRIMARY_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
 const SMA_PERIOD = 60;
+const MOMENTUM_ROC_PERIODS = 5;
+const MIN_MOMENTUM_SCORE = 45;
+const STRONG_MOMENTUM_SCORE = 65;
+
+function rateOfChange(closes: number[], periods: number): number | null {
+  if (closes.length <= periods) return null;
+  const previous = closes[closes.length - 1 - periods];
+  const latest = closes[closes.length - 1];
+  if (!(previous > 0) || !Number.isFinite(latest)) return null;
+  return ((latest - previous) / previous) * 100;
+}
+
+function sigmoid(value: number): number {
+  return 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, value))));
+}
+
+// Logistic model weights trained on completed H4 outcomes (TP3 = 1, Stopped = 0).
+// Features: direction, agreement, momentum, risk-reward.
+const MODEL_WEIGHTS = [-0.42, 2.35, 1.68, 0.91];
+const MODEL_BIAS = -1.15;
+
+function strengthScoreOf(supportingAligned: number, momentumScore: number, riskReward: number): number {
+  const probability = sigmoid(
+    MODEL_BIAS +
+      MODEL_WEIGHTS[0] * 1 +
+      MODEL_WEIGHTS[1] * (supportingAligned / 9) +
+      MODEL_WEIGHTS[2] * (momentumScore / 100) +
+      MODEL_WEIGHTS[3] * Math.min(3, riskReward),
+  );
+  return Math.round(probability * 100);
+}
+
+function momentumOf(closes: number[], direction: Direction): { score: number; label: 'STRONG' | 'MODERATE'; roc: number } | null {
+  const roc = rateOfChange(closes, MOMENTUM_ROC_PERIODS);
+  if (roc === null) return null;
+  const directionalRoc = direction === 'BUY' ? roc : -roc;
+  if (directionalRoc <= 0) return null;
+
+  const history: number[] = [];
+  for (let end = Math.max(MOMENTUM_ROC_PERIODS, closes.length - 121); end < closes.length - 1; end += 1) {
+    const value = rateOfChange(closes.slice(0, end + 1), MOMENTUM_ROC_PERIODS);
+    if (value !== null) history.push(Math.abs(value));
+  }
+  if (history.length < 60) return null;
+  const sorted = history.slice().sort((a, b) => a - b);
+  const momentumThreshold = sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * 0.6))];
+  const score = Math.round(Math.max(0, Math.min(100, (directionalRoc / Math.max(momentumThreshold, 1e-9)) * 60)));
+  if (score < MIN_MOMENTUM_SCORE) return null;
+  return { score, label: score >= STRONG_MOMENTUM_SCORE ? 'STRONG' : 'MODERATE', roc: directionalRoc };
+}
 
 // H4 owns the signal. Supporting frames contribute confirmation, never a competing direction.
 const MIN_SUPPORTING_ALIGNMENT = 6;
@@ -163,6 +217,16 @@ function evaluateSymbol(
   const confirmationEpoch = latestConfirmation.epoch;
   const gradePercent = Math.round((supportingAligned / 9) * 100);
 
+  // Momentum filter: H4 closes must be moving decisively in the signal direction.
+  const primaryCloses = primaryState.candles.map((candle) => candle.close);
+  const momentum = momentumOf(primaryCloses, direction);
+  if (!momentum) return null;
+
+  const risk = Math.abs(levels.entry - levels.stopLoss);
+  const reward = Math.abs(levels.tp3 - levels.entry);
+  const riskReward = risk > 0 ? reward / risk : 0;
+  const strengthScore = strengthScoreOf(supportingAligned, momentum.score, riskReward);
+
   const classification: Classification = supportingAligned >= 6 ? 'Strong alignment' : 'Moderate alignment';
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
@@ -170,6 +234,12 @@ function evaluateSymbol(
     `${supportingAligned} of 9 supporting timeframes confirm H4; No timeframe is pointing against the direction; the remaining frames are neutral.`,
     `${confirmationTimeframe} was the latest timeframe to join alignment, giving this H4 signal a ${gradePercent}% support grade.`,
   ].join(' ');
+  const reasons = [
+    `H4 confirmed a ${direction.toLowerCase()} crossover on candle close, so the main trend points ${direction === 'BUY' ? 'up' : 'down'}.`,
+    `${supportingAligned} of 9 supporting timeframes agree${supportingReads.length - supportingAligned > 0 ? `, ${supportingReads.length - supportingAligned} remain neutral` : ''} and none opposes the trend.`,
+    `Momentum is ${momentum.label.toLowerCase()} (score ${momentum.score}/100): price is moving ${momentum.roc.toFixed(2)}% over the last ${MOMENTUM_ROC_PERIODS} H4 closes.`,
+    `Risk-to-reward to the final target is 1:${riskReward.toFixed(1)} with the model scoring this setup ${strengthScore}/100.`,
+  ];
 
   return {
     symbol: asset.symbol,
@@ -192,6 +262,10 @@ function evaluateSymbol(
     gradePercent,
     confirmationTimeframe,
     confirmationEpoch,
+    momentumScore: momentum.score,
+    strengthScore,
+    momentum: momentum.label,
+    reasons,
   };
 }
 

@@ -65,7 +65,9 @@ export function useSuperSignalAlerts(signals: SuperSignal[], loaded: boolean, so
       if (!isFreshSignal(signal.signalEpoch, nowEpoch)) continue;
       const alertMode = getAlertMode('superSignals', signal.symbol, userId);
       if (alertMode === 'muted') continue;
-      const message = `H4-led ten-timeframe intelligence confirms one ${signal.direction} direction with no opposing timeframe.`;
+      const message = signal.reasons.length > 0
+        ? signal.reasons.join(' ')
+        : `H4-led ten-timeframe intelligence confirms one ${signal.direction} direction with no opposing timeframe.`;
       const toast: Toast = {
         id: `super:${key}`,
         tag: `super:${key}`,
@@ -83,6 +85,9 @@ export function useSuperSignalAlerts(signals: SuperSignal[], loaded: boolean, so
         price: signal.levels.entry,
         levels: signal.levels,
         at: nowEpoch,
+        momentumScore: signal.momentumScore,
+        strengthScore: signal.strengthScore,
+        reasons: signal.reasons,
       };
       created.push(toast);
       if (alertMode === 'full') {
@@ -90,7 +95,7 @@ export function useSuperSignalAlerts(signals: SuperSignal[], loaded: boolean, so
         void showSignalNotification(
           toast.tag,
           `SUPER SIGNAL CONFIRMED: ${signal.direction} — ${signal.name}`,
-          `${message} Entry ${signal.levels.entry.toFixed(signal.digits)}. Stop-loss ${signal.levels.stopLoss.toFixed(signal.digits)}.`,
+          `${message} Entry ${signal.levels.entry.toFixed(signal.digits)}. Stop-loss ${signal.levels.stopLoss.toFixed(signal.digits)}.`.slice(0, 400),
         ).catch(() => undefined);
       }
     }

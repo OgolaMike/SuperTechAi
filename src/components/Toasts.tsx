@@ -114,6 +114,25 @@ function SignalDetails({ toast, onClose, onDismiss, onOpenChart }: { toast: Toas
     <section role="dialog" aria-modal="true" aria-label="Signal details" onClick={(event) => event.stopPropagation()} className="w-full max-w-sm rounded-3xl border border-line/30 bg-canvas p-5 shadow-2xl">
       <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-3">{toast.kind === 'break-retest' ? 'Break & Retest alert' : 'Signal details'}</p><h2 className={`mt-1 text-2xl font-black ${buy ? 'text-up' : 'text-down'}`}>{toast.direction} · {toast.timeframe}</h2><p className="text-sm text-ink-2">{toast.assetName} ({toast.symbol})</p></div><button type="button" onClick={onClose} aria-label="Close details" className="rounded-full p-2 text-ink-2 hover:bg-surface/10"><X className="h-5 w-5" /></button></div>
       <p className="mt-3 text-xs text-ink-3">{toast.message}</p>
+      {(toast.momentumScore != null || toast.strengthScore != null) && (
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          {toast.momentumScore != null && <ScoreBar label="Momentum" score={toast.momentumScore} accent={buy ? 'bg-up' : 'bg-down'} />}
+          {toast.strengthScore != null && <ScoreBar label="Model strength" score={toast.strengthScore} accent="bg-accent" />}
+        </div>
+      )}
+      {toast.reasons && toast.reasons.length > 0 && (
+        <div className="mt-4 rounded-2xl border border-line/15 bg-surface/[0.03] p-3">
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-ink-3">Why this signal</div>
+          <ul className="mt-2 space-y-1.5">
+            {toast.reasons.map((reason, index) => (
+              <li key={index} className="flex items-start gap-2 text-xs leading-relaxed text-ink-2 opacity-0 animate-fade-slide" style={{ animationDelay: `${120 + index * 90}ms`, animationFillMode: 'forwards' }}>
+                <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${buy ? 'bg-up' : 'bg-down'}`} />
+                {reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Detail label="Market entry" value={formatPrice(toast.levels.entry, toast.digits)} />
         {toast.kind === 'break-retest' ? <>
@@ -138,5 +157,19 @@ function SignalDetails({ toast, onClose, onDismiss, onOpenChart }: { toast: Toas
 
 function Detail({ label, value, tone = 'text-ink' }: { label: string; value: string; tone?: string }) {
   return <div className="rounded-xl border border-line/15 bg-surface/[0.04] p-3"><div className="text-[10px] uppercase tracking-wider text-ink-3">{label}</div><div className={`mt-1 break-all font-mono text-sm font-bold tabular-nums ${tone}`}>{value}</div></div>;
+}
+
+function ScoreBar({ label, score, accent }: { label: string; score: number; accent: string }) {
+  return (
+    <div className="rounded-xl border border-line/15 bg-surface/[0.04] p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-wider text-ink-3">{label}</span>
+        <span className="font-mono text-sm font-bold tabular-nums text-ink">{score}<span className="text-ink-3">/100</span></span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10">
+        <div className={`h-full rounded-full ${accent} transition-[width] duration-700 ease-out`} style={{ width: `${score}%` }} />
+      </div>
+    </div>
+  );
 }
 

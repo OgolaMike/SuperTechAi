@@ -22,6 +22,10 @@ export type SuperSignalRecord = {
   grade_percent: number | null;
   confirmation_timeframe: string | null;
   confirmation_epoch: number | null;
+  momentum_score: number | null;
+  strength_score: number | null;
+  momentum: 'STRONG' | 'MODERATE' | null;
+  reasons: string[] | null;
   status: 'Open' | 'TP1' | 'TP2' | 'TP3' | 'Stopped' | 'Reversed';
   tp1_hit_epoch: number | null;
   tp2_hit_epoch: number | null;

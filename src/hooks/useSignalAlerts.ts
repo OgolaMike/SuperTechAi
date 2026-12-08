@@ -28,6 +28,9 @@ export type Toast = {
   price: number;
   levels: SignalLevels;
   at: number;
+  momentumScore?: number;
+  strengthScore?: number;
+  reasons?: string[];
 };
 
 const MAX_TOASTS = 4;

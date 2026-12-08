@@ -52,6 +52,10 @@ function fromLiveSignal(signal: SuperSignal): SuperSignalRecord {
     grade_percent: signal.gradePercent,
     confirmation_timeframe: signal.confirmationTimeframe,
     confirmation_epoch: signal.confirmationEpoch,
+    momentum_score: signal.momentumScore,
+    strength_score: signal.strengthScore,
+    momentum: signal.momentum,
+    reasons: signal.reasons,
     status: 'Open',
     tp1_hit_epoch: null,
     tp2_hit_epoch: null,
@@ -234,6 +238,8 @@ function SuperSignalDetails({ record, price, aiModel }: {
         <Metric label="Entry price" value={formatPrice(record.entry, record.digits)} />
         <Metric label="Current price" value={price == null ? 'Unavailable' : formatPrice(price, record.digits)} />
         <Metric label="AI pattern score" value={score == null ? 'Learning' : `${score}/100`} />
+        <Metric label="Momentum" value={record.momentum_score == null ? 'Filtering' : `${record.momentum_score}/100`} />
+        <Metric label="Model strength" value={record.strength_score == null ? 'Learning' : `${record.strength_score}/100`} />
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -247,7 +253,18 @@ function SuperSignalDetails({ record, price, aiModel }: {
 
       <div className="rounded-xl border border-line/10 bg-surface/[0.025] p-3">
         <div className="text-[10px] font-bold uppercase tracking-wider text-ink-3">What confirmed it</div>
-        <p className="mt-1 text-sm leading-relaxed text-ink-2">{record.explanation || 'H4 supplied the primary direction. All ten timeframe readings were available, with no supporting timeframe opposing the signal.'}</p>
+        {(record.reasons?.length ?? 0) > 0 ? (
+          <ul className="mt-2 space-y-1.5">
+            {record.reasons!.map((reason, index) => (
+              <li key={index} className="flex items-start gap-2 text-sm leading-relaxed text-ink-2 opacity-0 animate-fade-slide" style={{ animationDelay: `${100 + index * 80}ms`, animationFillMode: 'forwards' }}>
+                <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${record.direction === 'BUY' ? 'bg-up' : 'bg-down'}`} />
+                {reason}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-sm leading-relaxed text-ink-2">{record.explanation || 'H4 supplied the primary direction. All ten timeframe readings were available, with no supporting timeframe opposing the signal.'}</p>
+        )}
       </div>
 
 

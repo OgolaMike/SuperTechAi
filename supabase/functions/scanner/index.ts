@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { DerivFeed, fetchCandles, loadSymbols, type Candle, type SymbolInfo } from "./deriv.ts";
 import { fetchBinanceCandles, loadBinanceSymbols, fetchBinanceFuturesCandles, loadBinanceFuturesSymbols } from "./binance.ts";
 import { computeSignals, type Signal } from "./strategy.ts";
+import { evaluateUnifiedSignal } from "./unifiedSignal.ts";
 import { buildBackendLimitIntent } from "./pendingIntents.ts";
 import { buildHighRocStopSignal } from "./highRocSignals.ts";
 import { buildMarketStructureSarSignal } from "./marketStructureSar.ts";
@@ -294,58 +295,10 @@ async function processTimeframe(
   return { rowsWritten: changedRows.length, lastEpoch: lastConfirmedEpoch, signals };
 }
 
-function evaluateSuperSignal(
+const evaluateSuperSignal = (
   candlesByFrame: Map<number, Candle[]>,
   nowEpoch: number,
-): { direction: "BUY" | "SELL"; signalEpoch: number; entry: number; stopLoss: number; tp1: number; tp2: number; tp3: number; timeframeAgreement: number; supportingAligned: number } | null {
-  const primaryFrame = TIMEFRAMES.find((frame) => frame.granularity === 14400)!;
-  const primaryCandles = (candlesByFrame.get(primaryFrame.granularity) ?? [])
-    .filter((candle) => candle.epoch + primaryFrame.granularity <= nowEpoch)
-    .sort((a, b) => a.epoch - b.epoch);
-  if (primaryCandles.length < 60) return null;
-  const latestPrimary = primaryCandles[primaryCandles.length - 1];
-  if (nowEpoch - (latestPrimary.epoch + primaryFrame.granularity) > 2 * primaryFrame.granularity) return null;
-
-  const primarySignals = computeSignals(primaryCandles, primaryFrame.granularity, nowEpoch).signals;
-  const primary = primarySignals[primarySignals.length - 1] ?? null;
-  if (!primary || primary.outcome.closed || nowEpoch - primary.signalEpoch > 8 * primaryFrame.granularity) return null;
-
-  const expected = primary.direction;
-  const supporting = TIMEFRAMES.filter((frame) => frame.granularity !== primaryFrame.granularity);
-  let supportingAligned = 0;
-  let anyTimeframeOpposes = false;
-
-  for (const frame of supporting) {
-    const candles = (candlesByFrame.get(frame.granularity) ?? [])
-      .filter((candle) => candle.epoch + frame.granularity <= nowEpoch)
-      .sort((a, b) => a.epoch - b.epoch);
-    if (candles.length < 60) return null;
-    const latest = candles[candles.length - 1];
-    if (nowEpoch - (latest.epoch + frame.granularity) > 2 * frame.granularity) return null;
-    const window = candles.slice(-60).map((candle) => candle.close);
-    const mean = window.reduce((sum, value) => sum + value, 0) / 60;
-    const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / 60;
-    const deviation = Math.sqrt(variance);
-    const gap = latest.close - mean;
-    const bias = gap > deviation * 0.1 ? "BUY" : gap < -deviation * 0.1 ? "SELL" : "NEUTRAL";
-    if (bias === expected) supportingAligned += 1;
-    if (bias !== "NEUTRAL" && bias !== expected) anyTimeframeOpposes = true;
-  }
-
-  // Require at least six of nine supporting frames; no supporting timeframe, including M1/M5, may oppose H4.
-  if (supporting.length !== 9 || supportingAligned < 6 || anyTimeframeOpposes) return null;
-  return {
-    direction: primary.direction,
-    signalEpoch: primary.signalEpoch,
-    entry: primary.levels.entry,
-    stopLoss: primary.levels.stopLoss,
-    tp1: primary.levels.tp1,
-    tp2: primary.levels.tp2,
-    tp3: primary.levels.tp3,
-    timeframeAgreement: supportingAligned + 1,
-    supportingAligned,
-  };
-}
+) => evaluateUnifiedSignal(candlesByFrame, TIMEFRAMES, 14400, nowEpoch);
 
 async function runScan(): Promise<Record<string, unknown>> {
   const started = Date.now();
@@ -750,6 +703,11 @@ async function runScan(): Promise<Record<string, unknown>> {
                 entry: superSignal.entry, stopLoss: superSignal.stopLoss,
                 tp1: superSignal.tp1, tp2: superSignal.tp2, tp3: superSignal.tp3,
                 price: superSignal.entry, eventEpoch: nowEpoch, timeframeAgreement: superSignal.timeframeAgreement,
+                supportingAligned: superSignal.supportingAligned,
+                momentumScore: superSignal.momentumScore,
+                strengthScore: superSignal.strengthScore,
+                momentum: superSignal.momentum,
+                reasons: superSignal.reasons,
               },
             }], { onConflict: "event_key", ignoreDuplicates: true });
             if (superEventError) throw new Error("Could not queue Super Signal push event: " + superEventError.message);
