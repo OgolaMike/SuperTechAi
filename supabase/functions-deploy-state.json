@@ -1,21 +1,105 @@
 {
   "projectId": "72142675",
   "functions": {
+    "academy-ai": {
+      "hasChanged": false,
+      "hash": "808a1b5c0aa7a7f9a154703ff6f30ce58464dd19d4b90e9d28948109ca453662"
+    },
+    "academy-videos": {
+      "hasChanged": false,
+      "hash": "007d478a545c38b3d818a083debf67c7b8b4432d0049408621d9ad06d60e4baf"
+    },
     "admin-users": {
       "hasChanged": false,
-      "hash": "679b5a79382ac0c850476c3b3cd5667bc48a79702ff477fc4c6b2bc2f9855709"
+      "hash": "fa73932d5abb815563b9e593da1ed65aa4b1f5940bb5dfc8f8a685ed40dde07a"
+    },
+    "automation-status": {
+      "hasChanged": false,
+      "hash": "42c018d8987b697fccb45b3ffed04e7923847eab3567e2a0487f8cfd04e99943d0b3c2324638dbe57f52fbd8456c20817b60dd3c2022aba603e8c5a2e2869d2d"
+    },
+    "binance-futures": {
+      "hasChanged": false,
+      "hash": "43fbbea6bb73aef45c574b24769b8e677bf6a67dc36f4155ae3d59312d8fb4de"
+    },
+    "binance-futures-executor": {
+      "hasChanged": false,
+      "hash": "bf7f578f181fc5f083aa0fae98af035305017266a8a88de75502b3f672dd8fd7d0b3c2324638dbe57f52fbd8456c20817b60dd3c2022aba603e8c5a2e2869d2d"
+    },
+    "binance-spot": {
+      "hasChanged": false,
+      "hash": "c6ca1e64422f797d4ee7dac53123165e33f41f6f66296abcce731516a86c76ba"
     },
     "crypto-movers": {
       "hasChanged": false,
-      "hash": "e71b7f7bed6e6f750da56af7575e2f1ca0c7d77bec55316aea3cebc717e98645"
+      "hash": "508f6ec81c50137327fe2d00b635140ff661a4d76e2b872d1e68005ab11893ce"
+    },
+    "ctrader-callback": {
+      "hasChanged": false,
+      "hash": "da38a4644845881366a0b24bd9f145eef1774599d3042ed3da2305947c9b4c90"
+    },
+    "ctrader-cloud-reconcile": {
+      "hasChanged": false,
+      "hash": "ac29643c56001b8c4306f6e68d71dbe254544294cb93237ef16c9b7cdfb26d9fd0b3c2324638dbe57f52fbd8456c20817b60dd3c2022aba603e8c5a2e2869d2d"
+    },
+    "ctrader-connect": {
+      "hasChanged": false,
+      "hash": "c0001e515ebd95b2f21cf07d23b1548c6f7fd24fd36702247f2dbc6266e41f18"
+    },
+    "ctrader-disconnect": {
+      "hasChanged": false,
+      "hash": "6c071b845b51ebf2fa41d5ec759954979752eb74e86c25a5056c3c181a90eaf4"
+    },
+    "ctrader-discover-accounts": {
+      "hasChanged": false,
+      "hash": "c31d700a2760453ee8f9307ae18a9e0abc7e220587f4b7b2a9255df8a58a7ad5"
+    },
+    "exchange-market": {
+      "hasChanged": false,
+      "hash": "659a5f75f9ea25ad12aee3ecfd0c4924df56df5d4ffa53631e94f53304f741a1"
+    },
+    "finance": {
+      "hasChanged": false,
+      "hash": "0907bc2fb371d8cf03afd7b55b97e323923fa1cf835ec7fbf6303423c4a46eab"
+    },
+    "marketing-ai": {
+      "hasChanged": false,
+      "hash": "b7624151ba2c73da0c0660e1845939b981d28836d23cd36418c0c86382a55854"
+    },
+    "marketing-image": {
+      "hasChanged": false,
+      "hash": "46246ad8e0b9c0b4fb7b90c65328ae462acee50eb61f5bd27cb65e6bf956a59e"
+    },
+    "mt5-bridge": {
+      "hasChanged": false,
+      "hash": "2b4bb59691f052f2fa655bf670cbdf1cd601dc87b8b2bf70b19fd5ea30a88e63"
+    },
+    "network": {
+      "hasChanged": false,
+      "hash": "819558b73d8b3060452d2c17498eafaae4e7d54506a1b5f52690d0e449a2bfc1"
+    },
+    "nfc-community": {
+      "hasChanged": false,
+      "hash": "83613d47b7bf3216578235c4411e14ba07d537e1fb7a4b28cc636ea871a8bbd1"
+    },
+    "okx-futures": {
+      "hasChanged": false,
+      "hash": "601200959db54719d5d92c00597e51bbcb8b85761db8e45be2a585a3d4eb1a3d"
+    },
+    "okx-futures-executor": {
+      "hasChanged": false,
+      "hash": "7071f2a48de8c434366e78a6507dde21dee1308c7553a9b2f4021f6ca630a12dd0b3c2324638dbe57f52fbd8456c20817b60dd3c2022aba603e8c5a2e2869d2d"
+    },
+    "personal-ai": {
+      "hasChanged": false,
+      "hash": "0f537e4fbb9309d904fb448f53ae074296167f5cb9b80b2f2d74dfe897901540"
     },
     "push": {
       "hasChanged": false,
-      "hash": "fe7c3630fab3e557c98a1af59264e40b5aa4d3c1b27bd32cfe3b3493aa6f4a65"
+      "hash": "ae0390642c836bbd09aadcc83934fb7acc288f6d732fe04a0e4e0cf1fc0b213d"
     },
     "scanner": {
       "hasChanged": false,
-      "hash": "a100fd97193999c6146ee34729c6e929d6ab21c6ed9cb9764abafd2971cf324d"
+      "hash": "8c9a3544fef71530a294c2e4e9d7d72830f98be822ec37c7ab16eeb4afc661e6"
     }
   }
 }

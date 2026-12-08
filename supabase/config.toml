@@ -46,3 +46,33 @@ verify_jwt = true
 [functions.nfc-community]
 # Public card verification is read-only; all management actions validate the caller JWT inside the function.
 verify_jwt = false
+
+[functions.academy-ai]
+verify_jwt = true
+
+[functions.academy-videos]
+verify_jwt = true
+
+[functions.binance-futures]
+verify_jwt = true
+
+[functions.binance-futures-executor]
+verify_jwt = false
+
+[functions.binance-spot]
+verify_jwt = true
+
+[functions.exchange-market]
+verify_jwt = true
+
+[functions.network]
+verify_jwt = true
+
+[functions.okx-futures]
+verify_jwt = true
+
+[functions.okx-futures-executor]
+verify_jwt = false
+
+[functions.personal-ai]
+verify_jwt = true
