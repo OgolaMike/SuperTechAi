@@ -1182,7 +1182,6 @@ export default {
       try {
         const actor = await authenticate(request, env);
         if (!actor) return json({ error: "unauthorized" }, 401, cors);
-        const admins = (env.APPWRITE_ADMIN_USER_IDS || "").split(",").map(v => v.trim()).filter(Boolean);
         if (!isConfiguredAdmin(actor, env)) return json({ error: "admin_required" }, 403, cors);
         if (!env.APPWRITE_API_KEY) return json({ error: "membership_admin_not_configured" }, 503, cors);
         const root = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows`;
