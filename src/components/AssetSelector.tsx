@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronsUpDown, Search, Volume2 } from 'lucide-react';
 import type { Asset } from '@/lib/sma';
 
@@ -13,7 +14,9 @@ type Props = {
 export function AssetSelector({ assets, selected, onChange, soundsEnabled, onToggleSounds }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({ visibility: 'hidden' });
   const ref = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return assets;
@@ -23,13 +26,54 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
   }, [assets, query]);
   const selectedName = assets.find((asset) => asset.symbol === selected[0])?.name ?? selected[0] ?? 'Choose an asset';
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const positionDropdown = () => {
+      const anchor = ref.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const padding = 16;
+      const width = Math.min(352, window.innerWidth - padding * 2);
+      const left = Math.max(padding, Math.min(anchor.right - width, window.innerWidth - width - padding));
+      const maxHeight = Math.min(520, window.innerHeight * 0.7);
+      const roomBelow = window.innerHeight - anchor.bottom - 12;
+      const top = roomBelow >= Math.min(260, maxHeight)
+        ? anchor.bottom + 8
+        : Math.max(padding, anchor.top - Math.min(maxHeight, anchor.top - padding) - 8);
+      setDropdownStyle({
+        position: 'fixed',
+        top,
+        left,
+        width,
+        maxHeight: Math.max(180, Math.min(maxHeight, window.innerHeight - top - padding)),
+        zIndex: 10000,
+        visibility: 'visible',
+      });
+    };
+    positionDropdown();
+    window.addEventListener('resize', positionDropdown);
+    window.addEventListener('scroll', positionDropdown, true);
+    return () => {
+      window.removeEventListener('resize', positionDropdown);
+      window.removeEventListener('scroll', positionDropdown, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onDocumentPointerDown = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (ref.current?.contains(target) || dropdownRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', onDocumentPointerDown);
-    return () => document.removeEventListener('mousedown', onDocumentPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocumentPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   const toggle = (symbol: string) => {
@@ -38,7 +82,7 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
   };
 
   return (
-    <div ref={ref} className={`relative w-full sm:w-auto lg:self-end ${open ? 'z-50' : 'z-auto'}`}>
+    <div ref={ref} className="relative w-full sm:w-auto lg:self-end">
       <div className="flex gap-2">
         <button
           type="button"
@@ -48,12 +92,8 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
           aria-expanded={open}
         >
           <span className="min-w-0">
-            <span className="block break-words text-sm font-semibold text-ink">
-              {selectedName}
-            </span>
-            <span className="block break-words text-xs uppercase tracking-wider text-ink-3">
-              Choose one dashboard asset
-            </span>
+            <span className="block break-words text-sm font-semibold text-ink">{selectedName}</span>
+            <span className="block break-words text-xs uppercase tracking-wider text-ink-3">Choose one dashboard asset</span>
           </span>
           <ChevronsUpDown className="h-4 w-4 flex-shrink-0 text-ink-2" />
         </button>
@@ -61,9 +101,7 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
           type="button"
           onClick={onToggleSounds}
           className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
-            soundsEnabled
-              ? 'border-accent/40 bg-accent/10 text-accent'
-              : 'border-line/10 bg-surface/[0.03] text-ink-3 hover:text-ink-2'
+            soundsEnabled ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line/10 bg-surface/[0.03] text-ink-3 hover:text-ink-2'
           }`}
           aria-label={soundsEnabled ? 'Mute signal sounds' : 'Enable signal sounds'}
           title={soundsEnabled ? 'Signal sounds on' : 'Enable signal sounds'}
@@ -72,9 +110,9 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
         </button>
       </div>
 
-      {open && (
-        <div className="absolute right-0 z-50 mt-2 max-h-[min(70vh,32rem)] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line/10 bg-canvas/95 p-2 shadow-2xl backdrop-blur-xl">
-          <div className="mb-2 flex items-center justify-between px-1 text-xs uppercase tracking-wider text-ink-3">
+      {open && createPortal(
+        <div ref={dropdownRef} style={dropdownStyle} className="overflow-hidden rounded-xl border border-line/10 bg-canvas/95 p-2 shadow-2xl backdrop-blur-xl">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1 px-1 text-xs uppercase tracking-wider text-ink-3">
             <span>1 active dashboard asset</span>
             <span>Deriv + Binance Spot markets</span>
           </div>
@@ -88,7 +126,7 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
               autoFocus
             />
           </label>
-          <div role="listbox" aria-multiselectable="false" className="max-h-80 overflow-y-auto">
+          <div role="listbox" aria-multiselectable="false" className="max-h-[min(20rem,55vh)] overflow-y-auto overscroll-contain">
             {filtered.length > 0 ? filtered.map((asset) => {
               const active = selected[0] === asset.symbol;
               return (
@@ -104,9 +142,7 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
                 >
                   <span className="min-w-0">
                     <span className="block break-words text-sm font-medium">{asset.name}</span>
-                    <span className="block break-words text-xs uppercase tracking-wider text-ink-3">
-                      {asset.symbol} · {asset.fullName}
-                    </span>
+                    <span className="block break-words text-xs uppercase tracking-wider text-ink-3">{asset.symbol} · {asset.fullName}</span>
                   </span>
                   {active && <Check className="h-4 w-4 flex-shrink-0 text-accent" />}
                 </button>
@@ -115,7 +151,8 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
               <p className="px-3 py-5 text-center text-sm text-ink-3">No matching assets. Try another symbol or market name.</p>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
