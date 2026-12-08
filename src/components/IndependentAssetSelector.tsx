@@ -31,8 +31,10 @@ export function IndependentAssetSelector({ assets, selected, onChange, soundsEna
     const onDocumentPointerDown = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', onDocumentPointerDown);
-    return () => document.removeEventListener('mousedown', onDocumentPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => { document.removeEventListener('mousedown', onDocumentPointerDown); document.removeEventListener('keydown', onKeyDown); };
   }, [open]);
 
   const toggle = (symbol: string) => {
@@ -63,7 +65,7 @@ export function IndependentAssetSelector({ assets, selected, onChange, soundsEna
         </button>
       </div>
 
-      {open && <div className="absolute right-0 z-30 mt-2 max-h-[min(70vh,32rem)] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line/10 bg-canvas/95 p-2 shadow-2xl backdrop-blur-xl">
+      {open && <div className="relative mt-2 flex max-h-[min(70dvh,36rem)] w-full min-w-0 flex-col overflow-hidden rounded-xl border border-accent/25 bg-canvas p-2 shadow-xl sm:w-[min(22rem,100%)]">
         <div className="mb-2 flex items-center justify-between px-1 text-xs uppercase tracking-wider text-ink-3">
           <span>{selected.length}/{MAX_ACTIVE_ASSETS} selected</span><span>Deriv + Binance markets</span>
         </div>
@@ -72,7 +74,7 @@ export function IndependentAssetSelector({ assets, selected, onChange, soundsEna
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search symbol or market"
             className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3" autoFocus />
         </label>
-        <div role="listbox" aria-multiselectable="true" className="max-h-80 overflow-y-auto">
+        <div role="listbox" aria-multiselectable="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {filtered.map((asset) => {
             const active = selected.includes(asset.symbol);
             const disabled = !active && selected.length >= MAX_ACTIVE_ASSETS;
