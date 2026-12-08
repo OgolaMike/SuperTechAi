@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronsUpDown, Search, Volume2 } from 'lucide-react';
 import type { Asset } from '@/lib/sma';
 
@@ -14,9 +13,7 @@ type Props = {
 export function AssetSelector({ assets, selected, onChange, soundsEnabled, onToggleSounds }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({ visibility: 'hidden' });
   const ref = useRef<HTMLDivElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return assets;
@@ -26,43 +23,11 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
   }, [assets, query]);
   const selectedName = assets.find((asset) => asset.symbol === selected[0])?.name ?? selected[0] ?? 'Choose an asset';
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    const positionDropdown = () => {
-      const anchor = ref.current?.getBoundingClientRect();
-      if (!anchor) return;
-      const padding = 16;
-      const width = Math.min(352, window.innerWidth - padding * 2);
-      const left = Math.max(padding, Math.min(anchor.right - width, window.innerWidth - width - padding));
-      const maxHeight = Math.min(520, window.innerHeight * 0.7);
-      const roomBelow = window.innerHeight - anchor.bottom - 12;
-      const top = roomBelow >= Math.min(260, maxHeight)
-        ? anchor.bottom + 8
-        : Math.max(padding, anchor.top - Math.min(maxHeight, anchor.top - padding) - 8);
-      setDropdownStyle({
-        position: 'fixed',
-        top,
-        left,
-        width,
-        maxHeight: Math.max(180, Math.min(maxHeight, window.innerHeight - top - padding)),
-        zIndex: 10000,
-        visibility: 'visible',
-      });
-    };
-    positionDropdown();
-    window.addEventListener('resize', positionDropdown);
-    window.addEventListener('scroll', positionDropdown, true);
-    return () => {
-      window.removeEventListener('resize', positionDropdown);
-      window.removeEventListener('scroll', positionDropdown, true);
-    };
-  }, [open]);
-
   useEffect(() => {
     if (!open) return;
     const onDocumentPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (ref.current?.contains(target) || dropdownRef.current?.contains(target)) return;
+      if (ref.current?.contains(target)) return;
       setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -110,8 +75,8 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
         </button>
       </div>
 
-      {open && createPortal(
-        <div ref={dropdownRef} style={dropdownStyle} className="overflow-hidden rounded-xl border border-line/10 bg-canvas/95 p-2 shadow-2xl backdrop-blur-xl">
+      {open && (
+        <div className="mt-2 flex max-h-[65dvh] w-full flex-col overflow-hidden rounded-xl border border-accent/25 bg-canvas p-2 shadow-xl">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1 px-1 text-xs uppercase tracking-wider text-ink-3">
             <span>1 active dashboard asset</span>
             <span>Deriv + Binance Spot markets</span>
@@ -126,7 +91,7 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
               autoFocus
             />
           </label>
-          <div role="listbox" aria-multiselectable="false" className="max-h-[min(20rem,55vh)] overflow-y-auto overscroll-contain">
+          <div role="listbox" aria-multiselectable="false" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {filtered.length > 0 ? filtered.map((asset) => {
               const active = selected[0] === asset.symbol;
               return (
@@ -151,10 +116,9 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
               <p className="px-3 py-5 text-center text-sm text-ink-3">No matching assets. Try another symbol or market name.</p>
             )}
           </div>
-        </div>,
-        document.body,
+        </div>
       )}
     </div>
   );
 }
-// The portal overlay is rendered under document.body to avoid dashboard overflow clipping.
+// Keep the asset list in normal document flow so it expands the header instead of covering dashboard content.
