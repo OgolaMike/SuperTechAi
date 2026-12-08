@@ -157,3 +157,4 @@ export function AssetSelector({ assets, selected, onChange, soundsEnabled, onTog
     </div>
   );
 }
+// The portal overlay is rendered under document.body to avoid dashboard overflow clipping.
