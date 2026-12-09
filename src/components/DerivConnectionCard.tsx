@@ -34,7 +34,7 @@ export function DerivConnectionCard({ enabled }: { enabled: boolean }) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not check your Deriv connection.');
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) { setStatus(EMPTY); setSelectedAccountId(''); return; }
