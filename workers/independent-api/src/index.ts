@@ -454,7 +454,7 @@ async function startCTraderOAuth(env: BrokerEnv, account: AppwriteAccount, redir
   const state = `${crypto.randomUUID()}.${crypto.randomUUID()}`;
   const stateId = crypto.randomUUID().replace(/-/g, "");
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
-  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + tableId + "/rows";
+  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + CTRADER_OAUTH_STATES_TABLE_ID + "/rows";
   const response = await fetch(base, {
     method: "POST",
     headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" },
@@ -503,7 +503,7 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
     encryptBrokerToken(token.refreshToken, BROKER_TOKEN_ENCRYPTION_KEY),
   ]);
   const grantId = row.user_id.replace(/-/g, "").slice(0, 32);
-  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + tableId + "/rows";
+  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + CTRADER_GRANTS_TABLE_ID + "/rows";
   const grantData = { user_id: row.user_id, encrypted_access_token: access, encrypted_refresh_token: refresh, token_expires_at: new Date(Date.now() + Math.max(60, Math.min(Number(token.expiresIn) || 3600, 31536000)) * 1000).toISOString(), granted_scopes: "trading", status: "account_discovery_pending" };
   const existingGrant = await fetch(`${base}/${encodeURIComponent(grantId)}`, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } });
   const save = await fetch(existingGrant.ok ? `${base}/${encodeURIComponent(grantId)}` : base, {
