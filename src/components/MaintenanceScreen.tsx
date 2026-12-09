@@ -1,43 +1,10 @@
-import { useEffect, useState } from 'react';
-import { RefreshCw, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
+import { useEffect } from 'react';
+import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { BrandAssembly } from '@/components/BrandAssembly';
 
 type Props = { onRetry?: () => void };
 
 export function MaintenanceScreen({ onRetry }: Props) {
-  const [isSpeaking, setIsSpeaking] = useState(false);
-
-  const speakBrand = () => {
-    if (!('speechSynthesis' in window)) return;
-    const speaker = window.speechSynthesis;
-    if (isSpeaking) {
-      speaker.cancel();
-      setIsSpeaking(false);
-      return;
-    }
-
-    speaker.cancel();
-    const line = new SpeechSynthesisUtterance('Super Tech. A. I. Be part of the A. I. revolution.');
-    const voices = speaker.getVoices();
-    const preferredVoice = voices.find(voice => voice.lang.toLowerCase() === 'en-ke')
-      ?? voices.find(voice => voice.lang.toLowerCase().startsWith('en-gb'))
-      ?? voices.find(voice => voice.lang.toLowerCase().startsWith('en-us'))
-      ?? voices.find(voice => voice.lang.toLowerCase().startsWith('en'));
-    if (preferredVoice) {
-      line.voice = preferredVoice;
-      line.lang = preferredVoice.lang;
-    } else {
-      line.lang = 'en-GB';
-    }
-    line.rate = 0.84;
-    line.pitch = 0.96;
-    line.volume = 1;
-    line.onstart = () => setIsSpeaking(true);
-    line.onend = () => setIsSpeaking(false);
-    line.onerror = () => setIsSpeaking(false);
-    speaker.speak(line);
-  };
-
   useEffect(() => {
     const retry = () => { if (navigator.onLine) onRetry?.(); };
     window.addEventListener('online', retry);
@@ -54,17 +21,6 @@ export function MaintenanceScreen({ onRetry }: Props) {
         <div className="maintenance-emblem">
           <BrandAssembly size="large" />
         </div>
-        {'speechSynthesis' in window && (
-          <button
-            type="button"
-            onClick={speakBrand}
-            aria-label={isSpeaking ? 'Stop brand pronunciation' : 'Hear SuperTech AI name and tagline'}
-            className="mt-5 inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-4 py-2.5 text-xs font-bold text-accent shadow-[0_0_24px_rgb(var(--accent)/.12)] transition hover:border-accent/60 hover:bg-accent/15"
-          >
-            {isSpeaking ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            {isSpeaking ? 'Stop brand voice' : 'Hear our name & tagline'}
-          </button>
-        )}
         <p className="mt-6 flex items-center gap-2 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.22em] text-accent">
           <span className="maintenance-live-dot" /> Service care mode
         </p>
