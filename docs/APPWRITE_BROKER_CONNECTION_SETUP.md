@@ -48,6 +48,7 @@ BINANCE_FUTURES_CREDENTIALS_TABLE_ID=binance_futures_credentials
 OKX_CREDENTIALS_TABLE_ID=okx_futures_credentials
 DERIV_OAUTH_STATES_TABLE_ID=deriv_oauth_states
 DERIV_GRANTS_TABLE_ID=deriv_account_grants
+OKX_CREDENTIALS_TABLE_ID=okx_futures_credentials
 ```
 
 Register the exact cTrader callback URL with the cTrader Open API application. Set its client ID as the non-secret Worker variable `CTRADER_CLIENT_ID`.
@@ -99,7 +100,7 @@ Deriv OAuth access tokens expire; reconnect when the app reports that reauthoriz
 1. In OKX API Management, create a dedicated API key with **Read-only** permission only. Do not enable Trade or Withdraw.
 2. Set IP restrictions where possible. Do not reuse a key with broader permissions.
 3. Enter the API key, secret and passphrase only in the authenticated Appwrite app's OKX card. They are encrypted before storage; the UI clears the fields after a successful connection.
-4. The Worker signs a production `GET /api/v5/account/config` request and rejects any key that has Trade or Withdraw permission.
+4. The Worker signs production `GET /api/v5/account/config` and `GET /api/v5/account/balance` requests and rejects any key that has Trade or Withdraw permission. It does not display or persist the returned balance.
 5. Confirm the masked key suffix, account UID, account level and verification timestamp. Disconnect locally and revoke the API key in OKX when finished.
 
 ## 5. Test boundaries
