@@ -18,7 +18,7 @@ Do not use the Bolt/Supabase deployment or its credentials for these steps.
 | Binance Spot | Member enters a dedicated API key and secret into the authenticated app form | Yes; validates against Binance production account endpoint and checks trading permission / withdrawals disabled | Disabled |
 | Binance USDⓈ-M Futures | Separate member API key and secret | Yes; validates against Binance production Futures account endpoint and checks trading permission / withdrawals disabled | Disabled |
 | MT5 | Not implemented in the Appwrite Worker | No | Disabled |
-| OKX Futures | Not implemented in the Appwrite Worker | No | Disabled |
+| OKX Futures | Member enters API key, secret and passphrase in the authenticated app form | Yes; verifies the production account configuration and requires read-only permission (no trade/withdraw) | Disabled |
 
 A successful connection confirms authorization/account access. It does not mean that SuperTech AI can place orders. The Worker currently returns `executionEnabled: false`.
 
@@ -45,6 +45,7 @@ CTRADER_GRANTS_TABLE_ID=ctrader_account_grants
 CTRADER_REDIRECT_URI=https://supertechai-independent-api.mikedavid45.workers.dev/api/brokers/ctrader/callback
 BINANCE_SPOT_CREDENTIALS_TABLE_ID=binance_spot_credentials
 BINANCE_FUTURES_CREDENTIALS_TABLE_ID=binance_futures_credentials
+OKX_CREDENTIALS_TABLE_ID=okx_futures_credentials
 DERIV_OAUTH_STATES_TABLE_ID=deriv_oauth_states
 DERIV_GRANTS_TABLE_ID=deriv_account_grants
 ```
@@ -94,11 +95,18 @@ Deriv OAuth access tokens expire; reconnect when the app reports that reauthoriz
 5. The Worker validates the key against Binance's production account endpoint. The app should show the last four key characters and verification time.
 6. Confirm the provider reports a successful connection. Revoke the key at Binance as well as disconnecting it in SuperTech AI when testing is complete.
 
+### OKX Futures (read-only verification only)
+1. In OKX API Management, create a dedicated API key with **Read-only** permission only. Do not enable Trade or Withdraw.
+2. Set IP restrictions where possible. Do not reuse a key with broader permissions.
+3. Enter the API key, secret and passphrase only in the authenticated Appwrite app's OKX card. They are encrypted before storage; the UI clears the fields after a successful connection.
+4. The Worker signs a production `GET /api/v5/account/config` request and rejects any key that has Trade or Withdraw permission.
+5. Confirm the masked key suffix, account UID, account level and verification timestamp. Disconnect locally and revoke the API key in OKX when finished.
+
 ## 5. Test boundaries
 
 - These tests perform OAuth/account/API permission checks only.
 - No test order, market order, pending order, position close, or balance transfer is submitted.
 - Do not enable withdrawals on exchange keys.
 - Do not treat a successful connection as approval to enable automated trading.
-- MT5 and OKX Futures remain unavailable until separate Appwrite-native connection adapters, private credential storage, account verification, and safety tests are implemented.
+- MT5 remains unavailable. OKX connection is read-only and cannot submit orders; use only keys with Read-only permission.
 - A provider reporting unavailable means its required table IDs or secrets are not configured; do not bypass the capability gate.
