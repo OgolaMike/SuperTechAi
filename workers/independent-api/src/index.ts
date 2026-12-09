@@ -238,6 +238,7 @@ type BrokerEnv = Env & {
   BROKER_TOKEN_ENCRYPTION_KEY?: string;
   BINANCE_SPOT_CREDENTIALS_TABLE_ID?: string;
   BINANCE_FUTURES_CREDENTIALS_TABLE_ID?: string;
+  OKX_CREDENTIALS_TABLE_ID?: string;
   DERIV_CLIENT_ID?: string;
   DERIV_REDIRECT_URI?: string;
   DERIV_OAUTH_STATES_TABLE_ID?: string;
@@ -328,6 +329,52 @@ async function binanceSpotAccount(apiKey: string, apiSecret: string): Promise<{ 
   if (data.canTrade !== true) throw new Error("binance_spot_trading_permission_not_enabled");
   if (data.canWithdraw !== false) throw new Error("binance_withdrawal_permission_must_be_disabled");
   return { canTrade: data.canTrade, canWithdraw: data.canWithdraw, accountType: data.accountType };
+}
+async function okxAccount(apiKey: string, apiSecret: string, passphrase: string): Promise<{ uid: string; accountLevel: string; permissions: string[] }> {
+  const timestamp = new Date().toISOString();
+  const requestPath = "/api/v5/account/config";
+  const prehash = timestamp + "GET" + requestPath;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = b64(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(prehash))));
+  const response = await fetch("https://www.okx.com" + requestPath, {
+    method: "GET",
+    headers: {
+      "OK-ACCESS-KEY": apiKey,
+      "OK-ACCESS-SIGN": signature,
+      "OK-ACCESS-TIMESTAMP": timestamp,
+      "OK-ACCESS-PASSPHRASE": passphrase,
+      "Accept": "application/json",
+    },
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({})) as { code?: string; msg?: string; data?: Array<{ uid?: string; acctLv?: string; perm?: string }> };
+  if (!response.ok || payload.code !== "0" || !payload.data?.[0]?.uid) {
+    throw new Error(response.status === 401 || payload.code === "50111" || payload.code === "50113" ? "okx_invalid_api_credentials" : "okx_account_verification_failed");
+  }
+  const permissions = String(payload.data[0].perm || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+  if (!permissions.includes("read")) throw new Error("okx_read_permission_required");
+  if (permissions.includes("trade") || permissions.includes("withdraw")) throw new Error("okx_api_key_must_be_read_only");
+  return { uid: String(payload.data[0].uid), accountLevel: String(payload.data[0].acctLv || "unknown"), permissions };
+}
+async function okxRow(env: BrokerEnv, accountId: string, method: "GET" | "POST" | "PATCH" | "DELETE", data?: Record<string, unknown>) {
+  const tableId = env.OKX_CREDENTIALS_TABLE_ID;
+  if (!tableId || !env.APPWRITE_API_KEY) throw new Error("okx_not_configured");
+  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + tableId + "/rows";
+  const endpoint = base + "/" + encodeURIComponent(accountId);
+  const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
+  if (method === "GET" || method === "DELETE") {
+    const response = await fetch(endpoint, { method, headers, cache: "no-store" });
+    if (response.status === 404) return null;
+    if (!response.ok && response.status !== 204) throw new Error("okx_storage_failed");
+    return response.status === 204 ? null : await response.json() as Record<string, unknown>;
+  }
+  const existing = await fetch(endpoint, { headers, cache: "no-store" });
+  const response = await fetch(existing.ok ? endpoint : base, {
+    method: existing.ok ? "PATCH" : "POST", headers,
+    body: JSON.stringify(existing.ok ? { data, permissions: [] } : { rowId: accountId, data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error("okx_storage_failed");
+  return await response.json() as Record<string, unknown>;
 }
 async function binanceFuturesAccount(apiKey: string, apiSecret: string): Promise<{ canTrade: boolean; canWithdraw: boolean }> {
   const params = new URLSearchParams({ timestamp: String(Date.now()), recvWindow: "5000" });
@@ -1640,17 +1687,73 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/brokers/okx-futures/connect" && request.method === "POST") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const configured = env as BrokerEnv;
+        if (!configured.OKX_CREDENTIALS_TABLE_ID || !configured.BROKER_TOKEN_ENCRYPTION_KEY || !configured.APPWRITE_API_KEY) return json({ error: "okx_not_configured" }, 503, cors);
+        const body = await request.json().catch(() => null) as { apiKey?: string; apiSecret?: string; passphrase?: string } | null;
+        const apiKey = typeof body?.apiKey === "string" ? body.apiKey.trim() : "";
+        const apiSecret = typeof body?.apiSecret === "string" ? body.apiSecret.trim() : "";
+        const passphrase = typeof body?.passphrase === "string" ? body.passphrase : "";
+        if (apiKey.length < 16 || apiKey.length > 128 || apiSecret.length < 16 || apiSecret.length > 256 || passphrase.length < 1 || passphrase.length > 128) return json({ error: "invalid_okx_credentials" }, 400, cors);
+        const verified = await okxAccount(apiKey, apiSecret, passphrase);
+        const [encryptedKey, encryptedSecret, encryptedPassphrase] = await Promise.all([
+          encryptBrokerToken(apiKey, configured.BROKER_TOKEN_ENCRYPTION_KEY),
+          encryptBrokerToken(apiSecret, configured.BROKER_TOKEN_ENCRYPTION_KEY),
+          encryptBrokerToken(passphrase, configured.BROKER_TOKEN_ENCRYPTION_KEY),
+        ]);
+        await okxRow(configured, account.$id, "PATCH", {
+          user_id: account.$id, encrypted_api_key: encryptedKey, encrypted_api_secret: encryptedSecret,
+          encrypted_passphrase: encryptedPassphrase, api_key_last4: apiKey.slice(-4), status: "connected",
+          verified_at: new Date().toISOString(), account_uid: verified.uid, account_level: verified.accountLevel,
+          permissions: verified.permissions.join(","),
+        });
+        return json({ connected: true, provider: "okx_futures", apiKeyLast4: apiKey.slice(-4), accountUid: verified.uid, accountLevel: verified.accountLevel, permissions: verified.permissions, tradingEnabled: false }, 200, cors);
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "okx_connection_failed";
+        const status = code === "okx_not_configured" ? 503 : code.startsWith("invalid_") || code.includes("permission") || code.includes("read_only") ? 400 : 502;
+        return json({ error: code }, status, cors);
+      }
+    }
+
+    if (url.pathname === "/api/brokers/okx-futures/status" && request.method === "GET") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const configured = env as BrokerEnv;
+        const row = await okxRow(configured, account.$id, "GET") as { user_id?: string; api_key_last4?: string; status?: string; verified_at?: string; account_uid?: string; account_level?: string; permissions?: string } | null;
+        if (!row) return json({ connected: false, status: "not_connected", tradingEnabled: false }, 200, cors);
+        if (row.user_id !== account.$id) return json({ error: "okx_ownership_mismatch" }, 403, cors);
+        return json({ connected: row.status === "connected", status: row.status || "unknown", apiKeyLast4: row.api_key_last4 || null, verifiedAt: row.verified_at || null, accountUid: row.account_uid || null, accountLevel: row.account_level || null, permissions: (row.permissions || "").split(",").filter(Boolean), tradingEnabled: false }, 200, cors);
+      } catch (error) { return json({ error: error instanceof Error ? error.message : "okx_status_failed" }, 503, cors); }
+    }
+
+    if (url.pathname === "/api/brokers/okx-futures/disconnect" && request.method === "POST") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const configured = env as BrokerEnv;
+        const row = await okxRow(configured, account.$id, "GET") as { user_id?: string } | null;
+        if (row && row.user_id !== account.$id) return json({ error: "okx_ownership_mismatch" }, 403, cors);
+        await okxRow(configured, account.$id, "DELETE");
+        return json({ disconnected: true, providerKeyRevoked: false, tradingEnabled: false, note: "The encrypted local copy was deleted. Revoke this API key in OKX API Management as well." }, 200, cors);
+      } catch { return json({ error: "okx_disconnect_failed" }, 503, cors); }
+    }
+
     if (url.pathname === "/api/brokers/capabilities" && request.method === "GET") {
       const account = await authenticate(request, env);
       if (!account) return json({ error: "unauthorized" }, 401, cors);
       const configured = env as BrokerEnv;
-      const [ctraderStatesReady, ctraderGrantsReady, spotReady, futuresReady, derivStatesReady, derivGrantsReady] = await Promise.all([
+      const [ctraderStatesReady, ctraderGrantsReady, spotReady, futuresReady, derivStatesReady, derivGrantsReady, okxReady] = await Promise.all([
         brokerTableReady(configured, configured.CTRADER_OAUTH_STATES_TABLE_ID),
         brokerTableReady(configured, configured.CTRADER_GRANTS_TABLE_ID),
         brokerTableReady(configured, configured.BINANCE_SPOT_CREDENTIALS_TABLE_ID),
         brokerTableReady(configured, configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID),
         brokerTableReady(configured, configured.DERIV_OAUTH_STATES_TABLE_ID),
         brokerTableReady(configured, configured.DERIV_GRANTS_TABLE_ID),
+        brokerTableReady(configured, configured.OKX_CREDENTIALS_TABLE_ID),
       ]);
       return json({
         providers: {
@@ -1659,7 +1762,7 @@ export default {
           binance_spot: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && spotReady),
           deriv_options: Boolean(configured.DERIV_CLIENT_ID && configured.DERIV_REDIRECT_URI && configured.BROKER_TOKEN_ENCRYPTION_KEY && derivStatesReady && derivGrantsReady),
           binance_futures: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && futuresReady),
-          okx_futures: false,
+          okx_futures: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && okxReady),
         },
         executionEnabled: false,
         note: "A provider is available only when its Appwrite tables are reachable and its required server configuration is present. Account connection does not enable order execution.",
