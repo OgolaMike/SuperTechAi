@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { BrandAssembly } from '@/components/BrandAssembly';
+import { useCallback, useEffect, useState } from 'react';
+import { BrandIntro } from '@/components/BrandIntro';
 import { MaintenanceScreen } from '@/components/MaintenanceScreen';
 import { Loader2, WifiOff } from 'lucide-react';
 import { AuthScreen } from '@/components/AuthScreen';
@@ -17,6 +17,8 @@ export function AuthGate() {
   const [networkState, setNetworkState] = useState<NetworkState>('checking');
   const [networkError, setNetworkError] = useState('');
   const [networkRetry, setNetworkRetry] = useState(0);
+  const [introComplete, setIntroComplete] = useState(false);
+  const completeIntro = useCallback(() => setIntroComplete(true), []);
 
   useEffect(() => {
     if (!session || !isApproved || isAdmin) {
@@ -64,7 +66,8 @@ export function AuthGate() {
     return () => window.removeEventListener('supertech-independent-signout', handler);
   }, []);
 
-  if (!ready) return <main className="startup-screen flex min-h-screen flex-col items-center justify-center bg-canvas px-5 text-ink"><BrandAssembly size="large" /><p className="mt-8 text-xs font-semibold uppercase tracking-[.28em] text-accent">Be part of the AI revolution</p><p className="mt-3 text-sm text-ink-2">Preparing your SuperTech Ai experience…</p></main>;
+  if (!introComplete) return <BrandIntro onComplete={completeIntro} />;
+  if (!ready) return <main className="startup-screen flex min-h-screen flex-col items-center justify-center bg-canvas px-5 text-ink"><p className="text-xs font-semibold uppercase tracking-[.28em] text-accent">Be part of the AI revolution</p><p className="mt-3 text-sm text-ink-2">Preparing your SuperTech Ai experience…</p></main>;
   if (maintenance) return <MaintenanceScreen onRetry={() => window.dispatchEvent(new Event('appwrite-auth-changed'))} />;
   if (isPasswordRecovery) return <AuthScreen recoveryMode />;
   if (isEmailConfirmed) return <AuthScreen confirmationMode />;
