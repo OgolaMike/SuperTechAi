@@ -3,6 +3,7 @@ import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol, type
 import { BinanceStream, BinanceTradeStream, fetchBinanceCandles, fetchBinanceRecentTrades, loadBinanceAssets } from '@/lib/binance';
 import {
   TIMEFRAMES,
+  ULTRA_FAST_CHART_TIMEFRAMES,
   CHART_ONLY_TIMEFRAMES,
   NATIVE_TIMEFRAME_GRANULARITIES,
   aggregateHourlyCandles,
@@ -57,7 +58,8 @@ function toAsset(symbol: DerivSymbol): Asset {
 }
 
 function timeframeFor(granularity: number): Timeframe | undefined {
-  return TIMEFRAMES.find((timeframe) => timeframe.granularity === granularity);
+  return TIMEFRAMES.find((timeframe) => timeframe.granularity === granularity)
+    ?? ULTRA_FAST_CHART_TIMEFRAMES.find((timeframe) => timeframe.granularity === granularity);
 }
 
 function latestConfirmedEpoch(candles: Candle[], granularity: number, nowEpoch: number): number | null {
@@ -261,9 +263,10 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         const next = { ...current };
         for (const timeframe of CHART_ONLY_TIMEFRAMES) {
           const candles = updates[timeframe.granularity];
-          next[timeframe.granularity] = timeframe.granularity <= 5
-            ? { ...emptyTfState(timeframe), candles, chartCandles: candles }
-            : { ...computeTfState(timeframe, candles, Math.floor(Date.now() / 1000)), chartCandles: candles };
+          next[timeframe.granularity] = {
+            ...computeTfState(timeframe, candles, Math.floor(Date.now() / 1000)),
+            chartCandles: candles,
+          };
         }
         return { ...previous, [symbol]: next };
       });
@@ -289,7 +292,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         candlesRef.current[symbol][granularity] = next;
         const confirmedEpoch = latestConfirmedEpoch(next, granularity, Math.floor(Date.now() / 1000));
         const computeKey = `${symbol}:${granularity}`;
-        if (granularity > 5 && confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
+        if (confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
           computedConfirmedRef.current[computeKey] = confirmedEpoch;
           recompute(symbol, granularity);
         }
