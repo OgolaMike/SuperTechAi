@@ -261,7 +261,8 @@ export async function handleReferralRequest(request: Request, env: Env, account:
         }
         return {
           memberId: row.user_id,
-          name: displayName.slice(0, 80) || (row.user_id === env.GENESIS_ACCOUNT_ID ? "Company account" : row.role === "owner" ? "Team owner" : "Member"),
+          name: displayName.slice(0, 80) || (row.user_id === env.GENESIS_ACCOUNT_ID ? "SuperTech AI Company" : row.email || row.user_id),
+          email: row.email,
           sponsorId: row.sponsor_user_id,
           role: row.role,
           joinedAt: row.created_at,
