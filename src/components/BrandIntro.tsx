@@ -13,7 +13,7 @@ export function BrandIntro({ onComplete }: Props) {
       return;
     }
 
-    const finishTimer = window.setTimeout(onComplete, 26_000);
+    const finishTimer = window.setTimeout(onComplete, 9_500);
     let queued = false;
     let voiceTimer = 0;
 
@@ -39,7 +39,7 @@ export function BrandIntro({ onComplete }: Props) {
       } else {
         utterance.lang = 'en-GB';
       }
-      utterance.rate = 1.68;
+      utterance.rate = 0.72;
       utterance.pitch = 1;
       utterance.volume = 1;
       utterance.onstart = () => { speechStarted.current = true; queued = false; };
