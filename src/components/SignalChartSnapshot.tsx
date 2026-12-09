@@ -206,19 +206,24 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   }
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
-  const values = data.flatMap((candle, index) => [
+  // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
+  // Trade levels and break/retest zones remain at their true prices, but distant levels
+  // must not compress the candles and Bollinger envelope into a narrow strip.
+  const visiblePriceValues = data.flatMap((candle, index) => [
     candle.high,
     candle.low,
     stats[index]?.upper3 ?? candle.high,
     stats[index]?.lower3 ?? candle.low,
   ]);
-  values.push(chartLivePrice);
-  if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
-  breakRetestZones.forEach((zone) => values.push(zone.zoneLow, zone.zoneHigh));
+  visiblePriceValues.push(chartLivePrice);
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
+  const rawMin = Math.min(...visiblePriceValues);
+  const rawMax = Math.max(...visiblePriceValues);
+  const rawRange = Math.max(rawMax - rawMin, Math.abs(rawMax) * 0.00001, 0.000001);
+  const verticalPadding = rawRange * 0.09;
+  const min = rawMin - verticalPadding;
+  const max = rawMax + verticalPadding;
+  const range = max - min;
   const plotW = (WIDTH - PAD.left - PAD.right) * zoom;
   const svgWidth = PAD.left + plotW + PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
