@@ -244,6 +244,11 @@ type BrokerEnv = Env & {
   DERIV_GRANTS_TABLE_ID?: string;
 };
 
+function allowedBrokerRedirectOrigin(env: BrokerEnv, candidate: string): string {
+  const allowed = env.ALLOWED_ORIGIN.split(",").map(value => value.trim()).filter(Boolean);
+  return candidate && allowed.includes(candidate) ? candidate : (allowed[0] || "");
+}
+
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromB64 = (value: string) => Uint8Array.from(atob(value), (ch) => ch.charCodeAt(0));
 const sha256 = async (value: string) => {
@@ -382,10 +387,12 @@ async function derivRow(env: BrokerEnv, tableId: string, rowId: string, method: 
   if (!response.ok) throw new Error("deriv_storage_failed");
   return await response.json() as Record<string, unknown>;
 }
-async function startDerivOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string) {
+async function startDerivOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string, requestOrigin: string) {
   const { DERIV_CLIENT_ID, DERIV_REDIRECT_URI, DERIV_OAUTH_STATES_TABLE_ID, BROKER_TOKEN_ENCRYPTION_KEY } = env;
   if (!DERIV_CLIENT_ID || !DERIV_REDIRECT_URI || !DERIV_OAUTH_STATES_TABLE_ID || !BROKER_TOKEN_ENCRYPTION_KEY || !env.APPWRITE_API_KEY) throw new Error("deriv_oauth_not_configured");
   const safePath = redirectPath.startsWith("/") && !redirectPath.startsWith("//") ? redirectPath : "/";
+  const redirectOrigin = allowedBrokerRedirectOrigin(env, requestOrigin);
+  if (!redirectOrigin) throw new Error("broker_redirect_origin_not_configured");
   const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(64)));
   const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
@@ -394,7 +401,7 @@ async function startDerivOAuth(env: BrokerEnv, account: AppwriteAccount, redirec
   await derivRow(env, DERIV_OAUTH_STATES_TABLE_ID, stateId, "POST", {
     state_hash: await sha256(state), user_id: account.$id,
     encrypted_code_verifier: await encryptBrokerToken(verifier, BROKER_TOKEN_ENCRYPTION_KEY),
-    redirect_path: safePath, expires_at: expiresAt,
+    redirect_path: safePath, redirect_origin: redirectOrigin, expires_at: expiresAt,
   });
   const authorize = new URL("https://auth.deriv.com/oauth2/auth");
   authorize.search = new URLSearchParams({
@@ -416,7 +423,7 @@ async function handleDerivCallback(request: Request, env: BrokerEnv): Promise<Re
   queryUrl.searchParams.set("queries[]", JSON.stringify({ method: "equal", column: "state_hash", values: [await sha256(state)] }));
   const lookup = await fetch(queryUrl, { headers: { "X-Appwrite-Project": configured.APPWRITE_PROJECT_ID, "X-Appwrite-Key": configured.APPWRITE_API_KEY } });
   if (!lookup.ok) return json({ error: "deriv_state_lookup_failed" }, 503);
-  const found = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; encrypted_code_verifier: string; redirect_path?: string; expires_at: string }> };
+  const found = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; encrypted_code_verifier: string; redirect_path?: string; redirect_origin?: string; expires_at: string }> };
   const row = found.rows?.[0];
   if (!row || Date.parse(row.expires_at) <= Date.now()) return json({ error: "deriv_oauth_state_expired_or_used" }, 400);
   await derivRow(configured, DERIV_OAUTH_STATES_TABLE_ID, row.$id, "DELETE");
@@ -441,16 +448,20 @@ async function handleDerivCallback(request: Request, env: BrokerEnv): Promise<Re
     accounts_json: JSON.stringify(accounts), selected_account_id: "", status: "connected",
   });
   const safePath = row.redirect_path?.startsWith("/") && !row.redirect_path.startsWith("//") ? row.redirect_path : "/";
-  const destination = new URL(safePath, configured.ALLOWED_ORIGIN);
+  const redirectOrigin = allowedBrokerRedirectOrigin(configured, row.redirect_origin || "");
+  if (!redirectOrigin) return json({ error: "broker_redirect_origin_not_configured" }, 503);
+  const destination = new URL(safePath, redirectOrigin);
   destination.searchParams.set("deriv", "connected");
   return Response.redirect(destination.toString(), 302);
 }
-async function startCTraderOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string) {
+async function startCTraderOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string, requestOrigin: string) {
   const { CTRADER_CLIENT_ID, CTRADER_REDIRECT_URI, CTRADER_OAUTH_STATES_TABLE_ID } = env;
   if (!CTRADER_CLIENT_ID || !CTRADER_REDIRECT_URI || !CTRADER_OAUTH_STATES_TABLE_ID) {
     throw new Error("ctrader_oauth_not_configured");
   }
   const safePath = redirectPath.startsWith("/") && !redirectPath.startsWith("//") ? redirectPath : "/";
+  const redirectOrigin = allowedBrokerRedirectOrigin(env, requestOrigin);
+  if (!redirectOrigin) throw new Error("broker_redirect_origin_not_configured");
   const state = `${crypto.randomUUID()}.${crypto.randomUUID()}`;
   const stateId = crypto.randomUUID().replace(/-/g, "");
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
@@ -460,7 +471,7 @@ async function startCTraderOAuth(env: BrokerEnv, account: AppwriteAccount, redir
     headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" },
     body: JSON.stringify({
       rowId: stateId,
-      data: { state_hash: await sha256(state), user_id: account.$id, redirect_path: safePath, expires_at: expiresAt, consumed_at: "" },
+      data: { state_hash: await sha256(state), user_id: account.$id, redirect_path: safePath, redirect_origin: redirectOrigin, expires_at: expiresAt, consumed_at: "" },
     }),
   });
   if (!response.ok) throw new Error("ctrader_oauth_state_create_failed");
@@ -483,7 +494,7 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
   queryUrl.searchParams.set("queries[]", JSON.stringify({ method: "equal", column: "state_hash", values: [stateHash] }));
   const lookup = await fetch(queryUrl, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } });
   if (!lookup.ok) return json({ error: "oauth_state_lookup_failed" }, 503);
-  const payload = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; redirect_path?: string; expires_at: string; consumed_at?: string }> };
+  const payload = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; redirect_path?: string; redirect_origin?: string; expires_at: string; consumed_at?: string }> };
   const row = payload.rows?.[0];
   if (!row || row.consumed_at || Date.parse(row.expires_at) <= Date.now()) return json({ error: "oauth_state_expired_or_used" }, 400);
   try {
@@ -515,7 +526,9 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
   });
   if (!save.ok) return json({ error: "ctrader_secure_grant_storage_failed" }, 503);
   const safePath = row.redirect_path?.startsWith("/") && !row.redirect_path.startsWith("//") ? row.redirect_path : "/";
-  const destination = new URL(safePath, env.ALLOWED_ORIGIN);
+  const redirectOrigin = allowedBrokerRedirectOrigin(env, row.redirect_origin || "");
+  if (!redirectOrigin) return json({ error: "broker_redirect_origin_not_configured" }, 503);
+  const destination = new URL(safePath, redirectOrigin);
   destination.searchParams.set("ctrader", "connected");
   return Response.redirect(destination.toString(), 302);
 }
@@ -1337,7 +1350,7 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "unauthorized" }, 401, cors);
         const body = await request.json().catch(() => ({})) as { redirectPath?: string };
-        const result = await startDerivOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/");
+        const result = await startDerivOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/", request.headers.get("origin") || "");
         return json(result, 200, cors);
       } catch (error) {
         const message = error instanceof Error ? error.message : "deriv_connect_failed";
@@ -1448,7 +1461,7 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "unauthorized" }, 401, cors);
         const body = await request.json().catch(() => ({})) as { redirectPath?: string };
-        const result = await startCTraderOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/");
+        const result = await startCTraderOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/", request.headers.get("origin") || "");
         return json(result, 200, cors);
       } catch (error) {
         const message = error instanceof Error ? error.message : "ctrader_connect_failed";
