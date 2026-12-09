@@ -1,5 +1,5 @@
 import { BrandAssembly } from '@/components/BrandAssembly';
-import { Activity, Radio, TrendingDown, TrendingUp } from 'lucide-react';
+import { Activity, Radio, TrendingDown, TrendingUp, Volume2 } from 'lucide-react';
 import type { ConnectionStatus } from '@/lib/deriv';
 import { formatDateTime } from '@/lib/sma';
 
@@ -38,11 +38,69 @@ export function StatusBar({ status, detail, lastTick, monitoredCount, saveError 
   );
 }
 
+function playBrandIntro() {
+  if (typeof window === 'undefined') return;
+
+  // A short, original rising electronic signature. Audio is started only after a tap,
+  // so mobile browsers do not block it as unsolicited autoplay.
+  try {
+    const AudioContextClass = window.AudioContext;
+    if (AudioContextClass) {
+      const context = new AudioContextClass();
+      void context.resume().then(() => {
+        const now = context.currentTime;
+        [392, 523.25, 783.99].forEach((frequency, index) => {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.type = 'sine';
+          oscillator.frequency.setValueAtTime(frequency, now + index * 0.13);
+          gain.gain.setValueAtTime(0.0001, now + index * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + index * 0.13 + 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.13 + 0.48);
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          oscillator.start(now + index * 0.13);
+          oscillator.stop(now + index * 0.13 + 0.5);
+        });
+        window.setTimeout(() => { void context.close(); }, 1200);
+      }).catch(() => undefined);
+    }
+  } catch {
+    // Speech remains available if Web Audio is unsupported.
+  }
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const spoken = new SpeechSynthesisUtterance('SuperTech. A. I. Be part of the A. I. revolution.');
+    const voices = window.speechSynthesis.getVoices();
+    spoken.voice = voices.find((voice) => voice.lang.toLowerCase() === 'en-ke')
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith('en-gb'))
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith('en-us'))
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith('en'))
+      ?? null;
+    spoken.rate = 0.84;
+    spoken.pitch = 0.96;
+    spoken.volume = 1;
+    window.speechSynthesis.speak(spoken);
+  }
+}
+
 export function HeaderBrand() {
   return (
-    <a href="/" aria-label="SuperTechAi home" className="inline-flex min-w-0 items-center">
-      <BrandAssembly size="small" label="SuperTechAi official gold and electric-blue lightning logo" />
-    </a>
+    <div className="inline-flex min-w-0 items-center gap-2">
+      <a href="/" aria-label="SuperTechAi home" className="inline-flex min-w-0 items-center">
+        <BrandAssembly size="small" label="SuperTechAi official gold and electric-blue lightning logo" />
+      </a>
+      <button
+        type="button"
+        onClick={playBrandIntro}
+        title="Hear the SuperTech AI signature"
+        aria-label="Play SuperTech AI intro sound and spoken tagline"
+        className="brand-intro-sound inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/10 text-accent shadow-[0_0_18px_rgba(34,230,255,.14)] hover:bg-accent/20"
+      >
+        <Volume2 className="h-4 w-4" />
+      </button>
+    </div>
   );
 }
 

@@ -1021,52 +1021,29 @@ body, #root { touch-action: pan-y pinch-zoom; }
 }
 
 
-/* Animate logo component reveals with CSS backgrounds; avoids external SVG image loading restrictions. */
-.brand-assembly__layer {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background-image: url("/supertechai-logo.png?v=brand-layers-20261209");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 100% 100%;
-  opacity: 0;
-  transform-origin: center;
-  animation: brand-layer-arrive 4.05s cubic-bezier(.18,.82,.22,1) both;
-  will-change: opacity, transform, filter;
+
+/* One-piece official artwork: cinematic, slower-than-before entrance with no sliced duplicates. */
+.brand-assembly__artwork {
+  animation: brand-cinematic-arrive 25.2s cubic-bezier(.16,.84,.22,1) both;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity, filter;
 }
-.brand-assembly__layer--ribbons {
-  clip-path: polygon(29% 0, 89% 0, 100% 25%, 86% 47%, 72% 64%, 54% 79%, 31% 82%, 12% 72%, 9% 59%, 19% 45%, 34% 34%, 29% 20%);
-  animation-delay: .15s;
+@keyframes brand-cinematic-arrive {
+  0% { opacity: 0; transform: perspective(700px) translate3d(0,22px,-90px) scale(.66) rotateY(-18deg); filter: blur(12px) brightness(2.2) saturate(1.8); }
+  18% { opacity: .35; filter: blur(7px) brightness(1.9) saturate(1.7); }
+  42% { opacity: 1; transform: perspective(700px) translate3d(0,-5px,0) scale(1.08) rotateY(7deg); filter: blur(0) brightness(1.5) saturate(1.35) drop-shadow(0 0 22px rgb(var(--accent) / .72)); }
+  62% { transform: perspective(700px) translate3d(0,0,0) scale(.985) rotateY(-3deg); filter: brightness(1.18) drop-shadow(0 0 18px rgb(var(--warn) / .65)); }
+  78% { transform: perspective(700px) translate3d(0,0,0) scale(1.025) rotateY(1deg); filter: brightness(1.12) drop-shadow(0 0 24px rgb(var(--accent) / .42)); }
+  100% { opacity: 1; transform: perspective(700px) translate3d(0,0,0) scale(1) rotateY(0); filter: none; }
 }
-.brand-assembly__layer--candles {
-  clip-path: polygon(53% 0, 100% 0, 100% 72%, 86% 72%, 86% 58%, 78% 58%, 78% 43%, 69% 43%, 69% 28%, 60% 28%);
-  animation-delay: .55s;
+.brand-assembly { animation: brand-stage-glow 25.2s ease-out both; }
+@keyframes brand-stage-glow {
+  0%, 22% { filter: drop-shadow(0 0 0 rgb(var(--accent) / 0)); }
+  48% { filter: drop-shadow(0 0 24px rgb(var(--accent) / .5)) drop-shadow(0 0 42px rgb(var(--warn) / .28)); }
+  72%, 100% { filter: drop-shadow(0 0 15px rgb(var(--accent) / .2)) drop-shadow(0 0 26px rgb(var(--warn) / .12)); }
 }
-.brand-assembly__layer--coins {
-  clip-path: polygon(41% 60%, 82% 60%, 82% 79%, 41% 79%);
-  animation-delay: .95s;
-}
-.brand-assembly__layer--lightning {
-  clip-path: polygon(67% 10%, 53% 35%, 66% 33%, 35% 68%, 51% 40%, 38% 43%);
-  animation-name: brand-bolt-arrive;
-  animation-delay: 1.35s;
-}
-.brand-assembly__layer--wordmark {
-  clip-path: polygon(0 80%, 100% 80%, 100% 100%, 0 100%);
-  animation-delay: 1.75s;
-}
-@keyframes brand-layer-arrive {
-  0% { opacity: 0; transform: translateY(10px) scale(.985); filter: brightness(1.35) blur(1px); }
-  65% { opacity: .9; filter: brightness(1.08) blur(0); }
-  100% { opacity: .72; transform: none; filter: none; }
-}
-@keyframes brand-bolt-arrive {
-  0% { opacity: 0; transform: scale(.88); filter: brightness(1.45) drop-shadow(0 0 8px #00cfff); }
-  65% { opacity: .9; filter: brightness(1.12) drop-shadow(0 0 5px #00cfff); }
-  100% { opacity: .72; transform: none; filter: drop-shadow(0 0 2px #00cfff); }
-}
+.brand-intro-sound { -webkit-tap-highlight-color: transparent; }
+.brand-intro-sound:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
-  .brand-assembly__layer { animation: none !important; opacity: .72 !important; transform: none !important; filter: none !important; }
+  .brand-assembly, .brand-assembly__artwork { animation: none !important; filter: none !important; opacity: 1 !important; transform: none !important; }
 }
