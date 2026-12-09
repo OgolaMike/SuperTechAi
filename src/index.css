@@ -1024,7 +1024,7 @@ body, #root { touch-action: pan-y pinch-zoom; }
 
 /* One-piece official artwork: cinematic, slower-than-before entrance with no sliced duplicates. */
 .brand-assembly__artwork {
-  animation: brand-cinematic-arrive 8.4s cubic-bezier(.16,.84,.22,1) both;
+  animation: brand-cinematic-arrive 25.2s cubic-bezier(.16,.84,.22,1) both;
   transform-origin: 50% 50%;
   will-change: transform, opacity, filter;
 }
@@ -1036,7 +1036,7 @@ body, #root { touch-action: pan-y pinch-zoom; }
   78% { transform: perspective(700px) translate3d(0,0,0) scale(1.025) rotateY(1deg); filter: brightness(1.12) drop-shadow(0 0 24px rgb(var(--accent) / .42)); }
   100% { opacity: 1; transform: perspective(700px) translate3d(0,0,0) scale(1) rotateY(0); filter: none; }
 }
-.brand-assembly { animation: brand-stage-glow 8.4s ease-out both; }
+.brand-assembly { animation: brand-stage-glow 25.2s ease-out both; }
 @keyframes brand-stage-glow {
   0%, 22% { filter: drop-shadow(0 0 0 rgb(var(--accent) / 0)); }
   48% { filter: drop-shadow(0 0 24px rgb(var(--accent) / .5)) drop-shadow(0 0 42px rgb(var(--warn) / .28)); }
