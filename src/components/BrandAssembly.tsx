@@ -5,7 +5,7 @@ export function BrandAssembly({ size = 'small', label = 'SuperTech Ai' }: Props)
     <div className={`brand-assembly brand-assembly--${size}`} role="img" aria-label={label}>
       <img
         className="brand-assembly__artwork"
-        src="/supertechai-logo-layers.svg?v=ecddfe1"
+        src="/supertechai-logo.png?v=restore-20261209"
         alt=""
         aria-hidden="true"
         draggable={false}
