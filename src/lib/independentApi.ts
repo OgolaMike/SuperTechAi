@@ -259,7 +259,7 @@ export type MemberNetwork = {
   teamOwnerId: string;
   directCount: number;
   teamCount: number;
-  members: Array<{ memberId: string; name: string; sponsorId: string; role: string; joinedAt: string }>;
+  members: Array<{ memberId: string; name: string; email: string; sponsorId: string; role: string; joinedAt: string }>;
 };
 export function getMemberReferralProfile(): Promise<MemberReferralProfile> {
   return authenticatedRequest('/api/referrals/me');
