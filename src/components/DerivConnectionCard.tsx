@@ -17,7 +17,7 @@ const EMPTY: DerivConnectionStatus = {
   tradingEnabled: false,
 };
 
-export function DerivConnectionCard() {
+export function DerivConnectionCard({ enabled }: { enabled: boolean }) {
   const [status, setStatus] = useState<DerivConnectionStatus>(EMPTY);
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -114,8 +114,8 @@ export function DerivConnectionCard() {
               <Unplug className="mr-1 inline h-3.5 w-3.5" />Disconnect
             </button>
           ) : (
-            <button type="button" onClick={() => void connect()} disabled={busy} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-              <Link2 className="mr-1 inline h-4 w-4" />{busy ? 'Please wait…' : 'Connect Deriv'}
+            <button type="button" onClick={() => void connect()} disabled={busy || !enabled} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+              <Link2 className="mr-1 inline h-4 w-4" />{!enabled ? 'Deriv setup required' : busy ? 'Please wait…' : 'Connect Deriv'}
             </button>
           )}
         </div>
