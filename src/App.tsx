@@ -18,7 +18,12 @@ import { BubbleHistory } from '@/components/BubbleHistory';
 import { AmbientBackground } from '@/components/AmbientBackground';
 const DashboardView = lazy(() => import('@/components/DashboardView').then((module) => ({ default: module.DashboardView })));
 const NotificationSettings = lazy(() => import('@/components/NotificationSettings').then((module) => ({ default: module.NotificationSettings })));
-const IndependentBrokerConnections = lazy(() => import('@/components/IndependentBrokerConnections').then((module) => ({ default: module.IndependentBrokerConnections })));
+const Mt5AutoTrading = lazy(() => import('@/components/Mt5AutoTrading').then((module) => ({ default: module.Mt5AutoTrading })));
+const AutomationConnections = lazy(() => import('@/components/AutomationConnections').then((module) => ({ default: module.AutomationConnections })));
+const CTraderAutoTrading = lazy(() => import('@/components/CTraderAutoTrading').then((module) => ({ default: module.CTraderAutoTrading })));
+const BinanceSpotAutomation = lazy(() => import('@/components/BinanceSpotAutomation').then((module) => ({ default: module.BinanceSpotAutomation })));
+const BinanceFuturesAutomation = lazy(() => import('@/components/BinanceFuturesAutomation').then((module) => ({ default: module.BinanceFuturesAutomation })));
+const OKXFuturesAutomation = lazy(() => import('@/components/OKXFuturesAutomation').then((module) => ({ default: module.OKXFuturesAutomation })));
 const CryptoMovers = lazy(() => import('@/components/CryptoMovers').then((module) => ({ default: module.CryptoMovers })));
 const DerivMarket = lazy(() => import('@/components/DerivMarket').then((module) => ({ default: module.DerivMarket })));
 const ExchangeMarkets = lazy(() => import('@/components/ExchangeMarkets').then((module) => ({ default: module.ExchangeMarkets })));
@@ -295,7 +300,11 @@ function App() {
           </section>
         )}
 
-        {['connections', 'mt5', 'ctrader', 'binance', 'okx'].includes(view) && <IndependentBrokerConnections />}
+        {view === 'connections' && <AutomationConnections onOpen={setView} />}
+        {view === 'mt5' && <Mt5AutoTrading />}
+        {view === 'ctrader' && <CTraderAutoTrading />}
+        {view === 'binance' && <div className="space-y-8"><BinanceSpotAutomation /><div className="border-t border-line/15 pt-8"><BinanceFuturesAutomation /></div></div>}
+        {view === 'okx' && <OKXFuturesAutomation />}
         {view === 'orders' && <PendingOrdersPanel assets={assets} states={states} prices={prices} aiModel={aiModel} nowEpoch={now} loaded={loaded} onOpenDashboard={openSignalChart} />}
         {view === 'crypto' && <CryptoMovers aiModel={aiModel} />}
         {view === 'exchange-markets' && <ExchangeMarkets aiModel={aiModel} onNavigate={setView} />}
