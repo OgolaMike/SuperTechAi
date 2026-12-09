@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 629 728" role="img" aria-labelledby="title desc">
+  <title id="title">SuperTech Ai — separated logo artwork</title>
+  <desc id="desc">The original artwork is preserved as independently clipped transparent layers: orbital ribbons, electric lightning, rising candlesticks, gold coins, and wordmark.</desc>
+  <defs>
+    <clipPath id="lightning"><path d="M423 86 335 253 417 236 218 488 320 289 239 307Z"/></clipPath>
+    <clipPath id="ribbons"><path d="M278 0H558V190L510 220 482 267 448 295 411 327 381 372 348 424 311 478 269 530 214 567 143 575 78 546 60 500 71 452 108 411 148 378 183 348 209 316 225 283 204 248 181 213 182 171 207 124 250 86 302 55 357 30 415 12 478 0Z M0 474 34 425 83 387 137 357 183 326 216 293 228 265 246 253 272 270 263 313 231 359 186 405 143 449 118 495 124 530 160 551 209 550 251 534 292 509 323 474 355 428 386 380 419 335 450 300 486 273 520 248 557 217 596 194 629 188V594H0Z"/></clipPath>
+    <clipPath id="candles"><path d="M321 520 629 520V80H584V150H558V188H531V231H507V265H482V296H456V323H430V350H405V379H380V409H355V443H332V478Z"/></clipPath>
+    <clipPath id="coins"><path d="M260 445H514V562H260Z"/></clipPath>
+    <clipPath id="wordmark"><path d="M0 584H629V728H0Z"/></clipPath>
+  </defs>
+  <g class="logo-layer logo-layer--ribbons"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#ribbons)"/></g>
+  <g class="logo-layer logo-layer--candles"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#candles)"/></g>
+  <g class="logo-layer logo-layer--coins"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#coins)"/></g>
+  <g class="logo-layer logo-layer--lightning"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#lightning)"/></g>
+  <g class="logo-layer logo-layer--wordmark"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#wordmark)"/></g>
+</svg>
