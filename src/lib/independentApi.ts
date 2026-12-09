@@ -59,6 +59,22 @@ export function updateIndependentProfile(displayName: string): Promise<Independe
   });
 }
 
+export type BrokerCapabilities = {
+  providers: {
+    ctrader: boolean;
+    mt5: boolean;
+    binance_spot: boolean;
+    deriv_options: boolean;
+    binance_futures: boolean;
+    okx_futures: boolean;
+  };
+  executionEnabled: boolean;
+  note: string;
+};
+export function getBrokerCapabilities(): Promise<BrokerCapabilities> {
+  return authenticatedRequest<BrokerCapabilities>('/api/brokers/capabilities');
+}
+
 export type CTraderAccount = {
   accountId: string;
   isLive: boolean;
