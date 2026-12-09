@@ -51,9 +51,12 @@ jobs:
         run: npm run check:independent
       - name: Verify independent Worker configuration
         run: npm run check:independent-worker
-      - name: Compile Appwrite Worker and validate Academy provisioning script
+      - name: Compile Appwrite Worker and validate Appwrite provisioning scripts
         run: |
           node --check scripts/provision-appwrite-academy.mjs
+          node --check scripts/provision-appwrite-broker-tables.mjs
+          node --check scripts/provision-deriv-oauth-tables.mjs
+          node --check scripts/check-independent-worker.mjs
           npx --yes wrangler deploy --dry-run --config workers/independent-api/wrangler.toml
       - name: Build production frontend
         run: npm run build
