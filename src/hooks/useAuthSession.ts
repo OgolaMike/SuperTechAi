@@ -84,8 +84,9 @@ export function useAuthSession(): AuthState {
         await appwriteAccount.completeEmailVerification(userId, secret);
         setState({ ...emptyState, ready: true, isEmailConfirmed: true });
       } catch (error) {
+        const maintenance = isTemporaryServiceFailure(error);
         const detail = error instanceof Error ? error.message : 'Unknown Appwrite verification error';
-        setState({ ...emptyState, ready: true, accessError: true, accessErrorMessage: `Appwrite could not confirm this email: ${detail}` });
+        setState({ ...emptyState, ready: true, maintenance, accessError: !maintenance, accessErrorMessage: maintenance ? null : `Appwrite could not confirm this email: ${detail}` });
       }
       return;
     }
