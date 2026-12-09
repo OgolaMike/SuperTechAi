@@ -211,6 +211,24 @@ async function profileRequest(
 }
 
 
+async function brokerTableReady(env: BrokerEnv, tableId?: string): Promise<boolean> {
+  if (!tableId || !env.APPWRITE_API_KEY) return false;
+  const endpoint = new URL(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${encodeURIComponent(tableId)}/rows`);
+  endpoint.searchParams.set("queries[]", JSON.stringify({ method: "limit", values: [1] }));
+  try {
+    const response = await fetch(endpoint, {
+      headers: {
+        "X-Appwrite-Project": env.APPWRITE_PROJECT_ID,
+        "X-Appwrite-Key": env.APPWRITE_API_KEY,
+      },
+      cache: "no-store",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 type BrokerEnv = Env & {
   CTRADER_OAUTH_STATES_TABLE_ID?: string;
   CTRADER_GRANTS_TABLE_ID?: string;
@@ -1613,13 +1631,25 @@ export default {
       const account = await authenticate(request, env);
       if (!account) return json({ error: "unauthorized" }, 401, cors);
       const configured = env as BrokerEnv;
+      const [ctraderStatesReady, ctraderGrantsReady, spotReady, futuresReady, derivStatesReady, derivGrantsReady] = await Promise.all([
+        brokerTableReady(configured, configured.CTRADER_OAUTH_STATES_TABLE_ID),
+        brokerTableReady(configured, configured.CTRADER_GRANTS_TABLE_ID),
+        brokerTableReady(configured, configured.BINANCE_SPOT_CREDENTIALS_TABLE_ID),
+        brokerTableReady(configured, configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID),
+        brokerTableReady(configured, configured.DERIV_OAUTH_STATES_TABLE_ID),
+        brokerTableReady(configured, configured.DERIV_GRANTS_TABLE_ID),
+      ]);
       return json({
         providers: {
-          ctrader: Boolean(configured.CTRADER_CLIENT_ID && configured.CTRADER_CLIENT_SECRET && configured.CTRADER_REDIRECT_URI && configured.CTRADER_OAUTH_STATES_TABLE_ID && configured.CTRADER_GRANTS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY),
-          mt5: false, binance_spot: Boolean(configured.BINANCE_SPOT_CREDENTIALS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY && configured.APPWRITE_API_KEY), deriv_options: Boolean(configured.DERIV_CLIENT_ID && configured.DERIV_REDIRECT_URI && configured.DERIV_OAUTH_STATES_TABLE_ID && configured.DERIV_GRANTS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY && configured.APPWRITE_API_KEY), binance_futures: Boolean(configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY && configured.APPWRITE_API_KEY), okx_futures: false,
+          ctrader: Boolean(configured.CTRADER_CLIENT_ID && configured.CTRADER_CLIENT_SECRET && configured.CTRADER_REDIRECT_URI && configured.BROKER_TOKEN_ENCRYPTION_KEY && ctraderStatesReady && ctraderGrantsReady),
+          mt5: false,
+          binance_spot: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && spotReady),
+          deriv_options: Boolean(configured.DERIV_CLIENT_ID && configured.DERIV_REDIRECT_URI && configured.BROKER_TOKEN_ENCRYPTION_KEY && derivStatesReady && derivGrantsReady),
+          binance_futures: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && futuresReady),
+          okx_futures: false,
         },
         executionEnabled: false,
-        note: "Provider execution remains disabled until each provider's account, risk, order, and reconciliation tables pass security checks.",
+        note: "A provider is available only when its Appwrite tables are reachable and its required server configuration is present. Account connection does not enable order execution.",
       }, 200, cors);
     }
 
