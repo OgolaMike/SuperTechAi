@@ -842,35 +842,23 @@ body, #root { touch-action: pan-y pinch-zoom; }
   filter: drop-shadow(0 0 16px rgb(var(--accent) / .22));
 }
 .brand-assembly--large { width: 11.5rem; height: 11.5rem; }
-.brand-piece {
-  position: absolute;
-  inset: 0;
-  display: block;
-  overflow: hidden;
-  opacity: 0;
-  animation: brand-piece-arrive 4.05s cubic-bezier(.18,.82,.22,1) forwards;
-}
-.brand-piece img {
+.brand-assembly__artwork {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: 50% 50%;
+  animation: brand-artwork-arrive 4.05s cubic-bezier(.18,.82,.22,1) both;
 }
-.brand-piece--northwest { clip-path: polygon(0 0, 100% 0, 48% 48%, 0 100%); animation-delay: .24s; }
-.brand-piece--northeast { clip-path: polygon(0 0, 100% 0, 100% 100%, 52% 48%); animation-delay: .72s; }
-.brand-piece--southwest { clip-path: polygon(0 0, 48% 48%, 100% 100%, 0 100%); animation-delay: 1.2s; }
-.brand-piece--southeast { clip-path: polygon(52% 48%, 100% 0, 100% 100%); animation-delay: 1.68s; }
-.brand-piece--core { clip-path: polygon(35% 35%, 65% 35%, 65% 65%, 35% 65%); animation-delay: 2.04s; }
-@keyframes brand-piece-arrive {
-  0% { opacity: 0; transform: translate3d(var(--piece-x, 0), var(--piece-y, 0), 0) rotate(var(--piece-rotate, 0deg)) scale(.58); filter: blur(8px) brightness(1.9); }
-  68% { opacity: 1; filter: blur(0) brightness(1.35); }
-  100% { opacity: 1; transform: translate3d(0,0,0) rotate(0) scale(1); filter: blur(0) brightness(1); }
+@keyframes brand-artwork-arrive {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(.82); filter: blur(7px) brightness(1.65); }
+  62% { opacity: 1; filter: blur(0) brightness(1.2); }
+  100% { opacity: 1; transform: translate3d(0,0,0) scale(1); filter: blur(0) brightness(1); }
 }
-.brand-piece--northwest { --piece-x: -34px; --piece-y: -28px; --piece-rotate: -18deg; }
-.brand-piece--northeast { --piece-x: 34px; --piece-y: -28px; --piece-rotate: 18deg; }
-.brand-piece--southwest { --piece-x: -34px; --piece-y: 28px; --piece-rotate: 18deg; }
-.brand-piece--southeast { --piece-x: 34px; --piece-y: 28px; --piece-rotate: -18deg; }
-.brand-piece--core { --piece-x: 0; --piece-y: 0; --piece-rotate: 90deg; }
 .brand-assembly__aura {
   position: absolute;
   inset: -12%;
@@ -934,9 +922,9 @@ body, #root { touch-action: pan-y pinch-zoom; }
 .light .border-white\/10, .light .border-white\/15, .light .border-white\/20 { border-color: rgb(var(--line) / .3) !important; }
 .light .bg-white\/5, .light .bg-white\/10 { background-color: rgb(var(--ink) / .045) !important; }
 @media (prefers-reduced-motion: reduce) {
-  .brand-piece, .brand-assembly__aura, .maintenance-grid, .maintenance-orb,
+  .brand-assembly__artwork, .brand-assembly__aura, .maintenance-grid, .maintenance-orb,
   .maintenance-live-dot, .maintenance-progress span { animation: none !important; }
-  .brand-piece { opacity: 1; transform: none; filter: none; }
+  .brand-assembly__artwork { opacity: 1; transform: none; filter: none; }
 }
 
  
