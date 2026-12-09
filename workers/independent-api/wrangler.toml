@@ -22,6 +22,13 @@ MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID = "membership_payment_orders"
 MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID = "membership_payment_audit"
 DERIV_CLIENT_ID = "354lArYQUnmF00jAhkCu3"
 DERIV_REDIRECT_URI = "https://supertechai-independent-api.mikedavid45.workers.dev/api/brokers/deriv/callback"
+CTRADER_REDIRECT_URI = "https://supertechai-independent-api.mikedavid45.workers.dev/api/brokers/ctrader/callback"
+CTRADER_OAUTH_STATES_TABLE_ID = "ctrader_oauth_states"
+CTRADER_GRANTS_TABLE_ID = "ctrader_account_grants"
+BINANCE_SPOT_CREDENTIALS_TABLE_ID = "binance_spot_credentials"
+BINANCE_FUTURES_CREDENTIALS_TABLE_ID = "binance_futures_credentials"
+DERIV_OAUTH_STATES_TABLE_ID = "deriv_oauth_states"
+DERIV_GRANTS_TABLE_ID = "deriv_account_grants"
 
 # Configure these IDs only after the private financial tables have been provisioned and verified.
 # FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
