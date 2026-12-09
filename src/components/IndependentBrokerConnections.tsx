@@ -18,6 +18,8 @@ import {
   connectBinanceFutures,
   disconnectBinanceFutures,
   getBinanceFuturesConnectionStatus,
+  getBrokerCapabilities,
+  type BrokerCapabilities,
 } from '@/lib/independentApi';
 
 export function IndependentBrokerConnections() {
@@ -35,6 +37,7 @@ export function IndependentBrokerConnections() {
   const [futuresApiKey, setFuturesApiKey] = useState('');
   const [futuresApiSecret, setFuturesApiSecret] = useState('');
   const [showFuturesSecret, setShowFuturesSecret] = useState(false);
+  const [capabilities, setCapabilities] = useState<BrokerCapabilities | null>(null);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -58,6 +61,7 @@ export function IndependentBrokerConnections() {
     void loadStatus();
     void getBinanceSpotConnectionStatus().then(setBinanceStatus).catch(() => setBinanceStatus(null));
     void getBinanceFuturesConnectionStatus().then(setFuturesStatus).catch(() => setFuturesStatus(null));
+    void getBrokerCapabilities().then(setCapabilities).catch(() => setCapabilities(null));
   }, [loadStatus]);
 
   const connect = async () => {
@@ -132,7 +136,8 @@ export function IndependentBrokerConnections() {
     <div>
       <p className="text-xs font-semibold uppercase tracking-[.2em] text-accent">Broker connections</p>
       <h2 className="mt-1 text-2xl font-semibold text-ink">Connect your trading account</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">Use the broker’s official authorization page. SuperTech AI never asks you to paste your broker password or access token.</p>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">Use the broker’s official authorization page or the provider’s dedicated API-key flow. SuperTech AI never asks you to paste your broker password or access token.</p>
+      <p className="mt-2 text-xs text-ink-2">{capabilities ? 'Connection availability is confirmed by the Appwrite service. Account authorization does not enable automated trading.' : 'Checking which secure connection services are configured…'}</p>
     </div>
     <article className="rounded-2xl border border-line/15 bg-surface/[.04] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -146,7 +151,7 @@ export function IndependentBrokerConnections() {
             <button type="button" onClick={() => void discover()} disabled={busy} className="rounded-lg border border-line/20 px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50">{accounts.length ? 'Refresh accounts' : 'Find my accounts'}</button>
             <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-line/20 px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50">Refresh access</button>
             <button type="button" onClick={() => void disconnect()} disabled={busy} className="rounded-lg border border-line/20 px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50"><Unplug className="mr-1 inline h-3.5 w-3.5"/>Disconnect</button>
-          </> : <button type="button" onClick={() => void connect()} disabled={busy} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Link2 className="mr-1 inline h-4 w-4"/>{busy ? 'Please wait…' : 'Connect cTrader'}</button>}
+          </> : <button type="button" onClick={() => void connect()} disabled={busy || capabilities?.providers.ctrader !== true} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Link2 className="mr-1 inline h-4 w-4"/>{capabilities?.providers.ctrader !== true ? 'cTrader setup required' : busy ? 'Please wait…' : 'Connect cTrader'}</button>}
         </div>
       </div>
       {status?.connected && <div className="mt-4 flex items-start gap-2 rounded-xl border border-line/10 bg-surface/[.035] p-3 text-xs text-ink-2"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-accent"/><span>{status.tokenExpiresAt ? `Access authorization expiry: ${formatLocalDateTime(status.tokenExpiresAt)}.` : 'Authorization is saved.'} {status.permissionScope ? `Permission: ${status.permissionScope}.` : ''} Account authorization is separate from trading activation.</span></div>}
@@ -175,7 +180,7 @@ export function IndependentBrokerConnections() {
       {!binanceStatus?.connected && <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="block text-xs text-ink-2">Binance API key<input autoComplete="off" value={binanceApiKey} onChange={event => setBinanceApiKey(event.target.value)} className="mt-1 w-full rounded-lg border border-line/20 bg-surface px-3 py-2 text-sm text-ink" placeholder="Paste API key"/></label>
         <label className="block text-xs text-ink-2">Binance API secret<span className="mt-1 flex rounded-lg border border-line/20 bg-surface"><input autoComplete="new-password" type={showBinanceSecret ? 'text' : 'password'} value={binanceApiSecret} onChange={event => setBinanceApiSecret(event.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-ink outline-none" placeholder="Paste API secret"/><button type="button" onClick={() => setShowBinanceSecret(value => !value)} className="px-3 text-ink-2" aria-label={showBinanceSecret ? 'Hide API secret' : 'Show API secret'}>{showBinanceSecret ? <EyeOff className="h-4 w-4"/> : <Eye className="h-4 w-4"/>}</button></span></label>
-        <div className="sm:col-span-2"><button type="button" disabled={busy || !binanceApiKey.trim() || !binanceApiSecret.trim()} onClick={() => { setBusy(true); setError(''); setMessage(''); void connectBinanceSpot(binanceApiKey, binanceApiSecret).then(result => { setBinanceStatus({ connected: true, status: 'connected', apiKeyLast4: result.apiKeyLast4, tradingEnabled: false }); setBinanceApiKey(''); setBinanceApiSecret(''); setMessage('Binance Spot account verified and encrypted. Trading automation remains OFF.'); }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not connect Binance Spot.')).finally(() => setBusy(false)); }} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Verifying…' : 'Connect Binance Spot'}</button></div>
+        <div className="sm:col-span-2"><button type="button" disabled={busy || capabilities?.providers.binance_spot !== true || !binanceApiKey.trim() || !binanceApiSecret.trim()} onClick={() => { setBusy(true); setError(''); setMessage(''); void connectBinanceSpot(binanceApiKey, binanceApiSecret).then(result => { setBinanceStatus({ connected: true, status: 'connected', apiKeyLast4: result.apiKeyLast4, tradingEnabled: false }); setBinanceApiKey(''); setBinanceApiSecret(''); setMessage('Binance Spot account verified and encrypted. Trading automation remains OFF.'); }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not connect Binance Spot.')).finally(() => setBusy(false)); }} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Verifying…' : 'Connect Binance Spot'}</button></div>
       </div>}
       <p className="mt-3 text-[11px] leading-5 text-ink-2">Use a dedicated API key with Spot trading permission only. Disable withdrawals and enable IP restrictions in Binance. Credentials are encrypted before storage; this connection does not enable automated orders.</p>
     </article>
@@ -187,11 +192,11 @@ export function IndependentBrokerConnections() {
       {!futuresStatus?.connected && <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="block text-xs text-ink-2">Futures API key<input autoComplete="off" value={futuresApiKey} onChange={event => setFuturesApiKey(event.target.value)} className="mt-1 w-full rounded-lg border border-line/20 bg-surface px-3 py-2 text-sm text-ink" placeholder="Paste API key"/></label>
         <label className="block text-xs text-ink-2">Futures API secret<span className="mt-1 flex rounded-lg border border-line/20 bg-surface"><input autoComplete="new-password" type={showFuturesSecret ? 'text' : 'password'} value={futuresApiSecret} onChange={event => setFuturesApiSecret(event.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-ink outline-none" placeholder="Paste API secret"/><button type="button" onClick={() => setShowFuturesSecret(value => !value)} className="px-3 text-ink-2" aria-label={showFuturesSecret ? 'Hide API secret' : 'Show API secret'}>{showFuturesSecret ? <EyeOff className="h-4 w-4"/> : <Eye className="h-4 w-4"/>}</button></span></label>
-        <div className="sm:col-span-2"><button type="button" disabled={busy || !futuresApiKey.trim() || !futuresApiSecret.trim()} onClick={() => { setBusy(true); setError(''); setMessage(''); void connectBinanceFutures(futuresApiKey, futuresApiSecret).then(result => { setFuturesStatus({ connected: true, status: 'connected', apiKeyLast4: result.apiKeyLast4, tradingEnabled: false }); setFuturesApiKey(''); setFuturesApiSecret(''); setMessage('Binance Futures account verified and encrypted. Trading automation remains OFF.'); }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not connect Binance Futures.')).finally(() => setBusy(false)); }} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Verifying…' : 'Connect Binance Futures'}</button></div>
+        <div className="sm:col-span-2"><button type="button" disabled={busy || capabilities?.providers.binance_futures !== true || !futuresApiKey.trim() || !futuresApiSecret.trim()} onClick={() => { setBusy(true); setError(''); setMessage(''); void connectBinanceFutures(futuresApiKey, futuresApiSecret).then(result => { setFuturesStatus({ connected: true, status: 'connected', apiKeyLast4: result.apiKeyLast4, tradingEnabled: false }); setFuturesApiKey(''); setFuturesApiSecret(''); setMessage('Binance Futures account verified and encrypted. Trading automation remains OFF.'); }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not connect Binance Futures.')).finally(() => setBusy(false)); }} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Verifying…' : 'Connect Binance Futures'}</button></div>
       </div>}
       <p className="mt-3 text-[11px] leading-5 text-ink-2">Use a dedicated key, disable withdrawals, restrict IP access and grant only the permissions needed for Futures account verification. No orders can be placed from this connection yet.</p>
     </article>
-    <DerivConnectionCard />
+    <DerivConnectionCard enabled={capabilities?.providers.deriv_options === true} />
     <article className="rounded-2xl border border-dashed border-line/15 bg-surface/[.02] p-5">
       <p className="text-sm font-semibold text-ink">Other brokers</p>
       <p className="mt-1 text-xs text-ink-2">MT5 and OKX Futures are not yet enabled in the Appwrite connection service. Their secure account-linking flows must be completed and tested before members enter credentials. Do not use the Bolt/Supabase connection screens for this Appwrite app.</p>
