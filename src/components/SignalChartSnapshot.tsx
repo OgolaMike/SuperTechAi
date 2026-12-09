@@ -396,11 +396,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
           {latestStats && <>
             <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.upper25) - 12)} width="104" height="23" rx="4" fill="#ef4444" />
-            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.upper) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.upper25.toFixed(digits)}</text>
+            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.upper25) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.upper25.toFixed(digits)}</text>
             <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.mean) - 12)} width="104" height="23" rx="4" fill="#eab308" />
             <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.mean) + 4)} textAnchor="middle" fill="#111827" fontSize="12" fontWeight="700">{latestStats.mean.toFixed(digits)}</text>
             <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.lower25) - 12)} width="104" height="23" rx="4" fill="#2563eb" />
-            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.lower) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower25.toFixed(digits)}</text>
+            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.lower25) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower25.toFixed(digits)}</text>
           </>}
 
           <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(currentPrice)} y2={y(currentPrice)} stroke="#22d3ee" strokeWidth="2.2" strokeDasharray="8 5" strokeOpacity="0.98" />
