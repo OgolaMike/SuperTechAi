@@ -331,30 +331,37 @@ async function binanceSpotAccount(apiKey: string, apiSecret: string): Promise<{ 
   return { canTrade: data.canTrade, canWithdraw: data.canWithdraw, accountType: data.accountType };
 }
 async function okxAccount(apiKey: string, apiSecret: string, passphrase: string): Promise<{ uid: string; accountLevel: string; permissions: string[] }> {
-  const timestamp = new Date().toISOString();
-  const requestPath = "/api/v5/account/config";
-  const prehash = timestamp + "GET" + requestPath;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = b64(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(prehash))));
-  const response = await fetch("https://www.okx.com" + requestPath, {
-    method: "GET",
-    headers: {
-      "OK-ACCESS-KEY": apiKey,
-      "OK-ACCESS-SIGN": signature,
-      "OK-ACCESS-TIMESTAMP": timestamp,
-      "OK-ACCESS-PASSPHRASE": passphrase,
-      "Accept": "application/json",
-    },
-    cache: "no-store",
-  });
-  const payload = await response.json().catch(() => ({})) as { code?: string; msg?: string; data?: Array<{ uid?: string; acctLv?: string; perm?: string }> };
-  if (!response.ok || payload.code !== "0" || !payload.data?.[0]?.uid) {
-    throw new Error(response.status === 401 || payload.code === "50111" || payload.code === "50113" ? "okx_invalid_api_credentials" : "okx_account_verification_failed");
-  }
-  const permissions = String(payload.data[0].perm || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+  const signedGet = async (requestPath: string): Promise<{ code?: string; msg?: string; data?: Array<Record<string, unknown>> }> => {
+    const timestamp = new Date().toISOString();
+    const prehash = timestamp + "GET" + requestPath;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const signature = b64(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(prehash))));
+    const response = await fetch("https://www.okx.com" + requestPath, {
+      method: "GET",
+      headers: {
+        "OK-ACCESS-KEY": apiKey,
+        "OK-ACCESS-SIGN": signature,
+        "OK-ACCESS-TIMESTAMP": timestamp,
+        "OK-ACCESS-PASSPHRASE": passphrase,
+        "Accept": "application/json",
+      },
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => ({})) as { code?: string; msg?: string; data?: Array<Record<string, unknown>> };
+    if (!response.ok || payload.code !== "0") {
+      throw new Error(response.status === 401 || payload.code === "50111" || payload.code === "50113" ? "okx_invalid_api_credentials" : "okx_account_verification_failed");
+    }
+    return payload;
+  };
+  const config = await signedGet("/api/v5/account/config");
+  const identity = config.data?.[0];
+  if (!identity?.uid) throw new Error("okx_account_verification_failed");
+  const permissions = String(identity.perm || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
   if (!permissions.includes("read")) throw new Error("okx_read_permission_required");
   if (permissions.includes("trade") || permissions.includes("withdraw")) throw new Error("okx_api_key_must_be_read_only");
-  return { uid: String(payload.data[0].uid), accountLevel: String(payload.data[0].acctLv || "unknown"), permissions };
+  // A second read-only endpoint confirms the key can read the live account balance.
+  await signedGet("/api/v5/account/balance");
+  return { uid: String(identity.uid), accountLevel: String(identity.acctLv || "unknown"), permissions };
 }
 async function okxRow(env: BrokerEnv, accountId: string, method: "GET" | "POST" | "PATCH" | "DELETE", data?: Record<string, unknown>) {
   const tableId = env.OKX_CREDENTIALS_TABLE_ID;
