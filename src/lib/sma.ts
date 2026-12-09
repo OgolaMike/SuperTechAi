@@ -36,7 +36,11 @@ export const FAST_TIMEFRAMES: Timeframe[] = [
 // All 16 intervals are first-class signal timeframes. The original 13 remain
 // separately available for the established H4-led Super Signal and strategy rules.
 export const TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...OFFICIAL_TIMEFRAMES];
-export const CHART_ONLY_TIMEFRAMES = FAST_TIMEFRAMES;
+export const ULTRA_FAST_CHART_TIMEFRAMES: Timeframe[] = [
+  { granularity: 1, label: 'S1', role: 'Chart analysis only · 1-second candles', candleCount: 1500 },
+  { granularity: 5, label: 'S5', role: 'Chart analysis only · 5-second candles', candleCount: 1500 },
+];
+export const CHART_ONLY_TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES];
 
 
 export const NATIVE_TIMEFRAME_GRANULARITIES = new Set([60, 300, 900, 1800, 3600, 14400, 28800, 86400]);
