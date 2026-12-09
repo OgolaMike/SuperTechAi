@@ -137,13 +137,5 @@ export function useAuthSession(): AuthState {
     };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!state.maintenance) return;
-    const retry = window.setInterval(() => {
-      if (navigator.onLine) void refresh();
-    }, 30_000);
-    return () => window.clearInterval(retry);
-  }, [state.maintenance, refresh]);
-
   return state;
 }
