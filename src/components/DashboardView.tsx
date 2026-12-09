@@ -24,7 +24,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   const [selectedTimeframe, setSelectedTimeframe] = useState('H4');
   const [showAllTimeframes, setShowAllTimeframes] = useState(false);
   const unifiedSignal = unifiedSignals.find((signal) => signal.symbol === selectedSymbols[0]) ?? null;
-  const chartTimeframes = [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES];
+  const chartTimeframes = [...ULTRA_FAST_CHART_TIMEFRAMES, ...TIMEFRAMES];
   const totalSignals = unifiedSignal ? 1 : 0;
 
   const shortcuts: { label: string; detail: string; view: View; icon: typeof Compass }[] = [
