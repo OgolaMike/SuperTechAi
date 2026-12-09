@@ -261,10 +261,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         const next = { ...current };
         for (const timeframe of CHART_ONLY_TIMEFRAMES) {
           const candles = updates[timeframe.granularity];
-          next[timeframe.granularity] = {
-            ...computeTfState(timeframe, candles, Math.floor(Date.now() / 1000)),
-            chartCandles: candles,
-          };
+          next[timeframe.granularity] = timeframe.granularity <= 5
+            ? { ...emptyTfState(timeframe), candles, chartCandles: candles }
+            : { ...computeTfState(timeframe, candles, Math.floor(Date.now() / 1000)), chartCandles: candles };
         }
         return { ...previous, [symbol]: next };
       });
@@ -290,7 +289,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         candlesRef.current[symbol][granularity] = next;
         const confirmedEpoch = latestConfirmedEpoch(next, granularity, Math.floor(Date.now() / 1000));
         const computeKey = `${symbol}:${granularity}`;
-        if (confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
+        if (granularity > 5 && confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
           computedConfirmedRef.current[computeKey] = confirmedEpoch;
           recompute(symbol, granularity);
         }
