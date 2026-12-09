@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 629 728" role="img" aria-labelledby="title desc">
-  <title id="title">SuperTech Ai — separated logo artwork</title>
-  <desc id="desc">The original artwork is preserved as independently clipped transparent layers: orbital ribbons, electric lightning, rising candlesticks, gold coins, and wordmark.</desc>
+  <title id="title">SuperTech Ai — intact artwork with component reveal overlays</title>
+  <desc id="desc">The complete original logo remains visible beneath aligned component reveal overlays. The overlays never replace or crop the master artwork.</desc>
   <style>
-    .logo-layer { transform-box: fill-box; transform-origin: center; opacity: 0; animation: layer-arrive 4.05s cubic-bezier(.18,.82,.22,1) forwards; }
+    .logo-master { opacity: 1; }
+    .logo-layer { transform-box: fill-box; transform-origin: center; opacity: 0; animation: layer-arrive 4.05s cubic-bezier(.18,.82,.22,1) forwards; pointer-events: none; }
     .logo-layer--ribbons { animation-delay: .15s; }
     .logo-layer--candles { animation-delay: .55s; }
     .logo-layer--coins { animation-delay: .95s; }
@@ -10,9 +11,9 @@
     .logo-layer--wordmark { animation-delay: 1.75s; }
     .logo-layer--ribbons { animation-name: ribbon-arrive; }
     .logo-layer--lightning { animation-name: bolt-arrive; }
-    @keyframes layer-arrive { 0% { opacity: 0; transform: translateY(10px) scale(.985); filter: brightness(1.8) blur(2px); } 65% { opacity: 1; filter: brightness(1.15) blur(0); } 100% { opacity: 1; transform: none; filter: none; } }
-    @keyframes ribbon-arrive { 0% { opacity: 0; transform: rotate(-2deg) scale(.97); filter: brightness(1.8) blur(2px); } 65% { opacity: 1; filter: brightness(1.15) blur(0); } 100% { opacity: 1; transform: none; filter: none; } }
-    @keyframes bolt-arrive { 0% { opacity: 0; transform: scale(.88); filter: brightness(2.2) drop-shadow(0 0 18px #00cfff); } 65% { opacity: 1; filter: brightness(1.25) drop-shadow(0 0 8px #00cfff); } 100% { opacity: 1; transform: none; filter: drop-shadow(0 0 3px #00cfff); } }
+    @keyframes layer-arrive { 0% { opacity: 0; transform: translateY(10px) scale(.985); filter: brightness(1.35) blur(1px); } 65% { opacity: .9; filter: brightness(1.08) blur(0); } 100% { opacity: .72; transform: none; filter: none; } }
+    @keyframes ribbon-arrive { 0% { opacity: 0; transform: rotate(-2deg) scale(.97); filter: brightness(1.35) blur(1px); } 65% { opacity: .9; filter: brightness(1.08) blur(0); } 100% { opacity: .72; transform: none; filter: none; } }
+    @keyframes bolt-arrive { 0% { opacity: 0; transform: scale(.88); filter: brightness(1.45) drop-shadow(0 0 8px #00cfff); } 65% { opacity: .9; filter: brightness(1.12) drop-shadow(0 0 5px #00cfff); } 100% { opacity: .72; transform: none; filter: drop-shadow(0 0 2px #00cfff); } }
     @media (prefers-reduced-motion: reduce) { .logo-layer { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; } }
   </style>
   <defs>
@@ -22,6 +23,7 @@
     <clipPath id="coins"><path d="M260 445H514V562H260Z"/></clipPath>
     <clipPath id="wordmark"><path d="M0 584H629V728H0Z"/></clipPath>
   </defs>
+  <image class="logo-master" href="/supertechai-logo.png?v=32bbfde1" width="629" height="728"/>
   <g class="logo-layer logo-layer--ribbons"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#ribbons)"/></g>
   <g class="logo-layer logo-layer--candles"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#candles)"/></g>
   <g class="logo-layer logo-layer--coins"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#coins)"/></g>
