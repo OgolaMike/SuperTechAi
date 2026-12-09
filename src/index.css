@@ -856,8 +856,8 @@ body, #root { touch-action: pan-y pinch-zoom; }
   height: 100%;
   object-fit: contain;
 }
-.brand-piece--northwest { clip-path: polygon(0 0, 100% 0, 48% 48%, 0 100%); animation-delay: .72s; }
-.brand-piece--northeast { clip-path: polygon(0 0, 100% 0, 100% 100%, 52% 48%); animation-delay: .24s; }
+.brand-piece--northwest { clip-path: polygon(0 0, 100% 0, 48% 48%, 0 100%); animation-delay: .24s; }
+.brand-piece--northeast { clip-path: polygon(0 0, 100% 0, 100% 100%, 52% 48%); animation-delay: .72s; }
 .brand-piece--southwest { clip-path: polygon(0 0, 48% 48%, 100% 100%, 0 100%); animation-delay: 1.2s; }
 .brand-piece--southeast { clip-path: polygon(52% 48%, 100% 0, 100% 100%); animation-delay: 1.68s; }
 .brand-piece--core { clip-path: polygon(35% 35%, 65% 35%, 65% 65%, 35% 65%); animation-delay: 2.04s; }
