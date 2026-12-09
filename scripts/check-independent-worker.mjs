@@ -168,7 +168,7 @@ for (const [label, condition] of [
 
   ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],
 
-  ['OKX account verification uses the signed production account-config endpoint', worker.includes('fetch("https://www.okx.com" + requestPath') && worker.includes('OK-ACCESS-SIGN') && worker.includes('/api/v5/account/config')],
+  ['OKX account verification uses the signed production account-config endpoint', worker.includes('fetch("https://www.okx.com" + requestPath') && worker.includes('OK-ACCESS-SIGN') && worker.includes('/api/v5/account/config') && worker.includes('/api/v5/account/balance')],
   ['OKX API keys must be read-only with no trade or withdrawal permission', worker.includes('permissions.includes("read")') && worker.includes('permissions.includes("trade")') && worker.includes('permissions.includes("withdraw")')],
   ['OKX API credentials, secret and passphrase are encrypted before storage', worker.includes('encrypted_passphrase: encryptedPassphrase') && worker.includes('encryptBrokerToken(passphrase')],
   ['OKX connection status is member-scoped and never returns encrypted credentials', worker.includes('/api/brokers/okx-futures/status') && worker.includes('okx_ownership_mismatch') && worker.includes('apiKeyLast4: row.api_key_last4')],
