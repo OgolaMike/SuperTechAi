@@ -1,7 +1,7 @@
 /**
  * SuperTech AI — idempotent Appwrite broker connection table provisioner.
  *
- * Creates only the cTrader OAuth state/grant tables and Binance Spot/Futures
+ * Creates cTrader OAuth state/grant, Binance Spot/Futures, and OKX read-only
  * credential tables. It never reads or migrates member credentials, never
  * deletes data, and stops on unsafe table permissions or column type drift.
  *
