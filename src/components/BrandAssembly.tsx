@@ -5,11 +5,16 @@ export function BrandAssembly({ size = 'small', label = 'SuperTech Ai' }: Props)
     <div className={`brand-assembly brand-assembly--${size}`} role="img" aria-label={label}>
       <img
         className="brand-assembly__artwork"
-        src="/supertechai-logo-layers.svg?v=ecddfe1"
+        src="/supertechai-logo.png?v=restore-20261209"
         alt=""
         aria-hidden="true"
         draggable={false}
       />
+      <span className="brand-assembly__layer brand-assembly__layer--ribbons" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--candles" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--coins" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--lightning" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--wordmark" aria-hidden="true" />
       <span className="brand-assembly__aura" aria-hidden="true" />
       <span className="brand-assembly__orbit brand-assembly__orbit--one" aria-hidden="true" />
       <span className="brand-assembly__orbit brand-assembly__orbit--two" aria-hidden="true" />
