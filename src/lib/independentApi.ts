@@ -178,6 +178,17 @@ export function disconnectBinanceSpot(): Promise<{ disconnected: boolean; provid
   return authenticatedRequest('/api/brokers/binance-spot/disconnect', { method: 'POST', body: JSON.stringify({}) });
 }
 
+export type OkxConnectionStatus = { connected: boolean; status: string; apiKeyLast4?: string | null; verifiedAt?: string | null; accountUid?: string | null; accountLevel?: string | null; permissions?: string[]; tradingEnabled: false };
+export function getOkxConnectionStatus(): Promise<OkxConnectionStatus> {
+  return authenticatedRequest<OkxConnectionStatus>('/api/brokers/okx-futures/status');
+}
+export function connectOkx(apiKey: string, apiSecret: string, passphrase: string): Promise<{ connected: boolean; apiKeyLast4: string; accountUid: string; accountLevel: string; permissions: string[]; tradingEnabled: false }> {
+  return authenticatedRequest('/api/brokers/okx-futures/connect', { method: 'POST', body: JSON.stringify({ apiKey, apiSecret, passphrase }) });
+}
+export function disconnectOkx(): Promise<{ disconnected: boolean; providerKeyRevoked: false; note: string }> {
+  return authenticatedRequest('/api/brokers/okx-futures/disconnect', { method: 'POST', body: JSON.stringify({}) });
+}
+
 export type DerivAccount = { accountId: string; accountType: string; currency: string; isDemo: boolean };
 export type DerivConnectionStatus = {
   connected: boolean; status: string; expiresAt?: string | null;
