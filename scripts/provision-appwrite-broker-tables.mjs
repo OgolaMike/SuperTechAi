@@ -114,6 +114,23 @@ const specs = [
     ],
     indexes: [{ key: "binance_futures_user_unique", type: "unique", columns: ["user_id"] }],
   },
+  {
+    id: "okx_futures_credentials",
+    name: "OKX Futures Read-only Credentials",
+    columns: [
+      { key: "user_id", type: "varchar", size: 36, required: true },
+      { key: "encrypted_api_key", type: "varchar", size: 4096, required: true },
+      { key: "encrypted_api_secret", type: "varchar", size: 4096, required: true },
+      { key: "encrypted_passphrase", type: "varchar", size: 4096, required: true },
+      { key: "api_key_last4", type: "varchar", size: 4, required: true },
+      { key: "status", type: "varchar", size: 32, required: true },
+      { key: "verified_at", type: "varchar", size: 40, required: true },
+      { key: "account_uid", type: "varchar", size: 64, required: true },
+      { key: "account_level", type: "varchar", size: 16, required: false },
+      { key: "permissions", type: "varchar", size: 64, required: true },
+    ],
+    indexes: [{ key: "okx_futures_user_unique", type: "unique", columns: ["user_id"] }],
+  },
 ];
 
 async function ensureTable(spec) {
@@ -199,12 +216,13 @@ async function ensureTable(spec) {
 try {
   await request(root);
   for (const spec of specs) await ensureTable(spec);
-  console.log("\nSUCCESS — cTrader and Binance credential tables are ready.");
+  console.log("\nSUCCESS — cTrader, Binance and OKX read-only credential tables are ready.");
   console.log("Set these Cloudflare Worker variables:");
   console.log("CTRADER_OAUTH_STATES_TABLE_ID=ctrader_oauth_states");
   console.log("CTRADER_GRANTS_TABLE_ID=ctrader_account_grants");
   console.log("BINANCE_SPOT_CREDENTIALS_TABLE_ID=binance_spot_credentials");
   console.log("BINANCE_FUTURES_CREDENTIALS_TABLE_ID=binance_futures_credentials");
+  console.log("OKX_CREDENTIALS_TABLE_ID=okx_futures_credentials");
 } catch (error) {
   console.error("\nProvisioning stopped safely:", error.message);
   process.exit(1);
