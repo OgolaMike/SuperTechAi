@@ -59,6 +59,14 @@ export function AuthGate() {
   }, [session?.user.id, isApproved, isAdmin, networkRetry]);
 
   useEffect(() => {
+    if (networkState !== 'error' || !isTemporaryServiceFailure(networkError)) return;
+    const retry = window.setInterval(() => {
+      if (navigator.onLine) setNetworkRetry(value => value + 1);
+    }, 30_000);
+    return () => window.clearInterval(retry);
+  }, [networkState, networkError]);
+
+  useEffect(() => {
     const handler = () => { void signOut(); };
     window.addEventListener('supertech-independent-signout', handler);
     return () => window.removeEventListener('supertech-independent-signout', handler);
