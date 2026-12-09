@@ -38,7 +38,7 @@ function rolling(values: number[], index: number) {
   const mean = window.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
   const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / SMA_PERIOD;
   const deviation = Math.sqrt(variance);
-  return { mean, upper: mean + deviation * 2.5, lower: mean - deviation * 2.5 };
+  return { mean, upper2: mean + deviation * 2, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, lower2: mean - deviation * 2, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3 };
 }
 
 function timeLabel(epoch: number, granularity: number) {
@@ -209,8 +209,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const values = data.flatMap((candle, index) => [
     candle.high,
     candle.low,
-    stats[index]?.upper ?? candle.high,
-    stats[index]?.lower ?? candle.low,
+    stats[index]?.upper3 ?? candle.high,
+    stats[index]?.lower3 ?? candle.low,
   ]);
   values.push(chartLivePrice);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
@@ -235,13 +235,13 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     return { ...zone, startX, top, height: Math.max(3, bottom - top), color: zone.direction === 'BUY' ? '#34d399' : '#fb7185' };
   });
 
-  const linePath = (key: 'mean' | 'upper' | 'lower') => stats
+  const linePath = (key: 'mean' | 'upper2' | 'upper25' | 'upper3' | 'lower2' | 'lower25' | 'lower3') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
     .filter(Boolean)
     .join(' ');
 
   const bandPoints: Array<[number, number, number] | null> = stats.map((item, index) =>
-    item ? [x(index), y(item.upper), y(item.lower)] : null
+    item ? [x(index), y(item.upper25), y(item.lower25)] : null
   );
   const upperPath = bandPoints
     .map((item, index) => item ? `${index === 0 || !bandPoints[index - 1] ? 'M' : 'L'} ${item[0]} ${item[1]}` : '')
@@ -303,7 +303,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
+          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB 2.0 / 2.5 / 3.0σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => void exportChart(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5" />{exporting ? 'Preparing…' : 'Share image'}</button>
@@ -347,8 +347,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           })}
 
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
-          {upperPath && <path d={upperPath} fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
-          {lowerPath && <path d={lowerPath} fill="none" stroke="#2563eb" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper2') && <path d={linePath('upper2')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower2') && <path d={linePath('lower2')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower25') && <path d={linePath('lower25')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower3') && <path d={linePath('lower3')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('mean') && <path d={linePath('mean')} fill="none" stroke="#facc15" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
 
           {levelsToDraw.map((level) => <g key={level.label}>
@@ -390,12 +394,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           </g>}
 
           {latestStats && <>
-            <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.upper) - 12)} width="104" height="23" rx="4" fill="#ef4444" />
-            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.upper) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.upper.toFixed(digits)}</text>
+            <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.upper25) - 12)} width="104" height="23" rx="4" fill="#ef4444" />
+            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.upper) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.upper25.toFixed(digits)}</text>
             <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.mean) - 12)} width="104" height="23" rx="4" fill="#eab308" />
             <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.mean) + 4)} textAnchor="middle" fill="#111827" fontSize="12" fontWeight="700">{latestStats.mean.toFixed(digits)}</text>
-            <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.lower) - 12)} width="104" height="23" rx="4" fill="#2563eb" />
-            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.lower) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower.toFixed(digits)}</text>
+            <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.lower25) - 12)} width="104" height="23" rx="4" fill="#2563eb" />
+            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.lower) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower25.toFixed(digits)}</text>
           </>}
 
           <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(currentPrice)} y2={y(currentPrice)} stroke="#22d3ee" strokeWidth="2.2" strokeDasharray="8 5" strokeOpacity="0.98" />
