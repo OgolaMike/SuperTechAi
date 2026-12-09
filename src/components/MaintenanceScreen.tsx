@@ -8,7 +8,8 @@ export function MaintenanceScreen({ onRetry }: Props) {
   useEffect(() => {
     const retry = () => { if (navigator.onLine) onRetry?.(); };
     window.addEventListener('online', retry);
-    return () => window.removeEventListener('online', retry);
+    const interval = window.setInterval(retry, 30_000);
+    return () => { window.removeEventListener('online', retry); window.clearInterval(interval); };
   }, [onRetry]);
 
   return (
