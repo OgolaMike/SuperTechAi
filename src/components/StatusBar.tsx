@@ -1,3 +1,4 @@
+import { BrandAssembly } from '@/components/BrandAssembly';
 import { Activity, Radio, TrendingDown, TrendingUp } from 'lucide-react';
 import type { ConnectionStatus } from '@/lib/deriv';
 import { formatDateTime } from '@/lib/sma';
@@ -40,23 +41,7 @@ export function StatusBar({ status, detail, lastTick, monitoredCount, saveError 
 export function HeaderBrand() {
   return (
     <a href="/" aria-label="SuperTechAi home" className="inline-flex min-w-0 items-center">
-      <img
-        src="/supertechai-logo.png?v=32bbfde1"
-        alt="SuperTechAi official gold and electric-blue lightning logo"
-        className="block h-14 w-14 object-contain sm:h-16 sm:w-16"
-        width={104}
-        height={104}
-        loading="eager"
-        decoding="async"
-        fetchPriority="high"
-        onError={(event) => {
-          const image = event.currentTarget;
-          if (image.dataset.fallbackApplied !== 'true') {
-            image.dataset.fallbackApplied = 'true';
-            image.src = 'https://raw.githubusercontent.com/OgolaMike/SuperTechAi/main/public/supertechai-logo.png?v=32bbfde1';
-          }
-        }}
-      />
+      <BrandAssembly size="small" label="SuperTechAi official gold and electric-blue lightning logo" />
     </a>
   );
 }
