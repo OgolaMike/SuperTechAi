@@ -1022,28 +1022,45 @@ body, #root { touch-action: pan-y pinch-zoom; }
 
 
 
-/* One-piece official artwork: cinematic, slower-than-before entrance with no sliced duplicates. */
-.brand-assembly__artwork {
+/* Keep the compact header mark steady; reserve the full cinematic entrance for the large brand display. */
+.header-brand-link {
+  box-sizing: border-box;
+  border-radius: 1rem;
+  overflow: visible;
+}
+.header-brand-link .brand-assembly--small {
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: 0 0 3.25rem;
+}
+.brand-assembly--small .brand-assembly__artwork {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+/* The full-size brand artwork stays visible throughout its slow 3x cinematic entrance. */
+.brand-assembly--large .brand-assembly__artwork {
   animation: brand-cinematic-arrive 25.2s cubic-bezier(.16,.84,.22,1) both;
   transform-origin: 50% 50%;
-  will-change: transform, opacity, filter;
+  will-change: transform, filter;
+  opacity: 1;
 }
 @keyframes brand-cinematic-arrive {
-  0% { opacity: 0; transform: perspective(700px) translate3d(0,22px,-90px) scale(.66) rotateY(-18deg); filter: blur(12px) brightness(2.2) saturate(1.8); }
-  18% { opacity: .35; filter: blur(7px) brightness(1.9) saturate(1.7); }
+  0% { opacity: 1; transform: perspective(700px) translate3d(0,22px,-90px) scale(.66) rotateY(-18deg); filter: blur(12px) brightness(2.2) saturate(1.8); }
+  18% { opacity: 1; transform: perspective(700px) translate3d(0,12px,-45px) scale(.82) rotateY(-10deg); filter: blur(7px) brightness(1.9) saturate(1.7); }
   42% { opacity: 1; transform: perspective(700px) translate3d(0,-5px,0) scale(1.08) rotateY(7deg); filter: blur(0) brightness(1.5) saturate(1.35) drop-shadow(0 0 22px rgb(var(--accent) / .72)); }
-  62% { transform: perspective(700px) translate3d(0,0,0) scale(.985) rotateY(-3deg); filter: brightness(1.18) drop-shadow(0 0 18px rgb(var(--warn) / .65)); }
-  78% { transform: perspective(700px) translate3d(0,0,0) scale(1.025) rotateY(1deg); filter: brightness(1.12) drop-shadow(0 0 24px rgb(var(--accent) / .42)); }
+  62% { opacity: 1; transform: perspective(700px) translate3d(0,0,0) scale(.985) rotateY(-3deg); filter: brightness(1.18) drop-shadow(0 0 18px rgb(var(--warn) / .65)); }
+  78% { opacity: 1; transform: perspective(700px) translate3d(0,0,0) scale(1.025) rotateY(1deg); filter: brightness(1.12) drop-shadow(0 0 24px rgb(var(--accent) / .42)); }
   100% { opacity: 1; transform: perspective(700px) translate3d(0,0,0) scale(1) rotateY(0); filter: none; }
 }
-.brand-assembly { animation: brand-stage-glow 25.2s ease-out both; }
+.brand-assembly--large { animation: brand-stage-glow 25.2s ease-out both; }
 @keyframes brand-stage-glow {
   0%, 22% { filter: drop-shadow(0 0 0 rgb(var(--accent) / 0)); }
   48% { filter: drop-shadow(0 0 24px rgb(var(--accent) / .5)) drop-shadow(0 0 42px rgb(var(--warn) / .28)); }
   72%, 100% { filter: drop-shadow(0 0 15px rgb(var(--accent) / .2)) drop-shadow(0 0 26px rgb(var(--warn) / .12)); }
 }
-.brand-intro-sound { -webkit-tap-highlight-color: transparent; }
-.brand-intro-sound:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
-  .brand-assembly, .brand-assembly__artwork { animation: none !important; filter: none !important; opacity: 1 !important; transform: none !important; }
+  .brand-assembly--large, .brand-assembly__artwork { animation: none !important; filter: none !important; opacity: 1 !important; transform: none !important; }
 }
