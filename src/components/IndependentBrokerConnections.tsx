@@ -194,7 +194,7 @@ export function IndependentBrokerConnections() {
     <DerivConnectionCard />
     <article className="rounded-2xl border border-dashed border-line/15 bg-surface/[.02] p-5">
       <p className="text-sm font-semibold text-ink">Other brokers</p>
-      <p className="mt-1 text-xs text-ink-2">MT5 and OKX Futures are being connected through the same independent secure service. They remain unavailable until their account and order checks are complete.</p>
+      <p className="mt-1 text-xs text-ink-2">MT5 and OKX Futures are not yet enabled in the Appwrite connection service. Their secure account-linking flows must be completed and tested before members enter credentials. Do not use the Bolt/Supabase connection screens for this Appwrite app.</p>
     </article>
   </section>;
 }
