@@ -38,6 +38,7 @@ export function IndependentBrokerConnections() {
   const [futuresApiSecret, setFuturesApiSecret] = useState('');
   const [showFuturesSecret, setShowFuturesSecret] = useState(false);
   const [capabilities, setCapabilities] = useState<BrokerCapabilities | null>(null);
+  const [capabilityError, setCapabilityError] = useState('');
 
   const loadStatus = useCallback(async () => {
     try {
@@ -60,13 +61,17 @@ export function IndependentBrokerConnections() {
     }
     void getBrokerCapabilities().then(value => {
       setCapabilities(value);
+      setCapabilityError('');
       if (value.providers.ctrader) void loadStatus();
       else setStatus({ connected: false, status: 'not_configured' });
       if (value.providers.binance_spot) void getBinanceSpotConnectionStatus().then(setBinanceStatus).catch(() => setBinanceStatus(null));
       else setBinanceStatus({ connected: false, status: 'not_configured', tradingEnabled: false });
       if (value.providers.binance_futures) void getBinanceFuturesConnectionStatus().then(setFuturesStatus).catch(() => setFuturesStatus(null));
       else setFuturesStatus({ connected: false, status: 'not_configured', tradingEnabled: false });
-    }).catch(() => setCapabilities(null));
+    }).catch(cause => {
+      setCapabilities(null);
+      setCapabilityError(cause instanceof Error ? cause.message : 'Could not check Appwrite broker service readiness.');
+    });
   }, [loadStatus]);
 
   const connect = async () => {
@@ -142,7 +147,7 @@ export function IndependentBrokerConnections() {
       <p className="text-xs font-semibold uppercase tracking-[.2em] text-accent">Broker connections</p>
       <h2 className="mt-1 text-2xl font-semibold text-ink">Connect your trading account</h2>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">Use the broker’s official authorization page or the provider’s dedicated API-key flow. SuperTech AI never asks you to paste your broker password or access token.</p>
-      <p className="mt-2 text-xs text-ink-2">{capabilities ? 'Connection availability is confirmed by the Appwrite service. Account authorization does not enable automated trading.' : 'Checking which secure connection services are configured…'}</p>
+      <p className="mt-2 text-xs text-ink-2">{capabilities ? 'Connection availability is confirmed by the Appwrite service. Account authorization does not enable automated trading.' : capabilityError ? `Connection service status could not be checked: ${capabilityError}` : 'Checking which secure connection services are configured…'}</p>
     </div>
     <article className="rounded-2xl border border-line/15 bg-surface/[.04] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
