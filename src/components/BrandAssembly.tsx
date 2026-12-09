@@ -10,6 +10,11 @@ export function BrandAssembly({ size = 'small', label = 'SuperTech Ai' }: Props)
         aria-hidden="true"
         draggable={false}
       />
+      <span className="brand-assembly__layer brand-assembly__layer--ribbons" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--candles" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--coins" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--lightning" aria-hidden="true" />
+      <span className="brand-assembly__layer brand-assembly__layer--wordmark" aria-hidden="true" />
       <span className="brand-assembly__aura" aria-hidden="true" />
       <span className="brand-assembly__orbit brand-assembly__orbit--one" aria-hidden="true" />
       <span className="brand-assembly__orbit brand-assembly__orbit--two" aria-hidden="true" />
