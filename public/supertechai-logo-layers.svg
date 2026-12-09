@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 629 728" role="img" aria-labelledby="title desc">
+  <title id="title">SuperTech Ai — intact artwork with component reveal overlays</title>
+  <desc id="desc">The complete original logo remains visible beneath aligned component reveal overlays. The overlays never replace or crop the master artwork.</desc>
+  <style>
+    .logo-master { opacity: 1; }
+    .logo-layer { transform-box: fill-box; transform-origin: center; opacity: 0; animation: layer-arrive 4.05s cubic-bezier(.18,.82,.22,1) forwards; pointer-events: none; }
+    .logo-layer--ribbons { animation-delay: .15s; }
+    .logo-layer--candles { animation-delay: .55s; }
+    .logo-layer--coins { animation-delay: .95s; }
+    .logo-layer--lightning { animation-delay: 1.35s; }
+    .logo-layer--wordmark { animation-delay: 1.75s; }
+    .logo-layer--ribbons { animation-name: ribbon-arrive; }
+    .logo-layer--lightning { animation-name: bolt-arrive; }
+    @keyframes layer-arrive { 0% { opacity: 0; transform: translateY(10px) scale(.985); filter: brightness(1.35) blur(1px); } 65% { opacity: .9; filter: brightness(1.08) blur(0); } 100% { opacity: .72; transform: none; filter: none; } }
+    @keyframes ribbon-arrive { 0% { opacity: 0; transform: rotate(-2deg) scale(.97); filter: brightness(1.35) blur(1px); } 65% { opacity: .9; filter: brightness(1.08) blur(0); } 100% { opacity: .72; transform: none; filter: none; } }
+    @keyframes bolt-arrive { 0% { opacity: 0; transform: scale(.88); filter: brightness(1.45) drop-shadow(0 0 8px #00cfff); } 65% { opacity: .9; filter: brightness(1.12) drop-shadow(0 0 5px #00cfff); } 100% { opacity: .72; transform: none; filter: drop-shadow(0 0 2px #00cfff); } }
+    @media (prefers-reduced-motion: reduce) { .logo-layer { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; } }
+  </style>
+  <defs>
+    <clipPath id="lightning"><path d="M423 86 335 253 417 236 218 488 320 289 239 307Z"/></clipPath>
+    <clipPath id="ribbons"><path d="M278 0H558V190L510 220 482 267 448 295 411 327 381 372 348 424 311 478 269 530 214 567 143 575 78 546 60 500 71 452 108 411 148 378 183 348 209 316 225 283 204 248 181 213 182 171 207 124 250 86 302 55 357 30 415 12 478 0Z M0 474 34 425 83 387 137 357 183 326 216 293 228 265 246 253 272 270 263 313 231 359 186 405 143 449 118 495 124 530 160 551 209 550 251 534 292 509 323 474 355 428 386 380 419 335 450 300 486 273 520 248 557 217 596 194 629 188V594H0Z"/></clipPath>
+    <clipPath id="candles"><path d="M321 520 629 520V80H584V150H558V188H531V231H507V265H482V296H456V323H430V350H405V379H380V409H355V443H332V478Z"/></clipPath>
+    <clipPath id="coins"><path d="M260 445H514V562H260Z"/></clipPath>
+    <clipPath id="wordmark"><path d="M0 584H629V728H0Z"/></clipPath>
+  </defs>
+  <image class="logo-master" href="/supertechai-logo.png?v=32bbfde1" width="629" height="728"/>
+  <g class="logo-layer logo-layer--ribbons"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#ribbons)"/></g>
+  <g class="logo-layer logo-layer--candles"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#candles)"/></g>
+  <g class="logo-layer logo-layer--coins"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#coins)"/></g>
+  <g class="logo-layer logo-layer--lightning"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#lightning)"/></g>
+  <g class="logo-layer logo-layer--wordmark"><image href="/supertechai-logo.png?v=32bbfde1" width="629" height="728" clip-path="url(#wordmark)"/></g>
+</svg>
