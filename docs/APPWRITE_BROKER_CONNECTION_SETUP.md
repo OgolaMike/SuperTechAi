@@ -48,7 +48,6 @@ BINANCE_FUTURES_CREDENTIALS_TABLE_ID=binance_futures_credentials
 OKX_CREDENTIALS_TABLE_ID=okx_futures_credentials
 DERIV_OAUTH_STATES_TABLE_ID=deriv_oauth_states
 DERIV_GRANTS_TABLE_ID=deriv_account_grants
-OKX_CREDENTIALS_TABLE_ID=okx_futures_credentials
 ```
 
 Register the exact cTrader callback URL with the cTrader Open API application. Set its client ID as the non-secret Worker variable `CTRADER_CLIENT_ID`.
