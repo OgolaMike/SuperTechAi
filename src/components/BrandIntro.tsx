@@ -4,7 +4,7 @@ import { BrandAssembly } from '@/components/BrandAssembly';
 type Props = { onComplete: () => void };
 
 export function BrandIntro({ onComplete }: Props) {
-  const spoken = useRef(false);
+  const speechStarted = useRef(false);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,13 +14,21 @@ export function BrandIntro({ onComplete }: Props) {
     }
 
     const finishTimer = window.setTimeout(onComplete, 26_000);
-    const speak = () => {
-      if (spoken.current || !('speechSynthesis' in window)) return;
-      spoken.current = true;
+    let queued = false;
+    let voiceTimer = 0;
+
+    const speak = (retry = false) => {
+      if (speechStarted.current || !('speechSynthesis' in window)) return;
       const synthesis = window.speechSynthesis;
-      synthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance('SuperTech A I. Be part of the A I revolution.');
       const voices = synthesis.getVoices();
+      if (!voices.length && !retry) {
+        if (!voiceTimer) voiceTimer = window.setTimeout(() => speak(true), 700);
+        return;
+      }
+      if (queued && !retry) return;
+      if (retry) synthesis.cancel();
+      queued = true;
+      const utterance = new SpeechSynthesisUtterance('SuperTech A I. Be part of the A I revolution.');
       const voice = voices.find(item => item.lang.toLowerCase() === 'en-ke')
         ?? voices.find(item => item.lang.toLowerCase().startsWith('en-gb'))
         ?? voices.find(item => item.lang.toLowerCase().startsWith('en-us'))
@@ -34,28 +42,35 @@ export function BrandIntro({ onComplete }: Props) {
       utterance.rate = 1.68;
       utterance.pitch = 1;
       utterance.volume = 1;
+      utterance.onstart = () => { speechStarted.current = true; queued = false; };
+      utterance.onend = () => { queued = false; };
+      utterance.onerror = () => { queued = false; };
       synthesis.speak(utterance);
     };
 
-    // Attempt automatic narration on every fresh app load. Some browsers defer
-    // speech until a user gesture; the first interaction is a silent fallback.
-    speak();
+    // Attempt narration on every fresh app load. If autoplay is restricted,
+    // retry silently on the first real interaction without adding a speaker button.
     const retryAfterGesture = () => {
-      if (!spoken.current) speak();
+      if (!speechStarted.current) speak(true);
       window.removeEventListener('pointerdown', retryAfterGesture);
       window.removeEventListener('keydown', retryAfterGesture);
       window.removeEventListener('touchstart', retryAfterGesture);
     };
+    const voicesChanged = () => speak();
+    window.speechSynthesis?.addEventListener?.('voiceschanged', voicesChanged);
+    speak();
     window.addEventListener('pointerdown', retryAfterGesture, { once: true });
     window.addEventListener('keydown', retryAfterGesture, { once: true });
     window.addEventListener('touchstart', retryAfterGesture, { once: true });
 
     return () => {
       window.clearTimeout(finishTimer);
+      window.clearTimeout(voiceTimer);
       window.removeEventListener('pointerdown', retryAfterGesture);
       window.removeEventListener('keydown', retryAfterGesture);
       window.removeEventListener('touchstart', retryAfterGesture);
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      window.speechSynthesis?.removeEventListener?.('voiceschanged', voicesChanged);
+      window.speechSynthesis?.cancel();
     };
   }, [onComplete]);
 
