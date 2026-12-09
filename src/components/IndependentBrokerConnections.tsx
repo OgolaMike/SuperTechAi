@@ -19,6 +19,10 @@ import {
   disconnectBinanceFutures,
   getBinanceFuturesConnectionStatus,
   getBrokerCapabilities,
+  getOkxConnectionStatus,
+  connectOkx,
+  disconnectOkx,
+  type OkxConnectionStatus,
   type BrokerCapabilities,
 } from '@/lib/independentApi';
 
@@ -37,6 +41,11 @@ export function IndependentBrokerConnections() {
   const [futuresApiKey, setFuturesApiKey] = useState('');
   const [futuresApiSecret, setFuturesApiSecret] = useState('');
   const [showFuturesSecret, setShowFuturesSecret] = useState(false);
+  const [okxStatus, setOkxStatus] = useState<OkxConnectionStatus | null>(null);
+  const [okxApiKey, setOkxApiKey] = useState('');
+  const [okxApiSecret, setOkxApiSecret] = useState('');
+  const [okxPassphrase, setOkxPassphrase] = useState('');
+  const [showOkxSecrets, setShowOkxSecrets] = useState(false);
   const [capabilities, setCapabilities] = useState<BrokerCapabilities | null>(null);
   const [capabilityError, setCapabilityError] = useState('');
 
@@ -68,6 +77,8 @@ export function IndependentBrokerConnections() {
       else setBinanceStatus({ connected: false, status: 'not_configured', tradingEnabled: false });
       if (value.providers.binance_futures) void getBinanceFuturesConnectionStatus().then(setFuturesStatus).catch(() => setFuturesStatus(null));
       else setFuturesStatus({ connected: false, status: 'not_configured', tradingEnabled: false });
+      if (value.providers.okx_futures) void getOkxConnectionStatus().then(setOkxStatus).catch(() => setOkxStatus(null));
+      else setOkxStatus({ connected: false, status: 'not_configured', tradingEnabled: false });
     }).catch(cause => {
       setCapabilities(null);
       setCapabilityError(cause instanceof Error ? cause.message : 'Could not check Appwrite broker service readiness.');
@@ -207,9 +218,26 @@ export function IndependentBrokerConnections() {
       <p className="mt-3 text-[11px] leading-5 text-ink-2">Use a dedicated key, disable withdrawals, restrict IP access and grant only the permissions needed for Futures account verification. No orders can be placed from this connection yet.</p>
     </article>
     <DerivConnectionCard enabled={capabilities?.providers.deriv_options === true} />
+    <article className="rounded-2xl border border-line/15 bg-surface/[.04] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2"><span className="text-base font-semibold text-ink">OKX Futures</span>{okxStatus?.connected && <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-500">Connected · Read-only</span>}</div>
+          <p className="mt-1 text-xs text-ink-2">{okxStatus?.connected ? `Live OKX account verified · key ending ${okxStatus.apiKeyLast4 || '••••'} · UID ${okxStatus.accountUid || 'verified'}${okxStatus.verifiedAt ? ` · ${formatLocalDateTime(okxStatus.verifiedAt)}` : ''}.` : 'Connect an OKX API key with Read-only permission only.'}</p>
+        </div>
+        {okxStatus?.connected && <button type="button" disabled={busy} onClick={() => { setBusy(true); void disconnectOkx().then(result => { setOkxStatus({ connected: false, status: 'not_connected', tradingEnabled: false }); setMessage(result.note); }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not disconnect OKX.')).finally(() => setBusy(false)); }} className="rounded-lg border border-line/20 px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50"><Unplug className="mr-1 inline h-3.5 w-3.5"/>Disconnect</button>}
+      </div>
+      {!okxStatus?.connected && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="block text-xs text-ink-2">OKX API key<input autoComplete="off" value={okxApiKey} onChange={event => setOkxApiKey(event.target.value)} className="mt-1 w-full rounded-lg border border-line/20 bg-surface px-3 py-2 text-sm text-ink" placeholder="Paste API key"/></label>
+        <label className="block text-xs text-ink-2">API secret<input autoComplete="new-password" type={showOkxSecrets ? 'text' : 'password'} value={okxApiSecret} onChange={event => setOkxApiSecret(event.target.value)} className="mt-1 w-full rounded-lg border border-line/20 bg-surface px-3 py-2 text-sm text-ink" placeholder="Paste API secret"/></label>
+        <label className="block text-xs text-ink-2">API passphrase<input autoComplete="new-password" type={showOkxSecrets ? 'text' : 'password'} value={okxPassphrase} onChange={event => setOkxPassphrase(event.target.value)} className="mt-1 w-full rounded-lg border border-line/20 bg-surface px-3 py-2 text-sm text-ink" placeholder="Your OKX API passphrase"/></label>
+        <label className="flex items-center gap-2 text-xs text-ink-2"><input type="checkbox" checked={showOkxSecrets} onChange={event => setShowOkxSecrets(event.target.checked)}/>Show secret and passphrase</label>
+        <div className="sm:col-span-2"><button type="button" disabled={busy || capabilities?.providers.okx_futures !== true || !okxApiKey.trim() || !okxApiSecret.trim() || !okxPassphrase.trim()} onClick={() => { setBusy(true); setError(''); setMessage(''); void connectOkx(okxApiKey, okxApiSecret, okxPassphrase).then(result => { setOkxStatus({ connected: true, status: 'connected', apiKeyLast4: result.apiKeyLast4, accountUid: result.accountUid, accountLevel: result.accountLevel, permissions: result.permissions, tradingEnabled: false }); setOkxApiKey(''); setOkxApiSecret(''); setOkxPassphrase(''); setMessage('OKX account verified using a read-only API key. No trading permission is stored or enabled.'); }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not connect OKX.')).finally(() => setBusy(false)); }} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{capabilities?.providers.okx_futures !== true ? 'OKX setup required' : busy ? 'Verifying…' : 'Connect OKX read-only'}</button></div>
+      </div>}
+      <p className="mt-3 text-[11px] leading-5 text-ink-2">Create the API key in OKX with Read-only permission only. Do not enable Trade or Withdraw. Use IP restrictions where available. The app verifies your live account configuration and encrypts all three credentials; it never submits an order.</p>
+    </article>
     <article className="rounded-2xl border border-dashed border-line/15 bg-surface/[.02] p-5">
       <p className="text-sm font-semibold text-ink">Other brokers</p>
-      <p className="mt-1 text-xs text-ink-2">MT5 and OKX Futures are not yet enabled in the Appwrite connection service. Their secure account-linking flows must be completed and tested before members enter credentials. Do not use the Bolt/Supabase connection screens for this Appwrite app.</p>
+      <p className="mt-1 text-xs text-ink-2">MT5 is not yet enabled in the Appwrite connection service. OKX Futures requires the Appwrite read-only API-key setup to be provisioned before members can connect. Do not use the Bolt/Supabase connection screens for this Appwrite app.</p>
     </article>
   </section>;
 }
