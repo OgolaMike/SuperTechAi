@@ -61,6 +61,7 @@ const specs = [
       { key: "user_id", type: "varchar", size: 36, required: true },
       { key: "encrypted_code_verifier", type: "varchar", size: 4096, required: true },
       { key: "redirect_path", type: "varchar", size: 512, required: true },
+      { key: "redirect_origin", type: "varchar", size: 256, required: false },
       { key: "expires_at", type: "varchar", size: 40, required: true },
     ],
     indexes: [

@@ -211,6 +211,24 @@ async function profileRequest(
 }
 
 
+async function brokerTableReady(env: BrokerEnv, tableId?: string): Promise<boolean> {
+  if (!tableId || !env.APPWRITE_API_KEY) return false;
+  const endpoint = new URL(`${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${encodeURIComponent(tableId)}/rows`);
+  endpoint.searchParams.set("queries[]", JSON.stringify({ method: "limit", values: [1] }));
+  try {
+    const response = await fetch(endpoint, {
+      headers: {
+        "X-Appwrite-Project": env.APPWRITE_PROJECT_ID,
+        "X-Appwrite-Key": env.APPWRITE_API_KEY,
+      },
+      cache: "no-store",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 type BrokerEnv = Env & {
   CTRADER_OAUTH_STATES_TABLE_ID?: string;
   CTRADER_GRANTS_TABLE_ID?: string;
@@ -220,11 +238,17 @@ type BrokerEnv = Env & {
   BROKER_TOKEN_ENCRYPTION_KEY?: string;
   BINANCE_SPOT_CREDENTIALS_TABLE_ID?: string;
   BINANCE_FUTURES_CREDENTIALS_TABLE_ID?: string;
+  OKX_CREDENTIALS_TABLE_ID?: string;
   DERIV_CLIENT_ID?: string;
   DERIV_REDIRECT_URI?: string;
   DERIV_OAUTH_STATES_TABLE_ID?: string;
   DERIV_GRANTS_TABLE_ID?: string;
 };
+
+function allowedBrokerRedirectOrigin(env: BrokerEnv, candidate: string): string {
+  const allowed = env.ALLOWED_ORIGIN.split(",").map(value => value.trim()).filter(Boolean);
+  return candidate && allowed.includes(candidate) ? candidate : (allowed[0] || "");
+}
 
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromB64 = (value: string) => Uint8Array.from(atob(value), (ch) => ch.charCodeAt(0));
@@ -306,6 +330,59 @@ async function binanceSpotAccount(apiKey: string, apiSecret: string): Promise<{ 
   if (data.canWithdraw !== false) throw new Error("binance_withdrawal_permission_must_be_disabled");
   return { canTrade: data.canTrade, canWithdraw: data.canWithdraw, accountType: data.accountType };
 }
+async function okxAccount(apiKey: string, apiSecret: string, passphrase: string): Promise<{ uid: string; accountLevel: string; permissions: string[] }> {
+  const signedGet = async (requestPath: string): Promise<{ code?: string; msg?: string; data?: Array<Record<string, unknown>> }> => {
+    const timestamp = new Date().toISOString();
+    const prehash = timestamp + "GET" + requestPath;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const signature = b64(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(prehash))));
+    const response = await fetch("https://www.okx.com" + requestPath, {
+      method: "GET",
+      headers: {
+        "OK-ACCESS-KEY": apiKey,
+        "OK-ACCESS-SIGN": signature,
+        "OK-ACCESS-TIMESTAMP": timestamp,
+        "OK-ACCESS-PASSPHRASE": passphrase,
+        "Accept": "application/json",
+      },
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => ({})) as { code?: string; msg?: string; data?: Array<Record<string, unknown>> };
+    if (!response.ok || payload.code !== "0") {
+      throw new Error(response.status === 401 || payload.code === "50111" || payload.code === "50113" ? "okx_invalid_api_credentials" : "okx_account_verification_failed");
+    }
+    return payload;
+  };
+  const config = await signedGet("/api/v5/account/config");
+  const identity = config.data?.[0];
+  if (!identity?.uid) throw new Error("okx_account_verification_failed");
+  const permissions = String(identity.perm || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+  if (!permissions.includes("read")) throw new Error("okx_read_permission_required");
+  if (permissions.includes("trade") || permissions.includes("withdraw")) throw new Error("okx_api_key_must_be_read_only");
+  // A second read-only endpoint confirms the key can read the live account balance.
+  await signedGet("/api/v5/account/balance");
+  return { uid: String(identity.uid), accountLevel: String(identity.acctLv || "unknown"), permissions };
+}
+async function okxRow(env: BrokerEnv, accountId: string, method: "GET" | "POST" | "PATCH" | "DELETE", data?: Record<string, unknown>) {
+  const tableId = env.OKX_CREDENTIALS_TABLE_ID;
+  if (!tableId || !env.APPWRITE_API_KEY) throw new Error("okx_not_configured");
+  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + tableId + "/rows";
+  const endpoint = base + "/" + encodeURIComponent(accountId);
+  const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
+  if (method === "GET" || method === "DELETE") {
+    const response = await fetch(endpoint, { method, headers, cache: "no-store" });
+    if (response.status === 404) return null;
+    if (!response.ok && response.status !== 204) throw new Error("okx_storage_failed");
+    return response.status === 204 ? null : await response.json() as Record<string, unknown>;
+  }
+  const existing = await fetch(endpoint, { headers, cache: "no-store" });
+  const response = await fetch(existing.ok ? endpoint : base, {
+    method: existing.ok ? "PATCH" : "POST", headers,
+    body: JSON.stringify(existing.ok ? { data, permissions: [] } : { rowId: accountId, data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error("okx_storage_failed");
+  return await response.json() as Record<string, unknown>;
+}
 async function binanceFuturesAccount(apiKey: string, apiSecret: string): Promise<{ canTrade: boolean; canWithdraw: boolean }> {
   const params = new URLSearchParams({ timestamp: String(Date.now()), recvWindow: "5000" });
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -364,10 +441,12 @@ async function derivRow(env: BrokerEnv, tableId: string, rowId: string, method: 
   if (!response.ok) throw new Error("deriv_storage_failed");
   return await response.json() as Record<string, unknown>;
 }
-async function startDerivOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string) {
+async function startDerivOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string, requestOrigin: string) {
   const { DERIV_CLIENT_ID, DERIV_REDIRECT_URI, DERIV_OAUTH_STATES_TABLE_ID, BROKER_TOKEN_ENCRYPTION_KEY } = env;
   if (!DERIV_CLIENT_ID || !DERIV_REDIRECT_URI || !DERIV_OAUTH_STATES_TABLE_ID || !BROKER_TOKEN_ENCRYPTION_KEY || !env.APPWRITE_API_KEY) throw new Error("deriv_oauth_not_configured");
   const safePath = redirectPath.startsWith("/") && !redirectPath.startsWith("//") ? redirectPath : "/";
+  const redirectOrigin = allowedBrokerRedirectOrigin(env, requestOrigin);
+  if (!redirectOrigin) throw new Error("broker_redirect_origin_not_configured");
   const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(64)));
   const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
@@ -376,7 +455,7 @@ async function startDerivOAuth(env: BrokerEnv, account: AppwriteAccount, redirec
   await derivRow(env, DERIV_OAUTH_STATES_TABLE_ID, stateId, "POST", {
     state_hash: await sha256(state), user_id: account.$id,
     encrypted_code_verifier: await encryptBrokerToken(verifier, BROKER_TOKEN_ENCRYPTION_KEY),
-    redirect_path: safePath, expires_at: expiresAt,
+    redirect_path: safePath, redirect_origin: redirectOrigin, expires_at: expiresAt,
   });
   const authorize = new URL("https://auth.deriv.com/oauth2/auth");
   authorize.search = new URLSearchParams({
@@ -398,7 +477,7 @@ async function handleDerivCallback(request: Request, env: BrokerEnv): Promise<Re
   queryUrl.searchParams.set("queries[]", JSON.stringify({ method: "equal", column: "state_hash", values: [await sha256(state)] }));
   const lookup = await fetch(queryUrl, { headers: { "X-Appwrite-Project": configured.APPWRITE_PROJECT_ID, "X-Appwrite-Key": configured.APPWRITE_API_KEY } });
   if (!lookup.ok) return json({ error: "deriv_state_lookup_failed" }, 503);
-  const found = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; encrypted_code_verifier: string; redirect_path?: string; expires_at: string }> };
+  const found = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; encrypted_code_verifier: string; redirect_path?: string; redirect_origin?: string; expires_at: string }> };
   const row = found.rows?.[0];
   if (!row || Date.parse(row.expires_at) <= Date.now()) return json({ error: "deriv_oauth_state_expired_or_used" }, 400);
   await derivRow(configured, DERIV_OAUTH_STATES_TABLE_ID, row.$id, "DELETE");
@@ -423,26 +502,30 @@ async function handleDerivCallback(request: Request, env: BrokerEnv): Promise<Re
     accounts_json: JSON.stringify(accounts), selected_account_id: "", status: "connected",
   });
   const safePath = row.redirect_path?.startsWith("/") && !row.redirect_path.startsWith("//") ? row.redirect_path : "/";
-  const destination = new URL(safePath, configured.ALLOWED_ORIGIN);
+  const redirectOrigin = allowedBrokerRedirectOrigin(configured, row.redirect_origin || "");
+  if (!redirectOrigin) return json({ error: "broker_redirect_origin_not_configured" }, 503);
+  const destination = new URL(safePath, redirectOrigin);
   destination.searchParams.set("deriv", "connected");
   return Response.redirect(destination.toString(), 302);
 }
-async function startCTraderOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string) {
+async function startCTraderOAuth(env: BrokerEnv, account: AppwriteAccount, redirectPath: string, requestOrigin: string) {
   const { CTRADER_CLIENT_ID, CTRADER_REDIRECT_URI, CTRADER_OAUTH_STATES_TABLE_ID } = env;
   if (!CTRADER_CLIENT_ID || !CTRADER_REDIRECT_URI || !CTRADER_OAUTH_STATES_TABLE_ID) {
     throw new Error("ctrader_oauth_not_configured");
   }
   const safePath = redirectPath.startsWith("/") && !redirectPath.startsWith("//") ? redirectPath : "/";
+  const redirectOrigin = allowedBrokerRedirectOrigin(env, requestOrigin);
+  if (!redirectOrigin) throw new Error("broker_redirect_origin_not_configured");
   const state = `${crypto.randomUUID()}.${crypto.randomUUID()}`;
   const stateId = crypto.randomUUID().replace(/-/g, "");
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
-  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + tableId + "/rows";
+  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + CTRADER_OAUTH_STATES_TABLE_ID + "/rows";
   const response = await fetch(base, {
     method: "POST",
     headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" },
     body: JSON.stringify({
       rowId: stateId,
-      data: { state_hash: await sha256(state), user_id: account.$id, redirect_path: safePath, expires_at: expiresAt, consumed_at: "" },
+      data: { state_hash: await sha256(state), user_id: account.$id, redirect_path: safePath, redirect_origin: redirectOrigin, expires_at: expiresAt, consumed_at: "" },
     }),
   });
   if (!response.ok) throw new Error("ctrader_oauth_state_create_failed");
@@ -465,7 +548,7 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
   queryUrl.searchParams.set("queries[]", JSON.stringify({ method: "equal", column: "state_hash", values: [stateHash] }));
   const lookup = await fetch(queryUrl, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } });
   if (!lookup.ok) return json({ error: "oauth_state_lookup_failed" }, 503);
-  const payload = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; redirect_path?: string; expires_at: string; consumed_at?: string }> };
+  const payload = await lookup.json() as { rows?: Array<{ $id: string; user_id: string; redirect_path?: string; redirect_origin?: string; expires_at: string; consumed_at?: string }> };
   const row = payload.rows?.[0];
   if (!row || row.consumed_at || Date.parse(row.expires_at) <= Date.now()) return json({ error: "oauth_state_expired_or_used" }, 400);
   try {
@@ -485,7 +568,7 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
     encryptBrokerToken(token.refreshToken, BROKER_TOKEN_ENCRYPTION_KEY),
   ]);
   const grantId = row.user_id.replace(/-/g, "").slice(0, 32);
-  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + tableId + "/rows";
+  const base = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/tablesdb/" + env.APPWRITE_DATABASE_ID + "/tables/" + CTRADER_GRANTS_TABLE_ID + "/rows";
   const grantData = { user_id: row.user_id, encrypted_access_token: access, encrypted_refresh_token: refresh, token_expires_at: new Date(Date.now() + Math.max(60, Math.min(Number(token.expiresIn) || 3600, 31536000)) * 1000).toISOString(), granted_scopes: "trading", status: "account_discovery_pending" };
   const existingGrant = await fetch(`${base}/${encodeURIComponent(grantId)}`, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } });
   const save = await fetch(existingGrant.ok ? `${base}/${encodeURIComponent(grantId)}` : base, {
@@ -497,7 +580,9 @@ async function handleCTraderCallback(request: Request, env: BrokerEnv): Promise<
   });
   if (!save.ok) return json({ error: "ctrader_secure_grant_storage_failed" }, 503);
   const safePath = row.redirect_path?.startsWith("/") && !row.redirect_path.startsWith("//") ? row.redirect_path : "/";
-  const destination = new URL(safePath, env.ALLOWED_ORIGIN);
+  const redirectOrigin = allowedBrokerRedirectOrigin(env, row.redirect_origin || "");
+  if (!redirectOrigin) return json({ error: "broker_redirect_origin_not_configured" }, 503);
+  const destination = new URL(safePath, redirectOrigin);
   destination.searchParams.set("ctrader", "connected");
   return Response.redirect(destination.toString(), 302);
 }
@@ -1319,7 +1404,7 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "unauthorized" }, 401, cors);
         const body = await request.json().catch(() => ({})) as { redirectPath?: string };
-        const result = await startDerivOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/");
+        const result = await startDerivOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/", request.headers.get("origin") || "");
         return json(result, 200, cors);
       } catch (error) {
         const message = error instanceof Error ? error.message : "deriv_connect_failed";
@@ -1430,7 +1515,7 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "unauthorized" }, 401, cors);
         const body = await request.json().catch(() => ({})) as { redirectPath?: string };
-        const result = await startCTraderOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/");
+        const result = await startCTraderOAuth(env as BrokerEnv, account, typeof body.redirectPath === "string" ? body.redirectPath : "/", request.headers.get("origin") || "");
         return json(result, 200, cors);
       } catch (error) {
         const message = error instanceof Error ? error.message : "ctrader_connect_failed";
@@ -1609,17 +1694,85 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/brokers/okx-futures/connect" && request.method === "POST") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const configured = env as BrokerEnv;
+        if (!configured.OKX_CREDENTIALS_TABLE_ID || !configured.BROKER_TOKEN_ENCRYPTION_KEY || !configured.APPWRITE_API_KEY) return json({ error: "okx_not_configured" }, 503, cors);
+        const body = await request.json().catch(() => null) as { apiKey?: string; apiSecret?: string; passphrase?: string } | null;
+        const apiKey = typeof body?.apiKey === "string" ? body.apiKey.trim() : "";
+        const apiSecret = typeof body?.apiSecret === "string" ? body.apiSecret.trim() : "";
+        const passphrase = typeof body?.passphrase === "string" ? body.passphrase : "";
+        if (apiKey.length < 16 || apiKey.length > 128 || apiSecret.length < 16 || apiSecret.length > 256 || passphrase.length < 1 || passphrase.length > 128) return json({ error: "invalid_okx_credentials" }, 400, cors);
+        const verified = await okxAccount(apiKey, apiSecret, passphrase);
+        const [encryptedKey, encryptedSecret, encryptedPassphrase] = await Promise.all([
+          encryptBrokerToken(apiKey, configured.BROKER_TOKEN_ENCRYPTION_KEY),
+          encryptBrokerToken(apiSecret, configured.BROKER_TOKEN_ENCRYPTION_KEY),
+          encryptBrokerToken(passphrase, configured.BROKER_TOKEN_ENCRYPTION_KEY),
+        ]);
+        await okxRow(configured, account.$id, "PATCH", {
+          user_id: account.$id, encrypted_api_key: encryptedKey, encrypted_api_secret: encryptedSecret,
+          encrypted_passphrase: encryptedPassphrase, api_key_last4: apiKey.slice(-4), status: "connected",
+          verified_at: new Date().toISOString(), account_uid: verified.uid, account_level: verified.accountLevel,
+          permissions: verified.permissions.join(","),
+        });
+        return json({ connected: true, provider: "okx_futures", apiKeyLast4: apiKey.slice(-4), accountUid: verified.uid, accountLevel: verified.accountLevel, permissions: verified.permissions, tradingEnabled: false }, 200, cors);
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "okx_connection_failed";
+        const status = code === "okx_not_configured" ? 503 : code.startsWith("invalid_") || code.includes("permission") || code.includes("read_only") ? 400 : 502;
+        return json({ error: code }, status, cors);
+      }
+    }
+
+    if (url.pathname === "/api/brokers/okx-futures/status" && request.method === "GET") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const configured = env as BrokerEnv;
+        const row = await okxRow(configured, account.$id, "GET") as { user_id?: string; api_key_last4?: string; status?: string; verified_at?: string; account_uid?: string; account_level?: string; permissions?: string } | null;
+        if (!row) return json({ connected: false, status: "not_connected", tradingEnabled: false }, 200, cors);
+        if (row.user_id !== account.$id) return json({ error: "okx_ownership_mismatch" }, 403, cors);
+        return json({ connected: row.status === "connected", status: row.status || "unknown", apiKeyLast4: row.api_key_last4 || null, verifiedAt: row.verified_at || null, accountUid: row.account_uid || null, accountLevel: row.account_level || null, permissions: (row.permissions || "").split(",").filter(Boolean), tradingEnabled: false }, 200, cors);
+      } catch (error) { return json({ error: error instanceof Error ? error.message : "okx_status_failed" }, 503, cors); }
+    }
+
+    if (url.pathname === "/api/brokers/okx-futures/disconnect" && request.method === "POST") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const configured = env as BrokerEnv;
+        const row = await okxRow(configured, account.$id, "GET") as { user_id?: string } | null;
+        if (row && row.user_id !== account.$id) return json({ error: "okx_ownership_mismatch" }, 403, cors);
+        await okxRow(configured, account.$id, "DELETE");
+        return json({ disconnected: true, providerKeyRevoked: false, tradingEnabled: false, note: "The encrypted local copy was deleted. Revoke this API key in OKX API Management as well." }, 200, cors);
+      } catch { return json({ error: "okx_disconnect_failed" }, 503, cors); }
+    }
+
     if (url.pathname === "/api/brokers/capabilities" && request.method === "GET") {
       const account = await authenticate(request, env);
       if (!account) return json({ error: "unauthorized" }, 401, cors);
       const configured = env as BrokerEnv;
+      const [ctraderStatesReady, ctraderGrantsReady, spotReady, futuresReady, derivStatesReady, derivGrantsReady, okxReady] = await Promise.all([
+        brokerTableReady(configured, configured.CTRADER_OAUTH_STATES_TABLE_ID),
+        brokerTableReady(configured, configured.CTRADER_GRANTS_TABLE_ID),
+        brokerTableReady(configured, configured.BINANCE_SPOT_CREDENTIALS_TABLE_ID),
+        brokerTableReady(configured, configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID),
+        brokerTableReady(configured, configured.DERIV_OAUTH_STATES_TABLE_ID),
+        brokerTableReady(configured, configured.DERIV_GRANTS_TABLE_ID),
+        brokerTableReady(configured, configured.OKX_CREDENTIALS_TABLE_ID),
+      ]);
       return json({
         providers: {
-          ctrader: Boolean(configured.CTRADER_CLIENT_ID && configured.CTRADER_CLIENT_SECRET && configured.CTRADER_REDIRECT_URI && configured.CTRADER_OAUTH_STATES_TABLE_ID && configured.CTRADER_GRANTS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY),
-          mt5: false, binance_spot: Boolean(configured.BINANCE_SPOT_CREDENTIALS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY && configured.APPWRITE_API_KEY), deriv_options: Boolean(configured.DERIV_CLIENT_ID && configured.DERIV_REDIRECT_URI && configured.DERIV_OAUTH_STATES_TABLE_ID && configured.DERIV_GRANTS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY && configured.APPWRITE_API_KEY), binance_futures: Boolean(configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID && configured.BROKER_TOKEN_ENCRYPTION_KEY && configured.APPWRITE_API_KEY), okx_futures: false,
+          ctrader: Boolean(configured.CTRADER_CLIENT_ID && configured.CTRADER_CLIENT_SECRET && configured.CTRADER_REDIRECT_URI && configured.BROKER_TOKEN_ENCRYPTION_KEY && ctraderStatesReady && ctraderGrantsReady),
+          mt5: false,
+          binance_spot: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && spotReady),
+          deriv_options: Boolean(configured.DERIV_CLIENT_ID && configured.DERIV_REDIRECT_URI && configured.BROKER_TOKEN_ENCRYPTION_KEY && derivStatesReady && derivGrantsReady),
+          binance_futures: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && futuresReady),
+          okx_futures: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && okxReady),
         },
         executionEnabled: false,
-        note: "Provider execution remains disabled until each provider's account, risk, order, and reconciliation tables pass security checks.",
+        note: "A provider is available only when its Appwrite tables are reachable and its required server configuration is present. Account connection does not enable order execution.",
       }, 200, cors);
     }
 

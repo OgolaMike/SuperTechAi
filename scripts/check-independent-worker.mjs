@@ -88,13 +88,16 @@ for (const [label, condition] of [
   ['Binance Spot credential rows are Worker-only', worker.includes('api_key_last4: apiKey.slice(-4)') && worker.includes('permissions: []')],
   ['Binance Spot status never returns credential ciphertext', worker.includes('/api/brokers/binance-spot/status') && worker.includes('apiKeyLast4: row.api_key_last4')],
   ['Binance Spot disconnect deletes only the authenticated member row', worker.includes('/api/brokers/binance-spot/disconnect') && worker.includes('binanceSpotRow(configured, account.$id, "DELETE")')],
-  ['Binance Spot order execution remains disabled', worker.includes('binance_spot: Boolean(configured.BINANCE_SPOT_CREDENTIALS_TABLE_ID') && worker.includes('executionEnabled: false')],
+  ['Binance Spot capability requires a reachable private Appwrite table and order execution remains disabled', worker.includes('binance_spot: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && spotReady)') && worker.includes('brokerTableReady(configured, configured.BINANCE_SPOT_CREDENTIALS_TABLE_ID)') && worker.includes('executionEnabled: false')],
   ['Binance Futures connection requires authenticated member identity', worker.includes('/api/brokers/binance-futures/connect') && worker.includes('authenticate(request, env)')],
   ['Binance Futures account verification uses signed USD-M endpoint', worker.includes('https://fapi.binance.com/fapi/v3/account?') && worker.includes('binanceFuturesAccount(apiKey, apiSecret)')],
   ['Binance Futures connection requires withdrawals disabled', worker.includes('data.canWithdraw !== false')],
   ['Binance Futures credentials are encrypted before Appwrite storage', worker.includes('provider: "binance_futures"') && worker.includes('encrypted_api_secret: encryptedSecret')],
   ['Binance Futures status and disconnect are member-scoped', worker.includes('/api/brokers/binance-futures/status') && worker.includes('/api/brokers/binance-futures/disconnect') && worker.includes('binance_futures_ownership_mismatch')],
-  ['Binance Futures order execution remains disabled', worker.includes('binance_futures: Boolean(configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID') && worker.includes('executionEnabled: false')],
+  ['Binance Futures capability requires a reachable private Appwrite table and order execution remains disabled', worker.includes('binance_futures: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && futuresReady)') && worker.includes('brokerTableReady(configured, configured.BINANCE_FUTURES_CREDENTIALS_TABLE_ID)') && worker.includes('executionEnabled: false')],
+  ['broker capabilities verify Appwrite table access before enabling providers', worker.includes('async function brokerTableReady') && worker.includes('allowedBrokerRedirectOrigin') && worker.includes('ctraderStatesReady && ctraderGrantsReady') && worker.includes('derivStatesReady && derivGrantsReady')],
+  ['cTrader and Deriv OAuth redirects are bound to an allowed initiating origin', worker.includes('redirect_origin: redirectOrigin') && worker.includes('new URL(safePath, redirectOrigin)') && !worker.includes('new URL(safePath, env.ALLOWED_ORIGIN)')],
+  ['cTrader OAuth writes to the configured state and grant tables', worker.includes('"/tables/" + CTRADER_OAUTH_STATES_TABLE_ID + "/rows"') && worker.includes('"/tables/" + CTRADER_GRANTS_TABLE_ID + "/rows"')],
   ['broker execution remains disabled by capability response', worker.includes('executionEnabled: false')],
   ['broker POST routes are allowed by CORS', worker.includes('GET, POST, PUT, PATCH, OPTIONS')],
   ['cTrader status endpoint returns no token material', worker.includes('/api/brokers/ctrader/status') && worker.includes('tokenExpiresAt: grant.token_expires_at')],
@@ -165,6 +168,13 @@ for (const [label, condition] of [
 
   ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],
 
+  ['OKX account verification uses the signed production account-config endpoint', worker.includes('fetch("https://www.okx.com" + requestPath') && worker.includes('OK-ACCESS-SIGN') && worker.includes('/api/v5/account/config') && worker.includes('/api/v5/account/balance')],
+  ['OKX API keys must be read-only with no trade or withdrawal permission', worker.includes('permissions.includes("read")') && worker.includes('permissions.includes("trade")') && worker.includes('permissions.includes("withdraw")')],
+  ['OKX API credentials, secret and passphrase are encrypted before storage', worker.includes('encrypted_passphrase: encryptedPassphrase') && worker.includes('encryptBrokerToken(passphrase')],
+  ['OKX connection status is member-scoped and never returns encrypted credentials', worker.includes('/api/brokers/okx-futures/status') && worker.includes('okx_ownership_mismatch') && worker.includes('apiKeyLast4: row.api_key_last4')],
+  ['OKX disconnect deletes only the authenticated member credential row', worker.includes('/api/brokers/okx-futures/disconnect') && worker.includes('okxRow(configured, account.$id, "DELETE")')],
+  ['OKX capability requires configured encryption and a reachable private Appwrite table', worker.includes('okx_futures: Boolean(configured.BROKER_TOKEN_ENCRYPTION_KEY && okxReady)') && worker.includes('brokerTableReady(configured, configured.OKX_CREDENTIALS_TABLE_ID)')],
+  ['OKX connection and all broker connections remain non-executing', worker.includes('tradingEnabled: false') && worker.includes('executionEnabled: false') && !worker.includes('/api/brokers/okx-futures/place-order')],
 ]) {
   if (!condition) failures.push(label);
 }

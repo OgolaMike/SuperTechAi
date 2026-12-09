@@ -17,6 +17,7 @@ type AuthState = {
   isApproved: boolean;
   accessError: boolean;
   accessErrorMessage: string | null;
+  maintenance: boolean;
   isPasswordRecovery: boolean;
   isEmailConfirmed: boolean;
 };
@@ -28,9 +29,17 @@ const emptyState: AuthState = {
   isApproved: false,
   accessError: false,
   accessErrorMessage: null,
+  maintenance: false,
   isPasswordRecovery: false,
   isEmailConfirmed: false,
 };
+
+export function isTemporaryServiceFailure(error: unknown): boolean {
+  const candidate = error as { message?: string; code?: number | string; httpStatus?: number };
+  const message = error instanceof Error ? error.message : candidate?.message ?? String(error ?? '');
+  const status = Number(candidate?.httpStatus ?? candidate?.code);
+  return status >= 500 || /unable to resolve|could not resolve|failed to fetch|fetch failed|network error|load failed|timed? ?out|timeout|temporarily unavailable|service unavailable|bad gateway|gateway timeout|name not resolved|dns|enotfound|err_name_not_resolved|err_connection/i.test(message);
+}
 
 function isUnauthenticated(error: unknown): boolean {
   const candidate = error as { code?: number | string; message?: string };
@@ -75,8 +84,9 @@ export function useAuthSession(): AuthState {
         await appwriteAccount.completeEmailVerification(userId, secret);
         setState({ ...emptyState, ready: true, isEmailConfirmed: true });
       } catch (error) {
+        const maintenance = isTemporaryServiceFailure(error);
         const detail = error instanceof Error ? error.message : 'Unknown Appwrite verification error';
-        setState({ ...emptyState, ready: true, accessError: true, accessErrorMessage: `Appwrite could not confirm this email: ${detail}` });
+        setState({ ...emptyState, ready: true, maintenance, accessError: !maintenance, accessErrorMessage: maintenance ? null : `Appwrite could not confirm this email: ${detail}` });
       }
       return;
     }
@@ -105,11 +115,13 @@ export function useAuthSession(): AuthState {
         accessErrorMessage: access.status === 'suspended' ? 'This membership is currently suspended. Contact the SuperTech AI team.' : null,
       });
     } catch (error) {
+      const maintenance = isTemporaryServiceFailure(error);
       setState({
         ...emptyState,
         ready: true,
-        accessError: !isUnauthenticated(error),
-        accessErrorMessage: isUnauthenticated(error) ? null : (error instanceof Error ? error.message : 'The Appwrite account service could not be reached.'),
+        maintenance,
+        accessError: !maintenance && !isUnauthenticated(error),
+        accessErrorMessage: maintenance || isUnauthenticated(error) ? null : (error instanceof Error ? error.message : 'The Appwrite account service could not be reached.'),
       });
     }
   }, []);
