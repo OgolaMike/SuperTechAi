@@ -60,6 +60,7 @@ const specs = [
       { key: "state_hash", type: "varchar", size: 64, required: true },
       { key: "user_id", type: "varchar", size: 36, required: true },
       { key: "redirect_path", type: "varchar", size: 512, required: true },
+      { key: "redirect_origin", type: "varchar", size: 256, required: false },
       { key: "expires_at", type: "varchar", size: 40, required: true },
       { key: "consumed_at", type: "varchar", size: 40, required: false },
     ],
