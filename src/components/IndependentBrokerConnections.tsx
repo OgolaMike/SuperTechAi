@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatLocalDateTime } from '@/lib/localTime';
 import { CheckCircle2, Clock3, Eye, EyeOff, Link2, RefreshCw, Unplug } from 'lucide-react';
+import { DerivConnectionCard } from './DerivConnectionCard';
 import {
   disconnectCTraderConnection,
   discoverCTraderAccounts,
@@ -190,6 +191,7 @@ export function IndependentBrokerConnections() {
       </div>}
       <p className="mt-3 text-[11px] leading-5 text-ink-2">Use a dedicated key, disable withdrawals, restrict IP access and grant only the permissions needed for Futures account verification. No orders can be placed from this connection yet.</p>
     </article>
+    <DerivConnectionCard />
     <article className="rounded-2xl border border-dashed border-line/15 bg-surface/[.02] p-5">
       <p className="text-sm font-semibold text-ink">Other brokers</p>
       <p className="mt-1 text-xs text-ink-2">MT5 and OKX Futures are being connected through the same independent secure service. They remain unavailable until their account and order checks are complete.</p>
