@@ -25,6 +25,7 @@ export function DerivConnectionCard({ enabled }: { enabled: boolean }) {
   const [message, setMessage] = useState('');
 
   const loadStatus = useCallback(async () => {
+    if (!enabled) { setStatus(EMPTY); setSelectedAccountId(''); return; }
     try {
       const result = await getDerivConnectionStatus();
       setStatus(result);
@@ -36,6 +37,7 @@ export function DerivConnectionCard({ enabled }: { enabled: boolean }) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) { setStatus(EMPTY); setSelectedAccountId(''); return; }
     const url = new URL(window.location.href);
     if (url.searchParams.get('deriv') === 'connected') {
       setMessage('Deriv authorization completed. Your encrypted connection has been saved.');
@@ -43,9 +45,10 @@ export function DerivConnectionCard({ enabled }: { enabled: boolean }) {
       window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
     void loadStatus();
-  }, [loadStatus]);
+  }, [loadStatus, enabled]);
 
   const connect = async () => {
+    if (!enabled) return;
     setBusy(true);
     setError('');
     setMessage('Opening Deriv secure authorization…');
@@ -121,6 +124,7 @@ export function DerivConnectionCard({ enabled }: { enabled: boolean }) {
         </div>
       </div>
 
+      {!enabled && <p className="mt-3 text-xs text-amber-500">Deriv OAuth is not fully configured on the Appwrite service yet. Connection is disabled until its secure tables and server secrets are verified.</p>}
       {status.connected && (
         <>
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-line/10 bg-surface/[.035] p-3 text-xs text-ink-2">
