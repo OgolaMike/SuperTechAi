@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
 import { Download, Share2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChartStylePicker, type ChartStyle } from '@/components/ChartStylePicker';
+import { transformChartCandles } from '@/lib/chartTransforms';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
 import { getLatestBreakRetestZones } from '@/lib/breakRetest';
@@ -51,10 +53,30 @@ function timeLabel(epoch: number, granularity: number) {
 export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
+  const styleStorageKey = `supertechai-chart-style-v1:${granularity}`;
+  const [chartStyle, setChartStyle] = useState<ChartStyle>(() => {
+    if (typeof window === 'undefined') return 'candles';
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem(styleStorageKey); } catch { /* storage may be blocked by the browser */ }
+    const valid: ChartStyle[] = ['candles', 'hollow', 'bars', 'hlc-bars', 'line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'columns', 'high-low', 'heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'];
+    return valid.includes(saved as ChartStyle) ? saved as ChartStyle : (granularity === 1 || timeframe.toLowerCase() === 's1' ? 'line' : 'candles');
+  });
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   const chartViewportRef = useRef<HTMLDivElement>(null);
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem(styleStorageKey); } catch { /* storage may be blocked by the browser */ }
+    const valid: ChartStyle[] = ['candles', 'hollow', 'bars', 'hlc-bars', 'line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'columns', 'high-low', 'heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'];
+    if (saved && valid.includes(saved as ChartStyle)) setChartStyle(saved as ChartStyle);
+    else setChartStyle(granularity === 1 || timeframe.toLowerCase() === 's1' ? 'line' : 'candles');
+  }, [styleStorageKey, granularity, timeframe]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(styleStorageKey, chartStyle); } catch { /* chart style still works for this session */ }
+  }, [styleStorageKey, chartStyle]);
 
   const exportChart = async (share: boolean) => {
     const svg = chartSvgRef.current;
@@ -174,9 +196,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       ? { ...candle, close: livePrice, high: Math.max(candle.high, livePrice), low: Math.min(candle.low, livePrice) }
       : candle)
     : candles;
+  const chartHistory = transformChartCandles(history, chartStyle);
   const historyCloses = history.map((item) => item.close);
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
+  const chartData = chartHistory.slice(visibleStart);
   // Detect zones from the original timeframe feed, not chart-adjusted candles.
   // A dashboard chart must only show the break/retest zone that agrees with its active signal.
   // Never let a newer opposite-direction setup override the displayed BUY or SELL.
@@ -206,11 +230,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   }
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
-  const isOneSecondLineChart = granularity === 1 || timeframe.toLowerCase() === '1s' || timeframe.toLowerCase() === 's1';
+  const isLineStyle = ['line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'kagi'].includes(chartStyle);
+  const isPointFigureStyle = chartStyle === 'point-figure';
   // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
   // Trade levels and break/retest zones remain at their true prices, but distant levels
   // must not compress the candles and Bollinger envelope into a narrow strip.
-  const visiblePriceValues = data.flatMap((candle, index) => isOneSecondLineChart
+  const visiblePriceValues = chartData.flatMap((candle, index) => isLineStyle
     ? [candle.close, stats[index]?.upper3 ?? candle.close, stats[index]?.lower3 ?? candle.close]
     : [candle.high, candle.low, stats[index]?.upper3 ?? candle.high, stats[index]?.lower3 ?? candle.low]);
   visiblePriceValues.push(chartLivePrice);
@@ -238,7 +263,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     return { ...zone, startX, top, height: Math.max(3, bottom - top), color: zone.direction === 'BUY' ? '#34d399' : '#fb7185' };
   });
 
-  const priceLinePath = data.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.close)}`).join(' ');
+  const priceLinePath = chartData.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.close)}`).join(' ');
+  const stepLinePath = chartData.map((point, index) => index === 0 ? `M ${x(index)} ${y(point.close)}` : `H ${x(index)} V ${y(point.close)}`).join(' ');
+  const baselinePrice = chartData[0]?.close ?? chartLivePrice;
+  const baselineY = y(baselinePrice);
+  const areaPath = `${priceLinePath} L ${x(chartData.length - 1)} ${y(min)} L ${x(0)} ${y(min)} Z`;
+  const baselineAreaPath = `${priceLinePath} L ${x(chartData.length - 1)} ${baselineY} L ${x(0)} ${baselineY} Z`;
+  const hlcAreaUpper = chartData.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.high)}`).join(' ');
+  const hlcAreaLower = chartData.slice().reverse().map((point, reverseIndex) => `L ${x(chartData.length - 1 - reverseIndex)} ${y(point.low)}`).join(' ');
   const linePath = (key: 'mean' | 'upper2' | 'upper25' | 'upper3' | 'lower2' | 'lower25' | 'lower3') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
     .filter(Boolean)
@@ -308,6 +340,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
           <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB 2.0 / 2.5 / 3.0σ</span>
+          <ChartStylePicker value={chartStyle} onChange={setChartStyle} />
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.0 — SOLID</span><span>2.5 – DASHED</span><span>3.0 · DOTTED</span></span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -316,7 +349,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
             <span className="text-cyan-200/70">LIVE</span><span>{currentPrice.toFixed(digits)}</span><span className="text-cyan-200/40">·</span><span className="text-cyan-200/70">CLOSES IN</span><span>{countdown}</span>
           </span>
-          <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} {isOneSecondLineChart ? 'price points' : 'candles'}</span>
+          <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} {isLineStyle ? 'price points' : chartStyle === 'point-figure' ? 'price columns' : 'bars'}</span>
           <button type="button" onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))} disabled={zoom === MIN_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom out chart" title="Zoom out chart"><ZoomOut className="h-4 w-4" /></button>
           <span className="min-w-10 text-center text-[10px] tabular-nums text-slate-300">{zoom.toFixed(1)}×</span>
           <button type="button" onClick={() => setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP))} disabled={zoom === MAX_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom in chart" title="Zoom in chart"><ZoomIn className="h-4 w-4" /></button>
@@ -324,7 +357,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={isOneSecondLineChart ? "One-second live price line chart with volatility bands, moving average, entry, stop-loss and take-profit levels" : "Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels"} style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
@@ -366,18 +399,38 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             <text x={PAD.left + 17} y={(levelLabelY.get(level.label) ?? y(level.value)) + 1} fill={level.color} fontSize="11" fontWeight="800" letterSpacing="0.45">{level.label}</text>
           </g>)}
 
-          {isOneSecondLineChart ? <g>
-            <path d={priceLinePath} fill="none" stroke="#38bdf8" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx={x(data.length - 1)} cy={y(data[data.length - 1].close)} r="5" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2" />
-          </g> : data.map((candle, index) => {
+          {isLineStyle ? <g>
+            {chartStyle === 'area' && <path d={areaPath} fill="#38bdf8" fillOpacity="0.15" />}
+            {chartStyle === 'baseline' && <><line x1={PAD.left} x2={svgWidth - PAD.right} y1={baselineY} y2={baselineY} stroke="#fbbf24" strokeDasharray="5 5" strokeOpacity=".75" /><path d={baselineAreaPath} fill={chartData[chartData.length - 1].close >= baselinePrice ? '#34d399' : '#fb7185'} fillOpacity=".18" /></>}
+            {chartStyle === 'hlc-area' && <path d={hlcAreaUpper + ' ' + hlcAreaLower + ' Z'} fill="#38bdf8" fillOpacity=".14" stroke="#38bdf8" strokeOpacity=".5" />}
+            <path d={chartStyle === 'step-line' ? stepLinePath : priceLinePath} fill="none" stroke={chartStyle === 'kagi' ? '#f5d778' : '#38bdf8'} strokeWidth={chartStyle === 'kagi' ? '4' : '3.5'} strokeLinecap="round" strokeLinejoin="round" />
+            {chartStyle === 'line-markers' && chartData.map((point, index) => <circle key={point.epoch} cx={x(index)} cy={y(point.close)} r="3.2" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.2" />)}
+            <circle cx={x(chartData.length - 1)} cy={y(chartData[chartData.length - 1].close)} r="5" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2" />
+          </g> : chartStyle === 'columns' ? chartData.map((point, index) => {
+            const base = y(baselinePrice);
+            const top = y(point.close);
+            return <rect key={point.epoch} x={x(index) - bodyW / 2} y={Math.min(top, base)} width={bodyW} height={Math.max(1.5, Math.abs(base - top))} fill={point.close >= baselinePrice ? '#38bdf8' : '#fb7185'} fillOpacity=".78" rx="1" />;
+          }) : isPointFigureStyle ? chartData.map((point, index) => {
+            const up = point.close >= point.open;
+            const color = up ? '#38bdf8' : '#fb7185';
+            const mid = (y(point.high) + y(point.low)) / 2;
+            return <g key={point.epoch} stroke={color} strokeWidth="2.2" strokeLinecap="round">
+              {up ? <><path d={'M ' + (x(index)-4) + ' ' + (mid-5) + ' L ' + (x(index)+4) + ' ' + (mid+5) + ' M ' + (x(index)+4) + ' ' + (mid-5) + ' L ' + (x(index)-4) + ' ' + (mid+5)} /><text x={x(index)} y={mid-9} textAnchor="middle" fill={color} stroke="none" fontSize="10" fontWeight="900">X</text></> : <><circle cx={x(index)} cy={mid} r="5" fill="none" /><text x={x(index)} y={mid+3} textAnchor="middle" fill={color} stroke="none" fontSize="9" fontWeight="900">O</text></>}
+            </g>;
+          }) : chartData.map((candle, index) => {
             const up = candle.close >= candle.open;
             const color = up ? '#2563eb' : '#ef4444';
             const top = y(Math.max(candle.open, candle.close));
             const bottom = y(Math.min(candle.open, candle.close));
             const bodyHeight = Math.max(2, bottom - top);
+            if (chartStyle === 'bars' || chartStyle === 'hlc-bars' || chartStyle === 'high-low') return <g key={candle.epoch}>
+              <line x1={x(index)} x2={x(index)} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth="2.2" />
+              {chartStyle === 'bars' && <line x1={x(index)-bodyW*.42} x2={x(index)} y1={y(candle.open)} y2={y(candle.open)} stroke={color} strokeWidth="2" />}{chartStyle !== 'high-low' && <line x1={x(index)} x2={x(index)+bodyW*.42} y1={y(candle.close)} y2={y(candle.close)} stroke={color} strokeWidth="2" />}
+            </g>;
+            const hollow = chartStyle === 'hollow' && up;
             return <g key={candle.epoch}>
               <line x1={x(index)} x2={x(index)} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth="2" />
-              <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth="0.8" />
+              <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={hollow ? '#080d18' : color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth={hollow ? '2' : '0.8'} />
             </g>;
           })}
 
@@ -431,7 +484,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 20</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
-          {isOneSecondLineChart ? <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-sky-400" /> Live price line</span> : <><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish candle</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish candle</span></>}
+          {isLineStyle ? <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-sky-400" /> {chartStyle === 'area' ? 'Price area' : chartStyle === 'baseline' ? 'Baseline view' : 'Live price line'}</span> : chartStyle === 'columns' ? <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-sky-400" /> Price columns</span> : <><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish</span></>}
         </div>
         <span className="min-w-0 break-words whitespace-normal font-semibold tracking-[0.08em] text-amber-200/90" title={`${assetName} (${symbol})`}>{assetName} <span className="text-white/60">·</span> {symbol}</span>
       </div>
