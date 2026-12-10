@@ -563,7 +563,7 @@ async function callPersonalAI(env: Env, messages: PersonalAIMessage[]): Promise<
     const model = env.GEMINI_MODEL || "gemini-2.5-flash";
     const system = messages.find(m => m.role === "system")?.content || "";
     const contents = messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method:"POST", headers:{"Content-Type":"application/json"}, signal:AbortSignal.timeout(25000), body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,generationConfig:{maxOutputTokens:700,temperature:0.6}}) });
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY!}, signal:AbortSignal.timeout(25000), body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,generationConfig:{maxOutputTokens:700,temperature:0.6}}) });
     if (!r.ok) throw new Error(`gemini_http_${r.status}`);
     const d = await r.json() as {candidates?:Array<{content?:{parts?:Array<{text?:string}>}}>};
     const answer=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("").trim();
