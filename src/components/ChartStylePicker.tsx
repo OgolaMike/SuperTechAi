@@ -118,7 +118,7 @@ export function ChartStylePicker({ value, onChange }: { value: ChartStyle; onCha
               </section>
             ))}
           </div>
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-sky-300/15 bg-sky-300/[0.045] px-3 py-2 text-[9px] leading-relaxed text-slate-400"><Activity className="h-3.5 w-3.5 shrink-0 text-sky-300" /> Price-based styles are derived from available OHLC history. Volume Footprint and Volume Candles unlock when the feed supplies the required volume data.</div>
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-sky-300/15 bg-sky-300/[0.045] px-3 py-2 text-[9px] leading-relaxed text-slate-400"><Activity className="h-3.5 w-3.5 shrink-0 text-sky-300" /> Renko, Line Break, Kagi and Point & Figure are derived from available OHLC history. Volume Candles, Footprint and Range unlock when the feed supplies the required volume or tick data.</div>
         </div>
       )}
     </div>
