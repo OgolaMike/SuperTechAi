@@ -91,7 +91,7 @@ export function ChartStylePicker({ value, onChange }: { value: ChartStyle; onCha
         <ChevronDown className={`h-3.5 w-3.5 text-amber-100/70 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div role="dialog" aria-label="Choose chart style" className="absolute right-0 top-11 z-50 max-h-[min(72vh,620px)] w-[min(92vw,620px)] overflow-y-auto rounded-2xl border border-amber-200/25 bg-[#08111f]/[0.98] p-3 shadow-[0_24px_80px_rgba(0,0,0,.72),0_0_34px_rgba(56,189,248,.10)] backdrop-blur-2xl sm:p-4">
+        <div role="dialog" aria-label="Choose chart style" className="fixed inset-x-3 top-20 z-[60] max-h-[calc(100dvh-6rem)] w-auto overflow-y-auto rounded-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:max-h-[min(72vh,620px)] sm:w-[min(92vw,620px)] border border-amber-200/25 bg-[#08111f]/[0.98] p-3 shadow-[0_24px_80px_rgba(0,0,0,.72),0_0_34px_rgba(56,189,248,.10)] backdrop-blur-2xl sm:p-4">
           <div className="mb-3 flex items-start justify-between gap-3 border-b border-white/10 pb-3">
             <div><div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[.2em] text-amber-200"><Sparkles className="h-3.5 w-3.5" /> Chart studio</div><h3 className="mt-1 text-sm font-bold text-white">Choose your market view</h3><p className="mt-1 text-[10px] leading-relaxed text-slate-400">Your choice is remembered for this timeframe.</p></div>
             <span className="rounded-lg border border-sky-300/20 bg-sky-300/[0.08] px-2 py-1 text-[9px] font-bold tracking-wider text-sky-200">SUPERTECH AI</span>
