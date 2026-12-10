@@ -60,7 +60,7 @@ type Props = {
   unifiedOnly?: boolean;
 };
 
-export function SignalCard({ asset, tf, loaded, price, aiModel, confluenceCount, unifiedOnly = false }: Props) {
+export function SignalCard({ asset, tf, price, aiModel, confluenceCount, unifiedOnly = false }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
   const signal = tf.latestSignal;
   const loading = tf.candles.length === 0;
