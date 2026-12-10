@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, BarChart3, CandlestickChart, Check, ChevronDown, CircleDot, LineChart, LockKeyhole, Sparkles } from 'lucide-react';
+import { Activity, CandlestickChart, Check, ChevronDown, LockKeyhole, Sparkles } from 'lucide-react';
 
 export type ChartStyle =
   | 'candles' | 'hollow' | 'bars' | 'hlc-bars' | 'line' | 'line-markers'
@@ -31,7 +31,7 @@ const GROUPS: Array<{ label: string; options: StyleOption[] }> = [
     { id: 'step-line', label: 'Step line', detail: 'Stepped closing-price path', icon: 'line', available: true },
     { id: 'area', label: 'Area', detail: 'Filled price area', icon: 'area', available: true },
     { id: 'baseline', label: 'Baseline', detail: 'Area relative to a reference price', icon: 'area', available: true },
-    { id: 'hlc-bars', label: 'HLC Area', detail: 'High–low range with close trace', icon: 'area', available: true },
+    { id: 'hlc-area', label: 'HLC Area', detail: 'High–low range with close trace', icon: 'area', available: true },
     { id: 'columns', label: 'Columns', detail: 'Vertical close-price columns', icon: 'blocks', available: true },
   ]},
   { label: 'Price-based', options: [
@@ -39,7 +39,7 @@ const GROUPS: Array<{ label: string; options: StyleOption[] }> = [
     { id: 'line-break', label: 'Line Break', detail: 'Three-line reversal method', icon: 'line', available: true },
     { id: 'kagi', label: 'Kagi', detail: 'Reversal-driven price path', icon: 'line', available: true },
     { id: 'point-figure', label: 'Point & Figure', detail: 'X/O price columns', icon: 'blocks', available: true },
-    { id: 'range', label: 'Range', detail: 'Equal-range derived bars', icon: 'bars', available: true },
+    { id: 'range', label: 'Range', detail: 'Requires tick-level price history', icon: 'bars', available: false, requirement: 'Requires tick-level price history to build accurate range bars.' },
   ]},
   { label: 'Data-dependent', options: [
     { id: 'volume-candles', label: 'Volume candles', detail: 'Candle width and intensity reflect volume', icon: 'candles', available: false, requirement: 'Requires reliable per-candle volume data.' },
