@@ -94,7 +94,7 @@ function pointFigure(candles: Candle[]): Candle[] {
   return candles.map(candle => {
     const move = candle.close - columnClose;
     const nextDirection = Math.abs(move) >= reversal ? (move > 0 ? 1 : -1) : Math.abs(move) >= box && (direction === 0 || move * direction > 0) ? (move > 0 ? 1 : -1) : direction;
-    if (nextDirection !== 0 && (direction === 0 || nextDirection === direction || Math.abs(move) >= reversal)) {
+    if (nextDirection !== 0 && (direction === 0 || (nextDirection === direction && move * direction > 0) || Math.abs(move) >= reversal)) {
       const open = columnClose;
       const boxes = Math.max(1, Math.floor(Math.abs(move) / box));
       columnClose += nextDirection * boxes * box;
