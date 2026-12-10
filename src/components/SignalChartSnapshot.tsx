@@ -206,15 +206,13 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   }
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
+  const isOneSecondLineChart = granularity === 1 || timeframe.toLowerCase() === '1s' || timeframe.toLowerCase() === 's1';
   // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
   // Trade levels and break/retest zones remain at their true prices, but distant levels
   // must not compress the candles and Bollinger envelope into a narrow strip.
-  const visiblePriceValues = data.flatMap((candle, index) => [
-    candle.high,
-    candle.low,
-    stats[index]?.upper3 ?? candle.high,
-    stats[index]?.lower3 ?? candle.low,
-  ]);
+  const visiblePriceValues = data.flatMap((candle, index) => isOneSecondLineChart
+    ? [candle.close, stats[index]?.upper3 ?? candle.close, stats[index]?.lower3 ?? candle.close]
+    : [candle.high, candle.low, stats[index]?.upper3 ?? candle.high, stats[index]?.lower3 ?? candle.low]);
   visiblePriceValues.push(chartLivePrice);
 
   const rawMin = Math.min(...visiblePriceValues);
@@ -240,6 +238,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     return { ...zone, startX, top, height: Math.max(3, bottom - top), color: zone.direction === 'BUY' ? '#34d399' : '#fb7185' };
   });
 
+  const priceLinePath = data.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.close)}`).join(' ');
   const linePath = (key: 'mean' | 'upper2' | 'upper25' | 'upper3' | 'lower2' | 'lower25' | 'lower3') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
     .filter(Boolean)
@@ -317,7 +316,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
             <span className="text-cyan-200/70">LIVE</span><span>{currentPrice.toFixed(digits)}</span><span className="text-cyan-200/40">·</span><span className="text-cyan-200/70">CLOSES IN</span><span>{countdown}</span>
           </span>
-          <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} candles</span>
+          <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} {isOneSecondLineChart ? 'price points' : 'candles'}</span>
           <button type="button" onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))} disabled={zoom === MIN_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom out chart" title="Zoom out chart"><ZoomOut className="h-4 w-4" /></button>
           <span className="min-w-10 text-center text-[10px] tabular-nums text-slate-300">{zoom.toFixed(1)}×</span>
           <button type="button" onClick={() => setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP))} disabled={zoom === MAX_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom in chart" title="Zoom in chart"><ZoomIn className="h-4 w-4" /></button>
@@ -325,7 +324,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label="Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels" style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={isOneSecondLineChart ? "One-second live price line chart with volatility bands, moving average, entry, stop-loss and take-profit levels" : "Candlestick chart with directional market cloud, upper and lower volatility bands, moving average, entry, stop-loss and take-profit levels"} style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
@@ -367,7 +366,10 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             <text x={PAD.left + 17} y={(levelLabelY.get(level.label) ?? y(level.value)) + 1} fill={level.color} fontSize="11" fontWeight="800" letterSpacing="0.45">{level.label}</text>
           </g>)}
 
-          {data.map((candle, index) => {
+          {isOneSecondLineChart ? <g>
+            <path d={priceLinePath} fill="none" stroke="#38bdf8" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx={x(data.length - 1)} cy={y(data[data.length - 1].close)} r="5" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2" />
+          </g> : data.map((candle, index) => {
             const up = candle.close >= candle.open;
             const color = up ? '#2563eb' : '#ef4444';
             const top = y(Math.max(candle.open, candle.close));
@@ -429,8 +431,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 20</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
-          <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish candle</span>
-          <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish candle</span>
+          {isOneSecondLineChart ? <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-sky-400" /> Live price line</span> : <><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish candle</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish candle</span></>}
         </div>
         <span className="min-w-0 break-words whitespace-normal font-semibold tracking-[0.08em] text-amber-200/90" title={`${assetName} (${symbol})`}>{assetName} <span className="text-white/60">·</span> {symbol}</span>
       </div>
