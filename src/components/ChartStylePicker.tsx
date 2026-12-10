@@ -3,7 +3,7 @@ import { Activity, CandlestickChart, Check, ChevronDown, LockKeyhole, Sparkles }
 
 export type ChartStyle =
   | 'candles' | 'hollow' | 'bars' | 'hlc-bars' | 'line' | 'line-markers'
-  | 'step-line' | 'area' | 'baseline' | 'columns' | 'high-low' | 'heikin-ashi'
+  | 'step-line' | 'area' | 'baseline' | 'hlc-area' | 'columns' | 'high-low' | 'heikin-ashi'
   | 'renko' | 'line-break' | 'kagi' | 'point-figure' | 'range'
   | 'volume-candles' | 'footprint';
 
