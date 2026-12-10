@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
 import { Download, Share2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChartStylePicker, type ChartStyle } from '@/components/ChartStylePicker';
+import { transformChartCandles } from '@/lib/chartTransforms';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
 import { getLatestBreakRetestZones } from '@/lib/breakRetest';
@@ -51,10 +53,21 @@ function timeLabel(epoch: number, granularity: number) {
 export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
+  const styleStorageKey = `supertechai-chart-style-v1:${granularity}`;
+  const [chartStyle, setChartStyle] = useState<ChartStyle>(() => {
+    if (typeof window === 'undefined') return 'candles';
+    const saved = window.localStorage.getItem(styleStorageKey);
+    const valid: ChartStyle[] = ['candles', 'hollow', 'bars', 'hlc-bars', 'line', 'line-markers', 'step-line', 'area', 'baseline', 'columns', 'high-low', 'heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'];
+    return valid.includes(saved as ChartStyle) ? saved as ChartStyle : 'candles';
+  });
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   const chartViewportRef = useRef<HTMLDivElement>(null);
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    window.localStorage.setItem(styleStorageKey, chartStyle);
+  }, [styleStorageKey, chartStyle]);
 
   const exportChart = async (share: boolean) => {
     const svg = chartSvgRef.current;
@@ -174,9 +187,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       ? { ...candle, close: livePrice, high: Math.max(candle.high, livePrice), low: Math.min(candle.low, livePrice) }
       : candle)
     : candles;
+  const chartHistory = transformChartCandles(history, chartStyle);
   const historyCloses = history.map((item) => item.close);
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
+  const chartData = chartHistory.slice(visibleStart);
   // Detect zones from the original timeframe feed, not chart-adjusted candles.
   // A dashboard chart must only show the break/retest zone that agrees with its active signal.
   // Never let a newer opposite-direction setup override the displayed BUY or SELL.
@@ -206,11 +221,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   }
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
-  const isOneSecondLineChart = granularity === 1 || timeframe.toLowerCase() === '1s' || timeframe.toLowerCase() === 's1';
+  const isLineStyle = ['line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'kagi'].includes(chartStyle);
+  const isPointFigureStyle = chartStyle === 'point-figure';
   // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
   // Trade levels and break/retest zones remain at their true prices, but distant levels
   // must not compress the candles and Bollinger envelope into a narrow strip.
-  const visiblePriceValues = data.flatMap((candle, index) => isOneSecondLineChart
+  const visiblePriceValues = chartData.flatMap((candle, index) => isLineStyle
     ? [candle.close, stats[index]?.upper3 ?? candle.close, stats[index]?.lower3 ?? candle.close]
     : [candle.high, candle.low, stats[index]?.upper3 ?? candle.high, stats[index]?.lower3 ?? candle.low]);
   visiblePriceValues.push(chartLivePrice);
@@ -238,7 +254,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     return { ...zone, startX, top, height: Math.max(3, bottom - top), color: zone.direction === 'BUY' ? '#34d399' : '#fb7185' };
   });
 
-  const priceLinePath = data.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.close)}`).join(' ');
+  const priceLinePath = chartData.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.close)}`).join(' ');
+  const stepLinePath = chartData.map((point, index) => index === 0 ? `M ${x(index)} ${y(point.close)}` : `H ${x(index)} V ${y(point.close)}`).join(' ');
+  const baselinePrice = chartData[0]?.close ?? chartLivePrice;
+  const baselineY = y(baselinePrice);
+  const areaPath = `${priceLinePath} L ${x(chartData.length - 1)} ${y(min)} L ${x(0)} ${y(min)} Z`;
+  const baselineAreaPath = `${priceLinePath} L ${x(chartData.length - 1)} ${baselineY} L ${x(0)} ${baselineY} Z`;
+  const hlcAreaUpper = chartData.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.high)}`).join(' ');
+  const hlcAreaLower = chartData.slice().reverse().map((point, reverseIndex) => `L ${x(chartData.length - 1 - reverseIndex)} ${y(point.low)}`).join(' ');
   const linePath = (key: 'mean' | 'upper2' | 'upper25' | 'upper3' | 'lower2' | 'lower25' | 'lower3') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
     .filter(Boolean)
