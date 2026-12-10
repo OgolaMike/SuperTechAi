@@ -56,7 +56,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const styleStorageKey = `supertechai-chart-style-v1:${granularity}`;
   const [chartStyle, setChartStyle] = useState<ChartStyle>(() => {
     if (typeof window === 'undefined') return 'candles';
-    const saved = window.localStorage.getItem(styleStorageKey);
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem(styleStorageKey); } catch { /* storage may be blocked by the browser */ }
     const valid: ChartStyle[] = ['candles', 'hollow', 'bars', 'hlc-bars', 'line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'columns', 'high-low', 'heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'];
     return valid.includes(saved as ChartStyle) ? saved as ChartStyle : (granularity === 1 || timeframe.toLowerCase() === 's1' ? 'line' : 'candles');
   });
@@ -66,14 +67,15 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(styleStorageKey);
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem(styleStorageKey); } catch { /* storage may be blocked by the browser */ }
     const valid: ChartStyle[] = ['candles', 'hollow', 'bars', 'hlc-bars', 'line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'columns', 'high-low', 'heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'];
     if (saved && valid.includes(saved as ChartStyle)) setChartStyle(saved as ChartStyle);
     else setChartStyle(granularity === 1 || timeframe.toLowerCase() === 's1' ? 'line' : 'candles');
   }, [styleStorageKey, granularity, timeframe]);
 
   useEffect(() => {
-    window.localStorage.setItem(styleStorageKey, chartStyle);
+    try { window.localStorage.setItem(styleStorageKey, chartStyle); } catch { /* chart style still works for this session */ }
   }, [styleStorageKey, chartStyle]);
 
   const exportChart = async (share: boolean) => {
@@ -423,7 +425,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             const bodyHeight = Math.max(2, bottom - top);
             if (chartStyle === 'bars' || chartStyle === 'hlc-bars' || chartStyle === 'high-low') return <g key={candle.epoch}>
               <line x1={x(index)} x2={x(index)} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth="2.2" />
-              {chartStyle !== 'high-low' && <><line x1={x(index)-bodyW*.42} x2={x(index)} y1={y(candle.open)} y2={y(candle.open)} stroke={color} strokeWidth="2" /><line x1={x(index)} x2={x(index)+bodyW*.42} y1={y(candle.close)} y2={y(candle.close)} stroke={color} strokeWidth="2" /></>}
+              {chartStyle === 'bars' && <line x1={x(index)-bodyW*.42} x2={x(index)} y1={y(candle.open)} y2={y(candle.open)} stroke={color} strokeWidth="2" />}{chartStyle !== 'high-low' && <line x1={x(index)} x2={x(index)+bodyW*.42} y1={y(candle.close)} y2={y(candle.close)} stroke={color} strokeWidth="2" />}
             </g>;
             const hollow = chartStyle === 'hollow' && up;
             return <g key={candle.epoch}>
