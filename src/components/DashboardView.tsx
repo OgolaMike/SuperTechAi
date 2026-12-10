@@ -120,7 +120,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   : undefined;
                 return (
                   <div key={`${symbol}-${timeframe.granularity}`} className="min-w-0">
-                    <SignalCard asset={asset} tf={tf} loaded={loaded} price={prices[symbol]} aiModel={aiModel} confluenceCount={confluenceCount} unifiedOnly />
+                    <SignalCard asset={asset} tf={tf} loaded={loaded || (tf.currentSma !== null && tf.stdDev !== null)} price={prices[symbol]} aiModel={aiModel} confluenceCount={confluenceCount} unifiedOnly />
                   </div>
                 );
               })}
