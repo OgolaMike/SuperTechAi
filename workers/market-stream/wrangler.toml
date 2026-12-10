@@ -1,0 +1,17 @@
+name = "supertechai-market-stream"
+main = "src/index.js"
+compatibility_date = "2026-12-10"
+
+[[durable_objects.bindings]]
+name = "MARKET_STREAM_HUB"
+class_name = "MarketStreamHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MarketStreamHub"]
+
+[vars]
+STREAM_PROTOCOL_VERSION = "1"
+
+# Configure the ingest credential separately:
+# npx wrangler secret put STREAM_INGEST_TOKEN --config workers/market-stream/wrangler.toml
