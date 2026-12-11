@@ -12,7 +12,7 @@ input uint   RelayPort = 8765;
 input uint   ReconnectMilliseconds = 1000;
 
 int g_socket = INVALID_HANDLE;
-ulong g_last_connect_attempt = 0;
+uint g_last_connect_attempt = 0;
 ulong g_sent_ticks = 0;
 
 void CloseRelay()
@@ -67,7 +67,7 @@ void OnTimer()
 {
    if(g_socket == INVALID_HANDLE || !SocketIsConnected(g_socket))
    {
-      ulong now = GetTickCount64();
+      uint now = GetTickCount();
       if(now - g_last_connect_attempt >= ReconnectMilliseconds)
       {
          g_last_connect_attempt = now;
