@@ -190,17 +190,30 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     } finally { setExporting(false); }
   };
 
-  // Retain the full candle history for SMA/BB warm-up; display the latest 60 candles.
-  const history = livePrice != null && Number.isFinite(livePrice) && candles.length > 0
+  // Keep the normal live-chart path lightweight: only the visible candles and
+  // the 19 preceding closes needed for the rolling SMA/BB window are prepared
+  // on each tick. Stateful chart transforms still receive the full live history.
+  const hasLivePrice = livePrice != null && Number.isFinite(livePrice) && candles.length > 0;
+  const usesStatefulTransform = ['heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'].includes(chartStyle);
+  const history = usesStatefulTransform && hasLivePrice
     ? candles.map((candle, index) => index === candles.length - 1
       ? { ...candle, close: livePrice, high: Math.max(candle.high, livePrice), low: Math.min(candle.low, livePrice) }
       : candle)
     : candles;
   const chartHistory = transformChartCandles(history, chartStyle);
-  const historyCloses = history.map((item) => item.close);
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
+  if (hasLivePrice && !usesStatefulTransform) {
+    const lastIndex = data.length - 1;
+    const last = data[lastIndex];
+    data[lastIndex] = { ...last, close: livePrice, high: Math.max(last.high, livePrice), low: Math.min(last.low, livePrice) };
+  }
   const chartData = chartHistory.slice(visibleStart);
+  if (hasLivePrice && !usesStatefulTransform) {
+    const lastIndex = chartData.length - 1;
+    const last = chartData[lastIndex];
+    chartData[lastIndex] = { ...last, close: livePrice, high: Math.max(last.high, livePrice), low: Math.min(last.low, livePrice) };
+  }
   // Detect zones from the original timeframe feed, not chart-adjusted candles.
   // A dashboard chart must only show the break/retest zone that agrees with its active signal.
   // Never let a newer opposite-direction setup override the displayed BUY or SELL.
@@ -208,8 +221,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     breakRetestCandles?.length ? breakRetestCandles : candles,
     granularity,
   ).filter((zone) => !direction || zone.direction === direction).slice(0, 1);
-  // Recalculate only the visible candles; the preceding history is used solely for SMA warm-up.
-  const stats = data.map((_, index) => rolling(historyCloses, visibleStart + index));
+  // SMA/BB values for the visible window need at most 79 closes, not the
+  // entire loaded history. Keep the original 20-period population calculation.
+  const warmupStart = Math.max(0, candles.length - VISIBLE_CANDLES - SMA_PERIOD + 1);
+  const visibleCloses = candles.slice(warmupStart).map((candle, index, values) => {
+    const isLatest = index === values.length - 1;
+    return isLatest && hasLivePrice ? livePrice : candle.close;
+  });
+  const stats = data.map((_, index) => rolling(visibleCloses, visibleStart - warmupStart + index));
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockEpoch(Math.floor(Date.now() / 1000)), 1000);
