@@ -209,7 +209,7 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes wrangler pages deploy dist --project-name supertechai --branch="$PAGES_BRANCH" 2>&1 | tee /tmp/pages-deploy.log
-          DEPLOYMENT_URL="$(grep -Eo 'https://[a-f0-9]+\\.supertechai\\.pages\\.dev' /tmp/pages-deploy.log | head -n 1)"
+          DEPLOYMENT_URL="$(grep -Eo 'https://[a-f0-9]+\.supertechai\.pages\.dev' /tmp/pages-deploy.log | head -n 1)"
           test -n "$DEPLOYMENT_URL"
           echo "deployment_url=$DEPLOYMENT_URL" >> "$GITHUB_OUTPUT"
           echo "Unique Pages deployment URL: $DEPLOYMENT_URL"
