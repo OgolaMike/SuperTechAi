@@ -111,8 +111,7 @@ export type Asset = {
 export const DEFAULT_ASSET = 'R_25';
 export const MAX_MONITORED_ASSETS = 1;
 
-const PREFERRED_SMA_PERIOD = 1440;
-const FALLBACK_SMA_PERIOD = 144;
+const SMA_PERIOD = 144;
 const BOLLINGER_PERIOD = 20;
 const BB_DEVIATION = 2.5;
 
@@ -171,18 +170,13 @@ function rollingStats(values: number[], period: number): Stats[] {
 }
 
 // Signals are emitted only for a genuine, confirmed close-through of the selected SMA.
-// Prefer SMA1440 whenever at least 1440 confirmed candles are available; otherwise use
-// SMA144 as the explicitly requested fallback. With fewer than 144 candles, emit no
-// crossover signals and leave the long-period SMA unavailable rather than inventing one.
+// Use SMA144 consistently on every timeframe. With fewer than 144 confirmed candles,
+// leave the SMA unavailable and emit no crossover signals rather than inventing one.
 export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch: number): TfState {
   const confirmed = [...candles]
     .sort((a, b) => a.epoch - b.epoch)
     .filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
-  const smaPeriod = confirmed.length >= PREFERRED_SMA_PERIOD
-    ? PREFERRED_SMA_PERIOD
-    : confirmed.length >= FALLBACK_SMA_PERIOD
-      ? FALLBACK_SMA_PERIOD
-      : null;
+  const smaPeriod = confirmed.length >= SMA_PERIOD ? SMA_PERIOD : null;
   const closes = confirmed.map((candle) => candle.close);
   const smaStats = smaPeriod == null
     ? confirmed.map(() => ({ mean: null, deviation: null }))
