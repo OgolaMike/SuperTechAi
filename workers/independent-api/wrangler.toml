@@ -7,7 +7,9 @@ APPWRITE_ENDPOINT = "https://fra.cloud.appwrite.io/v1"
 APPWRITE_PROJECT_ID = "6b06de46003dde834eb6"
 ALLOWED_ORIGIN = "https://main.supertechai.pages.dev,https://supertechai-appwrite.pages.dev"
 OPENAI_NEWS_MODEL = "gpt-4.1-mini"
-PERSONAL_AI_MODEL = "grok-4.7"
+GEMINI_MODEL = "gemini-2.5-flash"
+GROQ_MODEL = "llama-3.3-70b-versatile"
+CF_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 APPWRITE_DATABASE_ID = "6b06e4d900325c304d98"
 MEMBER_PROFILES_TABLE_ID = "6b074d7f001787b0d0c8"
 ACADEMY_LESSONS_TABLE_ID = "academy_lessons"
@@ -35,5 +37,6 @@ DERIV_GRANTS_TABLE_ID = "deriv_account_grants"
 # FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
 # COMMISSION_EVENTS_TABLE_ID = "commission_events"
 
-# Keep OPENAI_API_KEY only for the separate News/Academy AI features. My AI Companion uses the server-only xAI secret.
-# Set with: npx wrangler secret put XAI_API_KEY --config workers/independent-api/wrangler.toml
+# My AI Companion free-tier provider order: Gemini → Groq → Cloudflare Workers AI.
+# Store GEMINI_API_KEY, GROQ_API_KEY and CF_API_TOKEN as Worker secrets; set CF_ACCOUNT_ID as a Worker variable.
+# XAI_API_KEY remains an optional legacy fallback. OPENAI_API_KEY remains separate for News/Academy.

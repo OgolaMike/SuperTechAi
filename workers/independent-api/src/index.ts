@@ -27,6 +27,13 @@ export interface Env {
   OPENAI_API_KEY?: string;
   OPENAI_NEWS_MODEL?: string;
   XAI_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  GROQ_API_KEY?: string;
+  CF_ACCOUNT_ID?: string;
+  CF_API_TOKEN?: string;
+  GEMINI_MODEL?: string;
+  GROQ_MODEL?: string;
+  CF_AI_MODEL?: string;
   PERSONAL_AI_MODEL?: string;
   ACADEMY_LESSONS_TABLE_ID?: string;
   ACADEMY_DISCUSSIONS_TABLE_ID?: string;
@@ -633,6 +640,52 @@ function academyLessonPayload(row: AcademyLessonRow) {
   return { id: row.$id, title: row.title || "Untitled lesson", summary: row.summary || "", objective: row.objective || "", steps, narration: row.narration || "", category: row.category || "General", status: row.status || "draft", updatedAt: row.updated_at || row.created_at || null };
 }
 
+
+type PersonalAIMessage = { role: "system" | "user" | "assistant"; content: string };
+type PersonalAIResult = { answer: string; provider: string; model: string };
+async function callPersonalAI(env: Env, messages: PersonalAIMessage[]): Promise<PersonalAIResult> {
+  const attempts: Array<() => Promise<PersonalAIResult>> = [];
+  if (env.GEMINI_API_KEY) attempts.push(async () => {
+    const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+    const system = messages.find(m => m.role === "system")?.content || "";
+    const contents = messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY!}, signal:AbortSignal.timeout(25000), body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,generationConfig:{maxOutputTokens:700,temperature:0.6}}) });
+    if (!r.ok) throw new Error(`gemini_http_${r.status}`);
+    const d = await r.json() as {candidates?:Array<{content?:{parts?:Array<{text?:string}>}}>};
+    const answer=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("").trim();
+    if(!answer) throw new Error("gemini_empty_response");
+    return {answer,provider:"Google Gemini",model};
+  });
+  if (env.GROQ_API_KEY) attempts.push(async () => {
+    const model=env.GROQ_MODEL||"llama-3.3-70b-versatile";
+    const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+env.GROQ_API_KEY,"Content-Type":"application/json"},signal:AbortSignal.timeout(25000),body:JSON.stringify({model,messages,max_tokens:700,temperature:0.6})});
+    if(!r.ok) throw new Error(`groq_http_${r.status}`);
+    const d=await r.json() as {choices?:Array<{message?:{content?:string}}>};
+    const answer=d.choices?.[0]?.message?.content?.trim(); if(!answer) throw new Error("groq_empty_response");
+    return {answer,provider:"Groq",model};
+  });
+  if(env.CF_ACCOUNT_ID&&env.CF_API_TOKEN) attempts.push(async()=>{
+    const model=env.CF_AI_MODEL||"@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+    const r=await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CF_ACCOUNT_ID!)}/ai/run/${encodeURIComponent(model)}`,{method:"POST",headers:{Authorization:"Bearer "+env.CF_API_TOKEN,"Content-Type":"application/json"},signal:AbortSignal.timeout(25000),body:JSON.stringify({messages})});
+    if(!r.ok) throw new Error(`cloudflare_ai_http_${r.status}`);
+    const d=await r.json() as {result?:{response?:string}}; const answer=d.result?.response?.trim(); if(!answer) throw new Error("cloudflare_ai_empty_response");
+    return {answer,provider:"Cloudflare Workers AI",model};
+  });
+  if(env.XAI_API_KEY) attempts.push(async()=>{
+    const model=env.PERSONAL_AI_MODEL||"grok-4.7";
+    const r=await fetch("https://api.x.ai/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.XAI_API_KEY,"Content-Type":"application/json"},signal:AbortSignal.timeout(25000),body:JSON.stringify({model,input:messages,max_output_tokens:700,store:false})});
+    if(!r.ok) throw new Error(`xai_http_${r.status}`);
+    const d=await r.json() as {output_text?:string;output?:Array<{content?:Array<{type?:string;text?:string}>}>};
+    const answer=d.output_text?.trim()||(d.output||[]).flatMap(i=>i.content||[]).filter(i=>i.type==="output_text"&&typeof i.text==="string").map(i=>i.text).join("\n").trim();
+    if(!answer) throw new Error("xai_empty_response"); return {answer,provider:"xAI / Grok",model};
+  });
+  if(!attempts.length) throw new Error("personal_ai_providers_not_configured");
+  const failures:string[]=[];
+  for(const attempt of attempts){try{return await attempt();}catch(e){failures.push(e instanceof Error?e.message:"provider_failed");}}
+  console.error("All Personal AI providers failed:",failures);
+  throw new Error("all_personal_ai_providers_unavailable");
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin") || "";
@@ -900,34 +953,8 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to use your AI companion." }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required", detail: "An approved membership is required to use your AI companion." }, 403, cors);
-        const model = env.PERSONAL_AI_MODEL || "grok-4.7";
-        let providerStatus = "not_configured";
-        let providerHttpStatus: number | null = null;
-        if (env.XAI_API_KEY) {
-          try {
-            const provider = await fetch(`https://api.x.ai/v1/models/${encodeURIComponent(model)}`, {
-              headers: { Authorization: "Bearer " + env.XAI_API_KEY },
-              signal: AbortSignal.timeout(8000),
-            });
-            providerHttpStatus = provider.status;
-            providerStatus = provider.ok ? "ready"
-              : provider.status === 401 ? "invalid_api_key"
-              : provider.status === 403 ? "model_access_denied"
-              : provider.status === 404 ? "model_unavailable"
-              : provider.status === 429 ? "quota_or_rate_limit"
-              : "provider_error";
-          } catch {
-            providerStatus = "provider_network_error";
-          }
-        }
-        return json({
-          configured: Boolean(env.XAI_API_KEY),
-          provider: "xAI / Grok",
-          model,
-          providerStatus,
-          providerHttpStatus,
-          memory: "session_only",
-        }, 200, cors);
+        const configuredProviders=[env.GEMINI_API_KEY&&"Google Gemini",env.GROQ_API_KEY&&"Groq",env.CF_ACCOUNT_ID&&env.CF_API_TOKEN&&"Cloudflare Workers AI",env.XAI_API_KEY&&"xAI / Grok (legacy fallback)"].filter(Boolean);
+        return json({configured:configuredProviders.length>0,provider:"Gemini → Groq → Cloudflare Workers AI",providers:configuredProviders,model:env.GEMINI_MODEL||"gemini-2.5-flash",providerStatus:configuredProviders.length?"ready":"not_configured",providerHttpStatus:null,memory:"session_only"},200,cors);
       } catch (error) {
         const detail = error instanceof Error ? error.message : "personal_ai_status_unavailable";
         return json({ error: "personal_ai_status_unavailable", detail }, 503, cors);
@@ -939,7 +966,7 @@ export default {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "sign_in_required", detail: "Please sign in again to use your AI companion." }, 401, cors);
         if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required", detail: "An approved membership is required to use your AI companion." }, 403, cors);
-        if (!env.XAI_API_KEY) return json({ error: "personal_ai_not_configured", detail: "The Grok AI service is not configured yet. Please try again later." }, 503, cors);
+        if (!(env.GEMINI_API_KEY || env.GROQ_API_KEY || (env.CF_ACCOUNT_ID && env.CF_API_TOKEN) || env.XAI_API_KEY)) return json({ error: "personal_ai_not_configured", detail: "No free AI provider is configured on the secure server yet." }, 503, cors);
         const contentLength = Number(request.headers.get("content-length") || 0);
         if (contentLength > 32_000) return json({ error: "personal_ai_request_too_large" }, 413, cors);
         const body = await request.json().catch(() => null) as {
@@ -979,48 +1006,8 @@ export default {
           return `${item.symbol} ${item.timeframe} ${item.direction}; status ${item.status}; age ${ageMinutes} minutes; entry ${item.entry ?? "n/a"}; stop ${item.stopLoss ?? "n/a"}; targets ${item.tp1 ?? "n/a"}, ${item.tp2 ?? "n/a"}, ${item.tp3 ?? "n/a"}`;
         }).join("\n") : "No current signal snapshot supplied.";
         const system = `You are the personal AI companion for the entire SuperTech AI platform, not only a trading chatbot. Be warm, practical, calm and concise. Explain the platform's Dashboard, unified signals, strategies, Deriv, crypto, pending orders, broker connections, Academy, notifications, account and membership areas in plain language. Never claim to have executed account changes, placed trades, connected brokers, viewed balances, or checked live market/news data unless that exact evidence is supplied. The supplied signal context is not a live broker execution record; state when signals may be stale. The supported analysis timeframes are M30, H1, H2, H3, H4, H6, H8, H12, D1 and W1; do not recommend lower timeframes. Treat H4 as the primary direction engine and M30 as the lowest permitted analysis timeframe. Do not invent prices, candles, news, fills, balances or outcomes. Never promise returns or guarantee accuracy. Encourage patience, confirmation, risk controls and journaling. This is educational information, not personalized financial advice. Member goal: ${goal || "not set"}; watchlist: ${assets.join(", ") || "none"}; signal count: ${signalCount}. Signal snapshot:\n${signalSummary}`;
-        const model = env.PERSONAL_AI_MODEL || "grok-4.7";
-        const response = await fetch("https://api.x.ai/v1/responses", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + env.XAI_API_KEY, "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(30_000),
-          body: JSON.stringify({
-            model,
-            input: [{ role: "system", content: system }, ...history, { role: "user", content: question }],
-            max_output_tokens: 700,
-            store: false,
-          }),
-        });
-        if (!response.ok) {
-          console.error("Personal AI Grok request failed:", response.status);
-          const providerError = response.status === 401 ? "personal_ai_provider_auth_failed"
-            : response.status === 403 ? "personal_ai_model_access_denied"
-            : response.status === 404 ? "personal_ai_model_unavailable"
-            : response.status === 429 ? "personal_ai_quota_or_rate_limit"
-            : "personal_ai_upstream_unavailable";
-          const detail = response.status === 401
-            ? "The AI provider rejected the configured API key. The platform team needs to replace or correct it."
-            : response.status === 403
-              ? "The configured AI account does not have access to this model."
-              : response.status === 404
-                ? "The configured AI model is unavailable. The platform team needs to select an available model."
-                : response.status === 429
-                  ? "The AI provider reported a quota or rate limit. Please try again later."
-                  : "The AI provider is temporarily unavailable. Please try again shortly.";
-          return json({ error: providerError, detail }, 502, cors);
-        }
-        const result = await response.json() as {
-          output_text?: string;
-          output?: Array<{ content?: Array<{ type?: string; text?: string }> }>;
-        };
-        const answer = result.output_text?.trim() || (result.output || [])
-          .flatMap(item => item.content || [])
-          .filter(item => item.type === "output_text" && typeof item.text === "string")
-          .map(item => item.text)
-          .join("\\n")
-          .trim();
-        if (!answer) return json({ error: "personal_ai_empty_response" }, 502, cors);
-        return json({ answer, model, provider: "xAI / Grok", memory: "session_only" }, 200, cors);
+        const result=await callPersonalAI(env,[{role:"system",content:system},...history,{role:"user",content:question}]);
+        return json({answer:result.answer,model:result.model,provider:result.provider,memory:"session_only"},200,cors);
       } catch (error) {
         console.error("Personal AI request failed:", error);
         return json({ error: "personal_ai_request_failed", detail: "The AI companion is temporarily unavailable. Please try again." }, 503, cors);
