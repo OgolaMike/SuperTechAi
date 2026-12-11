@@ -8,6 +8,7 @@ import {
   NATIVE_TIMEFRAME_GRANULARITIES,
   aggregateHourlyCandles,
   aggregateDailyCandles,
+  aggregateCalendarMonthCandles,
   computeTfState,
   emptyTfState,
   mergeCandle,
@@ -22,6 +23,7 @@ const M30_GRANULARITY = 1800;
 const HOURLY_GRANULARITY = 3600;
 const DAILY_GRANULARITY = 86400;
 const WEEKLY_GRANULARITY = 604800;
+const MONTHLY_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => ['1M', '3M', '6M', '12M'].includes(timeframe.label));
 const ALL_ASSET_M30_HISTORY = 200;
 // Coalesce live updates at roughly one frame on common 60 Hz displays.
 // This reduces the previous 50 ms batching ceiling while avoiding per-tick React renders.
@@ -153,6 +155,49 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     setStates({});
     setPrices({});
     setLoaded(false);
+
+    const hydrateMonthlyFromDaily = (symbol: string, dailyCandles: Candle[]) => {
+      for (const timeframe of MONTHLY_TIMEFRAMES) {
+        const months = timeframe.label === '1M' ? 1 : timeframe.label === '3M' ? 3 : timeframe.label === '6M' ? 6 : 12;
+        const aggregated = aggregateCalendarMonthCandles(dailyCandles, months);
+        candlesRef.current[symbol] ??= {};
+        candlesRef.current[symbol][timeframe.granularity] = aggregated;
+        pendingChartUpdatesRef.current[symbol] ??= {};
+        pendingChartUpdatesRef.current[symbol][timeframe.granularity] = aggregated;
+        const confirmedEpoch = latestConfirmedEpoch(aggregated, timeframe.granularity, Math.floor(Date.now() / 1000));
+        const computeKey = `${symbol}:${timeframe.granularity}`;
+        if (confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
+          computedConfirmedRef.current[computeKey] = confirmedEpoch;
+          recompute(symbol, timeframe.granularity);
+        }
+      }
+      if (!chartFlushTimerRef.current) {
+        chartFlushTimerRef.current = setTimeout(() => {
+          const updates = pendingChartUpdatesRef.current;
+          pendingChartUpdatesRef.current = {};
+          chartFlushTimerRef.current = null;
+          setStates((previous) => {
+            let changed = false;
+            const next = { ...previous };
+            for (const [assetSymbol, timeframeUpdates] of Object.entries(updates)) {
+              const existingAsset = next[assetSymbol];
+              if (!existingAsset) continue;
+              let nextAsset = existingAsset;
+              for (const [rawGranularity, chartCandles] of Object.entries(timeframeUpdates)) {
+                const key = Number(rawGranularity);
+                const existingState = nextAsset[key];
+                if (!existingState || existingState.chartCandles === chartCandles) continue;
+                if (nextAsset === existingAsset) nextAsset = { ...existingAsset };
+                nextAsset[key] = { ...existingState, chartCandles };
+                changed = true;
+              }
+              if (nextAsset !== existingAsset) next[assetSymbol] = nextAsset;
+            }
+            return changed ? next : previous;
+          });
+        }, LIVE_CHART_FLUSH_MS);
+      }
+    };
 
     const hydrateWeeklyFromDaily = (symbol: string, dailyCandles: Candle[]) => {
       const aggregated = aggregateDailyCandles(dailyCandles, WEEKLY_GRANULARITY);
@@ -338,7 +383,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       const nextCandles = mergeCandle(candlesRef.current[symbol][granularity] ?? [], candle);
       candlesRef.current[symbol][granularity] = nextCandles;
       if (granularity === HOURLY_GRANULARITY) hydrateSyntheticFromHourly(symbol, nextCandles);
-      if (granularity === DAILY_GRANULARITY) hydrateWeeklyFromDaily(symbol, nextCandles);
+      if (granularity === DAILY_GRANULARITY) { hydrateWeeklyFromDaily(symbol, nextCandles); hydrateMonthlyFromDaily(symbol, nextCandles); }
       // Keep chart candles live independently from closed-candle signal calculations.
       pendingChartUpdatesRef.current[symbol] ??= {};
       pendingChartUpdatesRef.current[symbol][granularity] = nextCandles;
@@ -424,7 +469,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
                     if (confirmedEpoch !== null) computedConfirmedRef.current[`${symbol}:${timeframe.granularity}`] = confirmedEpoch;
                     recompute(symbol, timeframe.granularity);
                     if (timeframe.granularity === HOURLY_GRANULARITY) hydrateSyntheticFromHourly(symbol, candles);
-                    if (timeframe.granularity === DAILY_GRANULARITY) hydrateWeeklyFromDaily(symbol, candles);
+                    if (timeframe.granularity === DAILY_GRANULARITY) { hydrateWeeklyFromDaily(symbol, candles); hydrateMonthlyFromDaily(symbol, candles); }
                   }),
               ),
             );
@@ -447,7 +492,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
                 if (confirmedEpoch !== null) computedConfirmedRef.current[`${symbol}:${granularity}`] = confirmedEpoch;
                 recompute(symbol, granularity);
                 if (granularity === HOURLY_GRANULARITY) hydrateSyntheticFromHourly(symbol, candles);
-                if (granularity === DAILY_GRANULARITY) hydrateWeeklyFromDaily(symbol, candles);
+                if (granularity === DAILY_GRANULARITY) { hydrateWeeklyFromDaily(symbol, candles); hydrateMonthlyFromDaily(symbol, candles); }
               });
             }));
 
