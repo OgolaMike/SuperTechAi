@@ -1,4 +1,5 @@
 name: Deploy Appwrite edition to main.supertechai.pages.dev
+# Re-run production alias smoke tests after correcting the health-check target.
 
 on:
   push:
