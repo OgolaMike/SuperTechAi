@@ -25,10 +25,10 @@ export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 43200, label: 'H12', role: 'Major market context', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 86400, label: 'D1', role: 'Daily market context', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 604800, label: 'W1', role: 'Highest timeframe · weekly bias', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 2764800, label: '1M', role: 'Monthly market context', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 8035200, label: '3M', role: 'Quarterly market context', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 16070400, label: '6M', role: 'Half-year market context', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 31708800, label: '12M', role: 'Annual market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 2678400, label: '1M', role: 'Monthly market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 7948800, label: '3M', role: 'Quarterly market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 15897600, label: '6M', role: 'Half-year market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 31622400, label: '12M', role: 'Annual market context', candleCount: CHART_HISTORY_CANDLES },
 ];
 
 export const FAST_TIMEFRAMES: Timeframe[] = [
