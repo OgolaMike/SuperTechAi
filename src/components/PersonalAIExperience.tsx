@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { BrainCircuit, Sparkles, ShieldAlert, BookOpen, MessageCircle, Send, Compass, Target } from 'lucide-react';
 import { askIndependentPersonalAI, getIndependentPersonalAIStatus } from '@/lib/independentApi';
 
+type PersonalAISource = { title: string; url: string };
+type PersonalAIMessage = { role: 'assistant' | 'member'; text: string; sources?: PersonalAISource[] };
 type SignalContextItem = { symbol: string; timeframe: string; direction: 'BUY' | 'SELL'; signalEpoch: number; status: string; entry: number; stopLoss: number; tp1: number; tp2: number; tp3: number };
 type Props = { signalsCount?: number; monitoredAssets?: string[]; signalContext?: SignalContextItem[] };
 
@@ -17,9 +19,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileMessage, setProfileMessage] = useState('');
   const [question, setQuestion] = useState('');
-  type PersonalAISource = { title: string; url: string };
-type PersonalAIMessage = { role: 'assistant' | 'member'; text: string; sources?: PersonalAISource[] };
-const [messages, setMessages] = useState<PersonalAIMessage[]>([]);
+  const [messages, setMessages] = useState<PersonalAIMessage[]>([]);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -95,7 +95,16 @@ const [messages, setMessages] = useState<PersonalAIMessage[]>([]);
       setServiceStatus('connected');
       setMessages((prev) => [...prev, { role: 'assistant', text: data.answer, sources: data.sources || [] }]);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not connect to your AI companion. Try again.';
+      const rawMessage = err instanceof Error ? err.message : '';
+      const providerMessages: Record<string, string> = {
+        personal_ai_provider_auth_failed: 'Google Gemini rejected the secure API key. The platform team must check the server secret.',
+        personal_ai_model_unavailable: 'The configured Gemini model is not available to this API key. The platform team must select an enabled model.',
+        personal_ai_quota_or_rate_limit: 'Gemini has reached its current quota or rate limit. Please try again later.',
+        personal_ai_request_rejected: 'Gemini rejected this request configuration. The platform team needs to review the model and tool settings.',
+        personal_ai_incomplete_response: 'Gemini did not complete the response. Please try again.',
+        personal_ai_upstream_unavailable: 'Gemini is temporarily unavailable. Please try again shortly.',
+      };
+      const message = providerMessages[rawMessage] || rawMessage || 'Could not connect to your AI companion. Try again.';
       setServiceStatus('unavailable');
       setError(message);
       setMessages((prev) => [...prev, { role: 'assistant', text: 'I couldn’t reach my AI service right now. Please try again shortly.' }]);
