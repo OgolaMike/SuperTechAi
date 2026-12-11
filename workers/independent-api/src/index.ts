@@ -28,6 +28,7 @@ export interface Env {
   OPENAI_NEWS_MODEL?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_ENABLE_GOOGLE_SEARCH?: string;
   ACADEMY_LESSONS_TABLE_ID?: string;
   ACADEMY_DISCUSSIONS_TABLE_ID?: string;
   ACADEMY_PROGRESS_TABLE_ID?: string;
@@ -656,7 +657,7 @@ async function callGemini(env: Env, messages: PersonalAIMessage[]): Promise<{ an
       input: conversation,
       store: false,
       tools: [
-        { type: "google_search" },
+        ...(env.GEMINI_ENABLE_GOOGLE_SEARCH === "true" ? [{ type: "google_search" }] : []),
         { type: "url_context" },
         { type: "code_execution" },
       ],
@@ -974,7 +975,7 @@ export default {
           model: env.GEMINI_MODEL || "gemini-4-hydrogen",
           providerStatus: env.GEMINI_API_KEY ? "configured_unverified" : "not_configured",
           providerHttpStatus: null,
-          capabilities: ["Google Search grounding", "URL Context", "Code Execution", "SuperTech signal context"],
+          capabilities: [...(env.GEMINI_ENABLE_GOOGLE_SEARCH === "true" ? ["Google Search grounding"] : []), "URL Context", "Code Execution", "SuperTech signal context"],
           memory: "session_only",
         }, 200, cors);
       } catch (error) {
@@ -1027,9 +1028,9 @@ export default {
           const ageMinutes = Math.max(0, Math.round((Date.now() / 1000 - item.signalEpoch) / 60));
           return `${item.symbol} ${item.timeframe} ${item.direction}; status ${item.status}; age ${ageMinutes} minutes; entry ${item.entry ?? "n/a"}; stop ${item.stopLoss ?? "n/a"}; targets ${item.tp1 ?? "n/a"}, ${item.tp2 ?? "n/a"}, ${item.tp3 ?? "n/a"}`;
         }).join("\n") : "No current signal snapshot supplied.";
-        const system = `You are the personal AI companion for the entire SuperTech AI platform, not only a trading chatbot. Be warm, practical, calm and concise. Explain the platform's Dashboard, unified signals, strategies, Deriv, crypto, pending orders, broker connections, Academy, notifications, account and membership areas in plain language. Never claim to have executed account changes, placed trades, connected brokers, viewed balances, or checked live market/news data unless that exact evidence is supplied. The supplied signal context is not a live broker execution record; state when signals may be stale. The available signal timeframes are S10, S15, S30, M1, M5, M15, M30, H1, H2, H3, H4, H6, H8, H12, D1, W1, 1M, 3M, 6M and 12M. H4 remains the primary direction engine; use the timeframe relevant to the member’s question and explain when a timeframe has insufficient history. Use Google Search for current events, news and facts that may have changed; cite sources returned by search. Use URL Context to inspect links supplied by the member. Use Code Execution for non-trivial calculations and analysis of data actually supplied. Clearly distinguish sourced facts, calculations, platform signal snapshots and your own interpretation. Do not invent prices, candles, news, fills, balances or outcomes. Never promise returns or guarantee accuracy. Encourage patience, confirmation, risk controls and journaling. This is educational information, not personalized financial advice. Member goal: ${goal || "not set"}; watchlist: ${assets.join(", ") || "none"}; signal count: ${signalCount}. Signal snapshot:\n${signalSummary}`;
+        const system = `You are the personal AI companion for the entire SuperTech AI platform, not only a trading chatbot. Be warm, practical, calm and concise. Explain the platform's Dashboard, unified signals, strategies, Deriv, crypto, pending orders, broker connections, Academy, notifications, account and membership areas in plain language. Never claim to have executed account changes, placed trades, connected brokers, viewed balances, or checked live market/news data unless that exact evidence is supplied. The supplied signal context is not a live broker execution record; state when signals may be stale. The available signal timeframes are S10, S15, S30, M1, M5, M15, M30, H1, H2, H3, H4, H6, H8, H12, D1, W1, 1M, 3M, 6M and 12M. H4 remains the primary direction engine; use the timeframe relevant to the member’s question and explain when a timeframe has insufficient history. Use Google Search for current events, news and facts that may have changed only when the search tool is enabled; cite sources returned by search. If search is not enabled, clearly state when you cannot verify current information. Use URL Context to inspect links supplied by the member. Use Code Execution for non-trivial calculations and analysis of data actually supplied. Clearly distinguish sourced facts, calculations, platform signal snapshots and your own interpretation. Do not invent prices, candles, news, fills, balances or outcomes. Never promise returns or guarantee accuracy. Encourage patience, confirmation, risk controls and journaling. This is educational information, not personalized financial advice. Member goal: ${goal || "not set"}; watchlist: ${assets.join(", ") || "none"}; signal count: ${signalCount}. Signal snapshot:\n${signalSummary}`;
         const result = await callGemini(env, [{ role: "system", content: system }, ...history, { role: "user", content: question }]);
-        return json({ answer: result.answer, model: result.model, provider: "Google Gemini", sources: result.sources, capabilities: ["Google Search grounding", "URL Context", "Code Execution", "SuperTech signal context"], memory: "session_only" }, 200, cors);
+        return json({ answer: result.answer, model: result.model, provider: "Google Gemini", sources: result.sources, capabilities: [...(env.GEMINI_ENABLE_GOOGLE_SEARCH === "true" ? ["Google Search grounding"] : []), "URL Context", "Code Execution", "SuperTech signal context"], memory: "session_only" }, 200, cors);
       } catch (error) {
         console.error("Personal AI request failed:", error);
         const detail = error instanceof Error && /^personal_ai_[a-z_]+$/.test(error.message) ? error.message : "personal_ai_upstream_unavailable";
