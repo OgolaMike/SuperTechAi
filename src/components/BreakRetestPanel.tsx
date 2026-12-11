@@ -22,6 +22,11 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   const [zoom, setZoom] = useState(1);
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
+  const postSignalCandles = candles.filter((candle) => candle.epoch >= setup.confirmationEpoch);
+  const targetReached = postSignalCandles.some((candle) => setup.direction === 'BUY' ? candle.high >= setup.target : candle.low <= setup.target);
+  const stopTouched = postSignalCandles.some((candle) => setup.direction === 'BUY' ? candle.low <= setup.stopLoss : candle.high >= setup.stopLoss);
+  const targetHitEpoch = postSignalCandles.find((candle) => setup.direction === 'BUY' ? candle.high >= setup.target : candle.low <= setup.target)?.epoch ?? null;
   const exportChartImage = async (share: boolean) => {
     const svg = chartSvgRef.current;
     if (!svg || exporting) return;
@@ -96,8 +101,8 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
           { label: 'ENTRY PRICE', value: fmt(setup.entry), color: '#bfdbfe' },
           { label: 'BREAK LEVEL', value: fmt((setup.zoneLow + setup.zoneHigh) / 2), color: '#fbbf24' },
           { label: 'RETEST ZONE', value: `${fmt(setup.zoneLow)} – ${fmt(setup.zoneHigh)}`, color: '#c4b5fd' },
-          { label: 'TAKE PROFIT', value: fmt(setup.target), color: '#4ade80' },
-          { label: 'STOP LOSS', value: fmt(setup.stopLoss), color: '#fb7185' },
+          { label: targetReached ? '✓ TAKE PROFIT HIT' : 'TAKE PROFIT', value: fmt(setup.target), color: '#4ade80' },
+          { label: stopTouched ? '✓ STOP LOSS TOUCHED' : 'STOP LOSS', value: fmt(setup.stopLoss), color: '#fb7185' },
         ];
         const cardGap = 12;
         const cardWidth = (W - 56 - cardGap * 4) / 5;
@@ -111,14 +116,26 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create chart image.')), 'image/png'));
         const safeSymbol = setup.symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${setup.timeframe}-BreakRetest.png`, { type: 'image/png' });
-        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)} · Stop ${fmt(setup.stopLoss)}`, files: [file] });
-        } else {
+        const downloadImage = () => {
           const url = URL.createObjectURL(png); const link = document.createElement('a');
-          link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+          link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        };
+        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          try {
+            await navigator.share({ title: `SuperTech AI · ${setup.symbol} ${setup.timeframe}`, text: `${setup.direction} Break & Retest · ${formatDateTime(setup.confirmationEpoch)} · Entry ${fmt(setup.entry)} · Target ${fmt(setup.target)}${targetReached ? ' ✓ HIT' : ''} · Stop ${fmt(setup.stopLoss)}${stopTouched ? ' (touched)' : ''}`, files: [file] });
+            setExportMessage('Chart shared successfully.');
+          } catch (shareError) {
+            if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
+            downloadImage();
+            setExportMessage('Your browser could not open sharing. The chart image was downloaded instead.');
+          }
+        } else {
+          downloadImage();
+          setExportMessage(share ? 'Image downloaded. Attach it in WhatsApp or another app to share.' : 'Chart image downloaded.');
         }
       } finally { URL.revokeObjectURL(svgUrl); }
-    } catch (error) { console.error('SuperTech AI Break & Retest chart export failed', error); }
+    } catch (error) { console.error('SuperTech AI Break & Retest chart export failed', error); setExportMessage(error instanceof Error ? error.message : 'Chart image could not be prepared.'); }
     finally { setExporting(false); }
   };
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
@@ -194,6 +211,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
         <button type="button" onClick={() => void exportChartImage(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/40 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5"/>{exporting ? 'Preparing…' : 'Share image'}</button>
         <button type="button" onClick={() => void exportChartImage(false)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50" aria-label="Download chart image"><Download className="h-3.5 w-3.5"/>Download</button>
+        {exportMessage && <span role="status" className="max-w-xs text-[10px] leading-relaxed text-cyan-200">{exportMessage}</span>}
       </div>
       {!fullscreen && <div className="flex shrink-0 items-center gap-1.5">
         <button type="button" onClick={()=>setZoom(v=>Math.max(1,v-0.25))} disabled={zoom<=1} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#111c2c] text-white disabled:opacity-35" aria-label="Zoom out chart"><ZoomOut className="h-4 w-4"/></button>
@@ -221,6 +239,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
       <line x1={P.left} x2={W-P.right} y1={y(setup.target)} y2={y(setup.target)} stroke="#fbbf24" strokeWidth="2" strokeDasharray="8 6"/>
       <rect x={W-P.right+4} y={y(setup.target)-12} width="104" height="24" rx="4" fill="#b7791f"/><text x={W-P.right+56} y={y(setup.target)+4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">TARGET {fmt(setup.target)}</text>
       {data.map((c,i)=>{const up=c.close>=c.open;const color=up?'#34d399':'#fb7185';const top=y(Math.max(c.open,c.close));const bottom=y(Math.min(c.open,c.close));return <g key={c.epoch}><line x1={x(i)} x2={x(i)} y1={y(c.high)} y2={y(c.low)} stroke={color} strokeWidth="2"/><rect x={x(i)-body/2} y={top} width={body} height={Math.max(2,bottom-top)} rx="1.2" fill={color}/></g>;})}
+      {targetHitEpoch != null && (() => { const index = data.findIndex((candle) => candle.epoch === targetHitEpoch); if (index < 0) return null; const cx = x(index); const cy = y(setup.target); return <g pointerEvents="none" aria-label="Take profit touched"><circle cx={cx} cy={cy} r="13" fill="#facc15" stroke="#fff7cc" strokeWidth="2"/><path d={`M ${cx-5} ${cy} l 3 4 l 7 -8`} fill="none" stroke="#422006" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/><text x={cx} y={cy-20} textAnchor="middle" fill="#fde68a" fontSize="12" fontWeight="900">TARGET HIT</text></g>; })()}
       {(() => { const index = confirmIndex; const candle = data[index]; if (!candle) return null; const cy = y(setup.confirmationPrice); const labelY = bullish ? cy + 12 : cy - 30; const labelWidth = 54; const labelX = Math.max(P.left, Math.min(W - P.right - labelWidth, x(index) - labelWidth / 2)); const label = bullish ? 'BUY' : 'SELL'; return <g><line x1={x(index)} x2={x(index)} y1={P.top} y2={H-P.bottom} stroke={accent} strokeOpacity=".45" strokeDasharray="4 6"/><circle cx={x(index)} cy={cy} r={6} fill={accent} stroke="#08111f" strokeWidth="2"/><rect x={labelX} y={labelY} width={labelWidth} height="21" rx="5" fill={accent}/><text x={labelX+labelWidth/2} y={labelY+14} textAnchor="middle" fill="#07111d" fontSize="10" fontWeight="800">{label}</text></g>; })()}
       <line x1={P.left} x2={W-P.right} y1={y(setup.entry)} y2={y(setup.entry)} stroke="#e2e8f0" strokeWidth="1.8" strokeDasharray="3 5" opacity=".95"/><rect x={W-P.right+4} y={y(setup.entry)-12} width="104" height="24" rx="4" fill="#475569"/><text x={W-P.right+56} y={y(setup.entry)+4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">ENTRY {fmt(setup.entry)}</text>
       <text x={P.left+6} y={H-10} fill="#64748b" fontSize="11" fontWeight="700">SUPERTECH AI · PURE PRICE ACTION · {setup.timeframe}</text>

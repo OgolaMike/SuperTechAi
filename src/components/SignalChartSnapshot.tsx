@@ -65,6 +65,22 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const chartViewportRef = useRef<HTMLDivElement>(null);
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
+
+  // Mark target/stop levels only when a post-signal candle wick actually reaches them.
+  // Candle OHLC cannot establish the intrabar order when multiple levels are crossed.
+  const reachedLevels = (() => {
+    if (!levels || !direction) return { tp1: false, tp2: false, tp3: false, stop: false };
+    const postSignalCandles = candles.filter((candle) => signalEpoch == null || candle.epoch >= signalEpoch);
+    const touched = (price: number, candle: Candle) => direction === 'BUY' ? candle.high >= price : candle.low <= price;
+    const stopped = (candle: Candle) => direction === 'BUY' ? candle.low <= levels.stopLoss : candle.high >= levels.stopLoss;
+    return {
+      tp1: postSignalCandles.some((candle) => touched(levels.tp1, candle)),
+      tp2: postSignalCandles.some((candle) => touched(levels.tp2, candle)),
+      tp3: postSignalCandles.some((candle) => touched(levels.tp3, candle)),
+      stop: postSignalCandles.some(stopped),
+    };
+  })();
 
   useEffect(() => {
     let saved: string | null = null;
@@ -154,10 +170,10 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
         const priceCards = [
           { label: 'ENTRY PRICE', value: levels?.entry?.toFixed(digits) ?? '—', color: '#bfdbfe' },
-          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80' },
-          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e' },
-          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a' },
-          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185' },
+          { label: reachedLevels.tp1 ? '✓ TAKE PROFIT 1 HIT' : 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80' },
+          { label: reachedLevels.tp2 ? '✓ TAKE PROFIT 2 HIT' : 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e' },
+          { label: reachedLevels.tp3 ? '✓ TAKE PROFIT 3 HIT' : 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a' },
+          { label: reachedLevels.stop ? '✓ STOP LOSS TOUCHED' : 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185' },
         ];
         const cardGap = 12;
         const cardWidth = (WIDTH - 56 - cardGap * 4) / 5;
@@ -172,9 +188,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create the chart image.')), 'image/png'));
         const safeSymbol = symbol.replace(/[^a-z0-9_-]/gi, '-');
         const file = new File([png], `SuperTechAI-${safeSymbol}-${timeframe}.png`, { type: 'image/png' });
-        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          await navigator.share({ title: `SuperTech AI · ${symbol} ${timeframe}`, text: `${direction ?? 'Market'} chart · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'} · Target ${levels?.tp1?.toFixed(digits) ?? '—'}`, files: [file] });
-        } else {
+        const downloadImage = () => {
           const downloadUrl = URL.createObjectURL(png);
           const link = document.createElement('a');
           link.href = downloadUrl;
@@ -182,11 +196,25 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           document.body.appendChild(link);
           link.click();
           link.remove();
-          URL.revokeObjectURL(downloadUrl);
+          window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1500);
+        };
+        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          try {
+            await navigator.share({ title: `SuperTech AI · ${symbol} ${timeframe}`, text: `${direction ?? 'Market'} chart · Entry ${levels?.entry?.toFixed(digits) ?? '—'} · Stop ${levels?.stopLoss?.toFixed(digits) ?? '—'}${reachedLevels.stop ? ' (touched)' : ''} · TP1 ${levels?.tp1?.toFixed(digits) ?? '—'}${reachedLevels.tp1 ? ' ✓ HIT' : ''} · TP2 ${levels?.tp2?.toFixed(digits) ?? '—'}${reachedLevels.tp2 ? ' ✓ HIT' : ''} · TP3 ${levels?.tp3?.toFixed(digits) ?? '—'}${reachedLevels.tp3 ? ' ✓ HIT' : ''}`, files: [file] });
+            setExportMessage('Chart shared successfully.');
+          } catch (shareError) {
+            if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
+            downloadImage();
+            setExportMessage('Your browser could not open sharing. The chart image was downloaded instead.');
+          }
+        } else {
+          downloadImage();
+          setExportMessage(share ? 'Image downloaded. Attach it in WhatsApp or another app to share.' : 'Chart image downloaded.');
         }
       } finally { URL.revokeObjectURL(imageUrl); }
     } catch (error) {
       console.error('SuperTech AI chart export failed', error);
+      setExportMessage(error instanceof Error ? error.message : 'Chart image could not be prepared.');
     } finally { setExporting(false); }
   };
 
@@ -337,6 +365,22 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     !level.label.startsWith('TAKE PROFIT') ||
     all.findIndex((candidate) => candidate.label.startsWith('TAKE PROFIT') && candidate.value === level.value) === index
   ) : [];
+  // Mark the first candle that actually trades through each TP price after the signal.
+  // The marker is part of the SVG, so it appears both on-screen and in downloaded/shared images.
+  const targetTouchMarkers = direction && levels ? [
+    { label: 'TP1', value: levels.tp1 },
+    { label: 'TP2', value: levels.tp2 },
+    { label: 'TP3', value: levels.tp3 },
+  ].filter((target, index, all) =>
+    Number.isFinite(target.value) &&
+    all.findIndex((candidate) => candidate.value === target.value) === index
+  ).flatMap((target) => {
+    const hitIndex = data.findIndex((candle) =>
+      (signalEpoch == null || candle.epoch >= signalEpoch) &&
+      (direction === 'BUY' ? candle.high >= target.value : candle.low <= target.value)
+    );
+    return hitIndex < 0 ? [] : [{ ...target, hitIndex }];
+  }) : [];
   // Keep nearby price-level tags readable without moving their actual price lines.
   const levelLabelY = new Map<string, number>();
   const sortedLevelLabels = levelsToDraw.map((level) => ({ label: level.label, target: y(level.value) })).sort((a, b) => a.target - b.target);
@@ -365,6 +409,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => void exportChart(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5" />{exporting ? 'Preparing…' : 'Share image'}</button>
           <button type="button" onClick={() => void exportChart(false)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50" aria-label="Download chart image"><Download className="h-3.5 w-3.5" />Download</button>
+          {exportMessage && <span role="status" className="max-w-xs text-[10px] leading-relaxed text-cyan-200">{exportMessage}</span>}
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
             <span className="text-cyan-200/70">LIVE</span><span>{currentPrice.toFixed(digits)}</span><span className="text-cyan-200/40">·</span><span className="text-cyan-200/70">CLOSES IN</span><span>{countdown}</span>
           </span>
@@ -453,6 +498,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
+          {targetTouchMarkers.map((target) => <g key={target.label} pointerEvents="none" aria-label={`${target.label} touched`}>
+            <circle cx={x(target.hitIndex)} cy={y(target.value)} r="13" fill="#facc15" fillOpacity="0.96" stroke="#fff7cc" strokeWidth="2" />
+            <path d={`M ${x(target.hitIndex)-5} ${y(target.value)} l 3 4 l 7 -8`} fill="none" stroke="#422006" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <text x={x(target.hitIndex)} y={y(target.value)-20} textAnchor="middle" fill="#fde68a" fontSize="12" fontWeight="900">{target.label} HIT</text>
+          </g>)}
           {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
             <rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height}
               rx="3" fill={zone.color} fillOpacity="0.24" stroke={zone.color} strokeWidth="3" strokeDasharray="9 3" />
