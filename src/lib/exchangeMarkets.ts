@@ -2,6 +2,7 @@ import type { Candle } from '@/lib/deriv';
 import { OFFICIAL_TIMEFRAMES, aggregateHourlyCandles, aggregateCalendarMonthCandles, computeTfState, type TfState } from '@/lib/sma';
 
 export const EXCHANGE_OPTIONS = [
+  { id: 'BINANCE', name: 'Binance', quote: 'USDT' },
   { id: 'OKX', name: 'OKX', quote: 'USDT' },
   { id: 'BYBIT', name: 'Bybit', quote: 'USDT' },
   { id: 'KUCOIN', name: 'KuCoin', quote: 'USDT' },
@@ -40,7 +41,17 @@ const get = async (url: string) => {
 
 async function fetchExchangeTickersUncached(exchange: ExchangeId): Promise<ExchangeTicker[]> {
   let rows: ExchangeTicker[] = [];
-  if (exchange === 'OKX') {
+  if (exchange === 'BINANCE') {
+    const d = await get('https://api.binance.com/api/v3/ticker/24hr');
+    rows = (Array.isArray(d) ? d : []).flatMap((x: Record<string, unknown>) => {
+      const symbol = clean(x.symbol);
+      if (!symbol.endsWith('USDT')) return [];
+      const base = symbol.slice(0, -4), price = num(x.lastPrice), open24h = num(x.openPrice);
+      const quoteVolume = num(x.quoteVolume);
+      if (!valid(price) || !valid(open24h) || !Number.isFinite(quoteVolume) || quoteVolume < 0) return [];
+      return [{ exchange, symbol, base, quote: 'USDT', price, open24h, changePct: num(x.priceChangePercent), quoteVolume }];
+    });
+  } else if (exchange === 'OKX') {
     const d = await get('https://www.okx.com/api/v5/market/tickers?instType=SPOT');
     rows = (d.data ?? []).flatMap((x: Record<string, unknown>) => {
       const [base, quote] = clean(x.instId).split('-');
@@ -149,7 +160,10 @@ export async function fetchExchangeCandles(exchange: ExchangeId, symbol: string,
   const interval = INTERVALS[granularity];
   if (!interval) throw new Error('Unsupported exchange candle interval');
   let rows: Array<{ epoch: number; open: number; high: number; low: number; close: number }> = [];
-  if (exchange === 'OKX') {
+  if (exchange === 'BINANCE') {
+    const d = await get(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=300`);
+    rows = (Array.isArray(d) ? d : []).map((x: unknown[]) => ({ epoch: Math.floor(num(x[0]) / 1000), open: num(x[1]), high: num(x[2]), low: num(x[3]), close: num(x[4]) }));
+  } else if (exchange === 'OKX') {
     const bar = ({ '15m': '15m', '30m': '30m', '1h': '1H', '4h': '4H', '8h': '8H', '1d': '1D' } as Record<string, string>)[interval];
     const d = await get(`https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(symbol)}&bar=${bar}&limit=300`);
     rows = (d.data ?? []).map((x: unknown[]) => ({ epoch: Math.floor(num(x[0]) / 1000), open: num(x[1]), high: num(x[2]), low: num(x[3]), close: num(x[4]) }));
@@ -227,7 +241,11 @@ export async function fetchExchangeTickers(exchange: ExchangeId): Promise<Exchan
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   const pending = tickerRequests.get(exchange);
   if (pending) return pending;
-  const request = fetchExchangeTickersUncached(exchange).then((value) => {
+  const request = fetchExchangeTickersUncached(exchange).catch(async (error) => {
+    const fallback: ExchangeId | null = exchange === 'BINANCE' ? 'OKX' : exchange === 'OKX' ? 'BINANCE' : null;
+    if (!fallback) throw error;
+    return fetchExchangeTickersUncached(fallback);
+  }).then((value) => {
     tickerCache.set(exchange, { value, expiresAt: Date.now() + TICKER_CACHE_MS });
     return value;
   }).finally(() => tickerRequests.delete(exchange));
