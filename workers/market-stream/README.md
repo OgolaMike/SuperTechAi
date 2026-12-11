@@ -39,7 +39,7 @@ that credential and cannot place, modify, or close trades.
 On the private Windows PC/VPS already running the logged-in MT5 terminal:
 
 ```powershell
-pip install websocket-client
+pip install -r .\\mt5-worker\\market-stream\\requirements.txt
 $env:STAI_MARKET_STREAM_URL = "wss://YOUR-STREAM-WORKER.workers.dev"
 $env:STAI_MARKET_STREAM_TOKEN = "YOUR_PRIVATE_INGEST_TOKEN"
 python .\mt5-worker\market-stream\stream_relay.py
@@ -73,7 +73,7 @@ relay scheduling, network transit, Cloudflare routing, or browser rendering.
 Exact parity with MT5's internal display is not guaranteed and must be measured
 on the same broker, symbol, and VPS/network path.
 
-The Durable Object provides live fan-out only. Disconnected viewers do not receive
+Browser viewers are restricted to the Appwrite production origin in `ALLOWED_ORIGINS`. Add any explicitly approved preview origin there only for controlled testing. The Durable Object provides live fan-out only. Disconnected viewers do not receive
 missed ticks; they must resubscribe and obtain a fresh quote/candle snapshot from
 the existing historical-data source. Do not use this stream alone for candle
 reconstruction, signal decisions, or automation until sequence/recovery and
