@@ -111,7 +111,9 @@ export type Asset = {
 export const DEFAULT_ASSET = 'R_25';
 export const MAX_MONITORED_ASSETS = 1;
 
-const SMA_PERIOD = 20;
+const PREFERRED_SMA_PERIOD = 1440;
+const FALLBACK_SMA_PERIOD = 144;
+const BOLLINGER_PERIOD = 20;
 const BB_DEVIATION = 2.5;
 
 export type TfState = {
@@ -122,6 +124,7 @@ export type TfState = {
   chartCandles: Candle[];
   signals: Signal[];
   latestSignal: Signal | null;
+  smaPeriod: number | null;
   currentSma: number | null;
   stdDev: number | null;
   lastClose: number | null;
@@ -139,6 +142,7 @@ export function emptyTfState(timeframe: Timeframe): TfState {
     chartCandles: [],
     signals: [],
     latestSignal: null,
+    smaPeriod: null,
     currentSma: null,
     stdDev: null,
     lastClose: null,
@@ -166,54 +170,68 @@ function rollingStats(values: number[], period: number): Stats[] {
   });
 }
 
-// Signals follow the simple rule: a confirmed close above SMA20 is BUY; below is SELL.
-// Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
-
-// Only candles whose period has fully closed are used; the forming candle is ignored.
+// Signals are emitted only for a genuine, confirmed close-through of the selected SMA.
+// Prefer SMA1440 whenever at least 1440 confirmed candles are available; otherwise use
+// SMA144 as the explicitly requested fallback. With fewer than 144 candles, emit no
+// crossover signals and leave the long-period SMA unavailable rather than inventing one.
 export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch: number): TfState {
   const confirmed = [...candles]
     .sort((a, b) => a.epoch - b.epoch)
     .filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
-  const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
+  const smaPeriod = confirmed.length >= PREFERRED_SMA_PERIOD
+    ? PREFERRED_SMA_PERIOD
+    : confirmed.length >= FALLBACK_SMA_PERIOD
+      ? FALLBACK_SMA_PERIOD
+      : null;
+  const closes = confirmed.map((candle) => candle.close);
+  const smaStats = smaPeriod == null
+    ? confirmed.map(() => ({ mean: null, deviation: null }))
+    : rollingStats(closes, smaPeriod);
+  // Keep the existing Bollinger calculation at period 20; changing the SMA must not
+  // silently alter the established band width or the other chart indicators.
+  const bandStats = rollingStats(closes, BOLLINGER_PERIOD);
   const signals: Signal[] = [];
 
-  // Detect only a real confirmed close-through of SMA20.
-  // Interpolate the crossing point between the two confirmed closes so entry is
-  // fixed at the cross itself, not delayed to the later candle close.
-  for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
-    const previous = stats[i - 1];
-    const current = stats[i];
-    if (previous.mean == null || previous.deviation == null || current.mean == null || current.deviation == null) continue;
+  if (smaPeriod != null) {
+    for (let i = smaPeriod; i < confirmed.length; i += 1) {
+      const previous = smaStats[i - 1];
+      const current = smaStats[i];
+      const previousBand = bandStats[i - 1];
+      const currentBand = bandStats[i];
+      if (previous.mean == null || current.mean == null ||
+          previousBand.deviation == null || currentBand.deviation == null) continue;
 
-    const previousGap = confirmed[i - 1].close - previous.mean;
-    const currentGap = confirmed[i].close - current.mean;
-    const direction: Direction | null = previousGap <= 0 && currentGap > 0
-      ? 'BUY'
-      : previousGap >= 0 && currentGap < 0
-        ? 'SELL'
-        : null;
-    if (!direction) continue;
+      const previousGap = confirmed[i - 1].close - previous.mean;
+      const currentGap = confirmed[i].close - current.mean;
+      const direction: Direction | null = previousGap <= 0 && currentGap > 0
+        ? 'BUY'
+        : previousGap >= 0 && currentGap < 0
+          ? 'SELL'
+          : null;
+      if (!direction) continue;
 
-    const denominator = previousGap - currentGap;
-    if (denominator === 0) continue;
-    const fraction = Math.max(0, Math.min(1, previousGap / denominator));
-    const entry = confirmed[i - 1].close + (confirmed[i].close - confirmed[i - 1].close) * fraction;
-    const meanAtCross = previous.mean + (current.mean - previous.mean) * fraction;
-    const deviationAtCross = previous.deviation + (current.deviation - previous.deviation) * fraction;
-    const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
-    if (!levels) continue;
+      const denominator = previousGap - currentGap;
+      if (denominator === 0) continue;
+      const fraction = Math.max(0, Math.min(1, previousGap / denominator));
+      const entry = confirmed[i - 1].close + (confirmed[i].close - confirmed[i - 1].close) * fraction;
+      const meanAtCross = previous.mean + (current.mean - previous.mean) * fraction;
+      const deviationAtCross = previousBand.deviation + (currentBand.deviation - previousBand.deviation) * fraction;
+      const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
+      if (!levels) continue;
 
-    signals.push({
-      direction,
-      signalEpoch: confirmed[i - 1].epoch + timeframe.granularity * fraction,
-      levels,
-      outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
-    });
+      signals.push({
+        direction,
+        signalEpoch: confirmed[i - 1].epoch + timeframe.granularity * fraction,
+        levels,
+        outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
+      });
+    }
   }
 
   const lastIndex = confirmed.length - 1;
-  const latest = stats[lastIndex];
-  const hasBands = latest?.mean != null && latest.deviation != null;
+  const latestSma = smaStats[lastIndex];
+  const latestBands = bandStats[lastIndex];
+  const hasBands = latestBands?.mean != null && latestBands.deviation != null;
 
   return {
     granularity: timeframe.granularity,
@@ -223,11 +241,12 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
     chartCandles: [...candles].sort((a, b) => a.epoch - b.epoch),
     signals,
     latestSignal: signals[signals.length - 1] ?? null,
-    currentSma: latest?.mean ?? null,
-    stdDev: hasBands ? latest.deviation : null,
+    smaPeriod,
+    currentSma: latestSma?.mean ?? null,
+    stdDev: hasBands ? latestBands.deviation : null,
     lastClose: confirmed[lastIndex]?.close ?? null,
-    bbHigh: hasBands ? latest.mean! + BB_DEVIATION * latest.deviation! : null,
-    bbLow: hasBands ? latest.mean! - BB_DEVIATION * latest.deviation! : null,
+    bbHigh: hasBands ? latestBands.mean! + BB_DEVIATION * latestBands.deviation! : null,
+    bbLow: hasBands ? latestBands.mean! - BB_DEVIATION * latestBands.deviation! : null,
     updatedEpoch: confirmed[lastIndex]?.epoch ?? null,
   };
 }
