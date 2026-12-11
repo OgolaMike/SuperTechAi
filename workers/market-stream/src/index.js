@@ -7,8 +7,7 @@ function validTick(value) {
   return value && typeof value === "object"
     && typeof value.symbol === "string" && value.symbol.length > 0 && value.symbol.length <= 48
     && Number.isFinite(value.bid) && value.bid >= 0
-    && Number.isFinite(value.ask) && value.ask >= 0
-    && value.ask >= value.bid
+    && Number.isFinite(value.ask) && value.ask >= value.bid
     && Number.isFinite(value.time_msc) && value.time_msc > 0;
 }
 
@@ -16,12 +15,32 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      return json({ service: "supertechai-market-stream", status: "ok", transport: "websocket", storage: "ephemeral" });
+      return json({ service: "supertechai-market-stream", status: "ok", transport: "websocket+http-ingest", storage: "ephemeral" });
     }
 
+    const httpIngest = url.pathname === "/tick" && request.method === "POST";
     const ingest = url.pathname === "/ws/ingest";
     const viewer = url.pathname === "/ws/market";
-    if (!ingest && !viewer) return json({ error: "not_found" }, 404);
+    if (!httpIngest && !ingest && !viewer) return json({ error: "not_found" }, 404);
+
+    if (httpIngest) {
+      const expected = env.STREAM_INGEST_TOKEN;
+      const supplied = request.headers.get("Authorization") || "";
+      if (!expected || supplied !== `Bearer ${expected}`) return json({ error: "unauthorized" }, 401);
+      const length = Number(request.headers.get("Content-Length") || 0);
+      if (length > 4096) return json({ error: "payload_too_large" }, 413);
+      let event;
+      try { event = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      if (event?.type !== "tick" || !validTick(event.data)) return json({ error: "invalid_tick" }, 400);
+      const id = env.MARKET_STREAM_HUB.idFromName("global-market-stream");
+      const stub = env.MARKET_STREAM_HUB.get(id);
+      return stub.fetch(new Request("https://market-stream.internal/tick", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(event),
+      }));
+    }
+
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return json({ error: "websocket_upgrade_required" }, 426);
     }
@@ -49,7 +68,38 @@ export class MarketStreamHub {
     this.state = state;
   }
 
+  broadcast(event) {
+    const data = event.data;
+    const payload = JSON.stringify({
+      type: "tick",
+      data: {
+        symbol: data.symbol,
+        bid: data.bid,
+        ask: data.ask,
+        last: Number.isFinite(data.last) ? data.last : null,
+        volume: Number.isFinite(data.volume) ? data.volume : null,
+        time_msc: data.time_msc,
+        received_at: Date.now(),
+        source: typeof data.source === "string" ? data.source.slice(0, 32) : "mt5",
+      },
+    });
+    let delivered = 0;
+    for (const peer of this.state.getWebSockets()) {
+      if (peer.readyState !== WebSocket.OPEN) continue;
+      if (peer.deserializeAttachment()?.role !== "viewer") continue;
+      try { peer.send(payload); delivered += 1; } catch { /* disconnected peers are removed by the runtime */ }
+    }
+    return delivered;
+  }
+
   async fetch(request) {
+    if (request.method === "POST" && new URL(request.url).pathname === "/tick") {
+      let event;
+      try { event = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      if (event?.type !== "tick" || !validTick(event.data)) return json({ error: "invalid_tick" }, 400);
+      const delivered = this.broadcast(event);
+      return json({ accepted: true, delivered });
+    }
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return json({ error: "websocket_upgrade_required" }, 426);
     }
@@ -81,24 +131,7 @@ export class MarketStreamHub {
       socket.send(JSON.stringify({ type: "error", code: "invalid_tick" }));
       return;
     }
-    const payload = JSON.stringify({
-      type: "tick",
-      data: {
-        symbol: event.data.symbol,
-        bid: event.data.bid,
-        ask: event.data.ask,
-        last: Number.isFinite(event.data.last) ? event.data.last : null,
-        volume: Number.isFinite(event.data.volume) ? event.data.volume : null,
-        time_msc: event.data.time_msc,
-        received_at: Date.now(),
-        source: typeof event.data.source === "string" ? event.data.source.slice(0, 32) : "mt5",
-      },
-    });
-    for (const peer of this.state.getWebSockets()) {
-      if (peer === socket || peer.readyState !== WebSocket.OPEN) continue;
-      if (peer.deserializeAttachment()?.role !== "viewer") continue;
-      try { peer.send(payload); } catch { /* disconnected peers are removed by the runtime */ }
-    }
+    this.broadcast(event);
   }
 
   webSocketClose(socket) {
