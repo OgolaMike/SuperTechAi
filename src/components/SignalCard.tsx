@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, X } from 'lucide-react';
 import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, directionExplanation, statusTone } from '@/components/SignalParts';
@@ -21,6 +21,14 @@ type Props = {
 
 export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
+  const [clockMinute, setClockMinute] = useState(() => Math.floor(Date.now() / 60000));
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const currentMinute = Math.floor(Date.now() / 60000);
+      setClockMinute((previous) => previous === currentMinute ? previous : currentMinute);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   // Keep this timeframe's own signal and price levels visible. In unified mode
   // these are contextual levels, not additional dashboard trade instructions.
   const signal = tf.latestSignal;
@@ -121,7 +129,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line/10 pt-3 text-xs leading-relaxed text-ink-2">
         <Clock className="h-3.5 w-3.5 flex-shrink-0 text-ink-3" />
-        <span>Last update: {formatDateTime(tf.updatedEpoch)}</span>
+        <span>Last update: {new Date(clockMinute * 60000).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span>
       </div>
       {showChart && chartOpen && signal && createPortal((
         <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#050914]/95 p-3 backdrop-blur-md sm:p-6" onClick={(event) => event.stopPropagation()}>
