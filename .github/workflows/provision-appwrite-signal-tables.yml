@@ -1,0 +1,44 @@
+name: Provision Appwrite signal tables
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_provisioning:
+        description: "Confirm creation and verification of private signal tables"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appwrite-signal-table-provisioning
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    if: github.event.inputs.confirm_provisioning == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Appwrite edition
+        uses: actions/checkout@v4
+        with:
+          ref: appwrite-membership-approval
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Provision and verify private signal tables
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
+          APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
+        run: npm run provision:signal-tables
