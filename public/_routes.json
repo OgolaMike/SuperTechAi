@@ -1,10 +1,10 @@
 {
-  "version": 1,
-  "include": [
-    "/appwrite",
-    "/appwrite/*",
-    "/api/*",
-    "/worker-health"
-  ],
-  "exclude": []
+    "version": 1,
+    "include": [
+        "/appwrite",
+        "/appwrite/*",
+        "/api/*",
+        "/worker-health"
+    ],
+    "exclude": []
 }
