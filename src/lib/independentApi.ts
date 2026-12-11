@@ -378,7 +378,7 @@ export type PersonalAIRequest = {
   history: Array<{ role: "user" | "assistant"; content: string }>;
 };
 
-export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean; provider: "Google Gemini"; model: string; providerStatus: string; providerHttpStatus: number | null; memory: "session_only" }> {
+export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean; provider: "Google Gemini"; model: string; providerStatus: string; providerHttpStatus: number | null; capabilities?: string[]; memory: "session_only" }> {
   return authenticatedRequest("/api/personal-ai/status");
 }
 
