@@ -148,6 +148,34 @@ function aggregateDailyCandles(daily: Candle[], targetGranularity: number): Cand
   });
 }
 
+// Daily history is paged so long-term monthly indicator windows can warm up.
+async function fetchBinanceDailyHistory(symbol: string): Promise<Candle[]> {
+  const dayMs = 86_400_000;
+  const now = Date.now();
+  let cursor = now - 20 * 366 * dayMs;
+  const candles: Candle[] = [];
+  // Binance caps each klines response at 1,000 rows. Page forward so long-lived
+  // markets can build monthly indicators on 1M/3M/6M/12M charts when history exists.
+  for (let page = 0; page < 10 && cursor < now; page += 1) {
+    const data = await get(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=1d&startTime=${Math.floor(cursor)}&limit=1000`);
+    const rows = Array.isArray(data) ? data as unknown[][] : [];
+    if (rows.length === 0) break;
+    const mapped = rows.map((row) => ({
+      epoch: Math.floor(num(row[0]) / 1000),
+      open: num(row[1]),
+      high: num(row[2]),
+      low: num(row[3]),
+      close: num(row[4]),
+      symbol,
+    })).filter((row) => [row.epoch, row.open, row.high, row.low, row.close].every(Number.isFinite));
+    candles.push(...mapped);
+    const lastOpen = num(rows[rows.length - 1][0]);
+    if (!Number.isFinite(lastOpen) || rows.length < 1000) break;
+    cursor = lastOpen + dayMs;
+  }
+  return [...new Map(candles.map((candle) => [candle.epoch, candle])).values()].sort((a, b) => a.epoch - b.epoch);
+}
+
 export async function fetchExchangeCandles(exchange: ExchangeId, symbol: string, granularity: number): Promise<Candle[]> {
   if ([7200, 10800, 21600, 43200].includes(granularity)) {
     const hourly = await fetchExchangeCandles(exchange, symbol, 3600);
@@ -157,6 +185,7 @@ export async function fetchExchangeCandles(exchange: ExchangeId, symbol: string,
     const daily = await fetchExchangeCandles(exchange, symbol, 86400);
     return aggregateDailyCandles(daily, granularity);
   }
+  if (granularity === 86400 && exchange === 'BINANCE') return fetchBinanceDailyHistory(symbol);
   const interval = INTERVALS[granularity];
   if (!interval) throw new Error('Unsupported exchange candle interval');
   let rows: Array<{ epoch: number; open: number; high: number; low: number; close: number }> = [];

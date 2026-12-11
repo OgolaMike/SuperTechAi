@@ -460,7 +460,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             const selectedHigherTimeframeTasks = currentAssets.flatMap((symbol) =>
               NATIVE_TIMEFRAMES.filter((timeframe) => timeframe.granularity !== M30_GRANULARITY).map((timeframe) => () =>
                 client
-                  .subscribeCandles(symbol, timeframe.granularity, timeframe.candleCount)
+                  .subscribeCandles(symbol, timeframe.granularity, timeframe.granularity === DAILY_GRANULARITY ? 5000 : timeframe.candleCount)
                   .then((candles) => {
                     candlesRef.current[symbol] ??= {};
                     candlesRef.current[symbol][timeframe.granularity] = candles;
