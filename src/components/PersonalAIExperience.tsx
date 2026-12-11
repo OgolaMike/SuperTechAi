@@ -17,7 +17,9 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileMessage, setProfileMessage] = useState('');
   const [question, setQuestion] = useState('');
-  const [messages, setMessages] = useState<{ role: 'assistant' | 'member'; text: string }[]>([]);
+  type PersonalAISource = { title: string; url: string };
+type PersonalAIMessage = { role: 'assistant' | 'member'; text: string; sources?: PersonalAISource[] };
+const [messages, setMessages] = useState<PersonalAIMessage[]>([]);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -91,7 +93,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
       });
       if (!data?.answer) throw new Error('No answer received. Please try again.');
       setServiceStatus('connected');
-      setMessages((prev) => [...prev, { role: 'assistant', text: data.answer }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: data.answer, sources: data.sources || [] }]);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Could not connect to your AI companion. Try again.';
       setServiceStatus('unavailable');
@@ -111,7 +113,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent">Your personal intelligence</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Your SuperTech AI Companion.</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">Your intelligent partner across markets, strategies, learning and trading discipline. Clear guidance, grounded in the signal context available to your account.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">Your intelligent partner across markets, strategies, learning and trading discipline. Research the live web, inspect links, calculate with code and interpret the signal context available to your account.</p>
           </div>
         </div>
         <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -133,7 +135,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         <div className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
           <h2 className="text-base font-semibold text-ink">A few ways I can guide you</h2>
           <div className="mt-3 space-y-2">{starters.map(({ icon: Icon, title, prompt }) => <button key={title} onClick={() => void ask(prompt)} className="flex w-full items-center gap-3 rounded-xl border border-line/10 bg-canvas/40 p-3 text-left transition hover:border-accent/25"><Icon className="h-4 w-4 shrink-0 text-accent"/><span className="text-sm font-medium text-ink">{title}</span></button>)}</div>
-          <p className="mt-3 text-xs text-ink-3">AI guidance is informational, not trade instructions or guarantees.</p>
+          <p className="mt-3 text-xs text-ink-3">Powered by Gemini with Google Search, URL reading and code execution. AI guidance is informational, not trade instructions or guarantees.</p>
         </div>
       </section>
 
@@ -141,7 +143,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         <div className="mb-3 flex items-center gap-2"><MessageCircle className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Talk with your Gemini AI companion</h2><button type="button" onClick={() => setMessages([])} className="ml-auto text-xs text-ink-3 hover:text-ink">Clear conversation</button></div>
         <div className="max-h-80 space-y-3 overflow-y-auto rounded-xl bg-canvas/30 p-3">
           {messages.length === 0 && <div className="py-5 text-center text-sm text-ink-3">Ask a question or choose a prompt. Your Companion uses your goal, watchlist and available signal context to respond. It does not place trades.</div>}
-          {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}>{message.text}</div>)}
+          {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}><p className="whitespace-pre-wrap">{message.text}</p>{message.sources?.length ? <div className="mt-3 border-t border-line/10 pt-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-3">Sources</p><div className="flex flex-wrap gap-2">{message.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-accent/20 px-2 py-1 text-[11px] text-accent underline-offset-2 hover:underline">{source.title}</a>)}</div></div> : null}</div>)}
         </div>
         {loading && <p className="mt-2 text-xs text-ink-3 animate-pulse">Gemini is preparing your response…</p>}
         {error && <p className="mt-2 text-xs text-amber-400">{error}</p>}
