@@ -62,35 +62,51 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
   if (!interval) throw new Error(`Unsupported Binance timeframe: ${timeframe.label}`);
   const failures: string[] = [];
   for (const host of REST_HOSTS) {
-    const upstreamUrl = `${host}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`;
     try {
-      const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
-        headers: { accept: 'application/json' },
-        cache: 'no-store',
-      });
-      if (!response.ok) {
-        const diagnostic = await response.json().catch(() => null) as { error?: string } | null;
-        failures.push(`${new URL(host).hostname}: HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}`);
-        continue;
+      const collected: Candle[] = [];
+      let endTime: number | null = null;
+      let remaining = Math.max(2, Math.min(5000, Math.floor(count)));
+      let pageCount = 0;
+      while (remaining > 0 && pageCount < 5) {
+        const params = new URLSearchParams({
+          symbol,
+          interval,
+          limit: String(Math.min(1000, remaining)),
+        });
+        if (endTime !== null) params.set('endTime', String(endTime));
+        const upstreamUrl = `${host}/api/v3/klines?${params.toString()}`;
+        const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
+          headers: { accept: 'application/json' },
+          cache: 'no-store',
+        });
+        if (!response.ok) {
+          const diagnostic = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(`HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}`);
+        }
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows)) throw new Error('invalid candle response');
+        const page = rows.map((row: unknown): Candle | null => {
+          if (!Array.isArray(row) || row.length < 6) return null;
+          const epochMs = Number(row[0]);
+          const epoch = Math.floor(epochMs / 1000);
+          const open = Number(row[1]), high = Number(row[2]), low = Number(row[3]), close = Number(row[4]);
+          if (!Number.isFinite(epoch) || epoch <= 0 || ![open, high, low, close].every(Number.isFinite) ||
+              open <= 0 || high <= 0 || low <= 0 || close <= 0 || high < low) return null;
+          return { epoch, open, high, low, close, symbol } satisfies Candle;
+        }).filter((candle): candle is Candle => candle !== null);
+        if (page.length === 0) break;
+        collected.push(...page);
+        remaining = Math.max(0, count - collected.length);
+        const oldestEpoch = Math.min(...page.map((candle) => candle.epoch));
+        endTime = oldestEpoch * 1000 - 1;
+        pageCount += 1;
+        if (page.length < Math.min(1000, remaining + page.length)) break;
       }
-      const rows: unknown = await response.json();
-      if (!Array.isArray(rows)) {
-        failures.push(`${new URL(host).hostname}: invalid candle response`);
-        continue;
-      }
-      const candles = rows.map((row: unknown): Candle | null => {
-        if (!Array.isArray(row) || row.length < 6) return null;
-        const epoch = Math.floor(Number(row[0]) / 1000);
-        const open = Number(row[1]), high = Number(row[2]), low = Number(row[3]), close = Number(row[4]);
-        if (!Number.isFinite(epoch) || epoch <= 0 || ![open, high, low, close].every(Number.isFinite) ||
-            open <= 0 || high <= 0 || low <= 0 || close <= 0 || high < low) return null;
-        return { epoch, open, high, low, close, symbol } satisfies Candle;
-      }).filter((candle): candle is Candle => candle !== null);
-      if (candles.length < 2) {
-        failures.push(`${new URL(host).hostname}: fewer than two valid candles`);
-        continue;
-      }
-      return candles.sort((a, b) => a.epoch - b.epoch);
+      const candles = [...new Map(collected.map((candle) => [candle.epoch, candle])).values()]
+        .sort((a, b) => a.epoch - b.epoch)
+        .slice(-count);
+      if (candles.length < 2) throw new Error('fewer than two valid candles');
+      return candles;
     } catch (error) {
       failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
     }
