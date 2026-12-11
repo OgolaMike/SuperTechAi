@@ -25,6 +25,10 @@ export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 43200, label: 'H12', role: 'Major market context', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 86400, label: 'D1', role: 'Daily market context', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 604800, label: 'W1', role: 'Highest timeframe · weekly bias', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 2678400, label: '1M', role: 'Monthly market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 7948800, label: '3M', role: 'Quarterly market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 15897600, label: '6M', role: 'Half-year market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 31622400, label: '12M', role: 'Annual market context', candleCount: CHART_HISTORY_CANDLES },
 ];
 
 export const FAST_TIMEFRAMES: Timeframe[] = [
@@ -88,6 +92,44 @@ export function aggregateDailyCandles(daily: Candle[], targetGranularity: number
   return [...buckets.entries()].sort((a, b) => a[0] - b[0]).flatMap(([epoch, items]) => {
     const ordered = items.sort((a, b) => a.epoch - b.epoch);
     if (ordered.length !== daysPerCandle || ordered.some((candle, index) => candle.epoch !== epoch + index * 86400)) return [];
+    return [{
+      epoch,
+      open: ordered[0].open,
+      high: Math.max(...ordered.map((item) => item.high)),
+      low: Math.min(...ordered.map((item) => item.low)),
+      close: ordered[ordered.length - 1].close,
+      symbol: ordered[0].symbol,
+    }];
+  });
+}
+
+// Aggregate only complete UTC calendar periods. The nominal granularity values
+// are conservative freshness windows; bucket boundaries follow real calendar months.
+export function aggregateCalendarMonthCandles(daily: Candle[], monthsPerCandle: number): Candle[] {
+  if (![1, 3, 6, 12].includes(monthsPerCandle)) return [];
+  const buckets = new Map<number, Candle[]>();
+  for (const candle of daily) {
+    const date = new Date(candle.epoch * 1000);
+    const monthIndex = date.getUTCFullYear() * 12 + date.getUTCMonth();
+    const bucketMonth = Math.floor(monthIndex / monthsPerCandle) * monthsPerCandle;
+    const year = Math.floor(bucketMonth / 12);
+    const month = bucketMonth % 12;
+    const epoch = Math.floor(Date.UTC(year, month, 1) / 1000);
+    const bucket = buckets.get(epoch) ?? [];
+    bucket.push(candle);
+    buckets.set(epoch, bucket);
+  }
+  const now = new Date();
+  const currentMonthIndex = now.getUTCFullYear() * 12 + now.getUTCMonth();
+  const currentBucketMonth = Math.floor(currentMonthIndex / monthsPerCandle) * monthsPerCandle;
+  const currentEpoch = Math.floor(Date.UTC(Math.floor(currentBucketMonth / 12), currentBucketMonth % 12, 1) / 1000);
+  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).flatMap(([epoch, items]) => {
+    if (epoch >= currentEpoch) return [];
+    const ordered = items.sort((a, b) => a.epoch - b.epoch);
+    const start = new Date(epoch * 1000);
+    const nextEpoch = Math.floor(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + monthsPerCandle, 1) / 1000);
+    const expectedDays = Math.round((nextEpoch - epoch) / 86400);
+    if (ordered.length !== expectedDays || ordered.some((item, index) => item.epoch !== epoch + index * 86400)) return [];
     return [{
       epoch,
       open: ordered[0].open,
