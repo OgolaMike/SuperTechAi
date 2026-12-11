@@ -4,7 +4,7 @@
     "/appwrite",
     "/appwrite/*",
     "/api/*",
-    "/_worker-health"
+    "/worker-health"
   ],
   "exclude": []
 }
