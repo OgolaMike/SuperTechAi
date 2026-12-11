@@ -1,5 +1,5 @@
 import type { Candle } from '@/lib/deriv';
-import { OFFICIAL_TIMEFRAMES, aggregateHourlyCandles, computeTfState, type TfState } from '@/lib/sma';
+import { OFFICIAL_TIMEFRAMES, aggregateHourlyCandles, aggregateCalendarMonthCandles, computeTfState, type TfState } from '@/lib/sma';
 
 export const EXCHANGE_OPTIONS = [
   { id: 'OKX', name: 'OKX', quote: 'USDT' },
@@ -204,6 +204,10 @@ async function buildExchangeStatesUncached(exchange: ExchangeId, symbol: string)
   all[7200] = aggregateHourlyCandles(hourly, 7200);
   all[10800] = aggregateHourlyCandles(hourly, 10800);
   all[604800] = aggregateDailyCandles(byGranularity[86400] ?? [], 604800);
+  all[2764800] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 1);
+  all[8035200] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 3);
+  all[16070400] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 6);
+  all[31708800] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 12);
   const now = Math.floor(Date.now() / 1000);
   return Object.fromEntries(OFFICIAL_TIMEFRAMES.map((tf) => [tf.granularity, computeTfState(tf, all[tf.granularity] ?? [], now)]));
 }
