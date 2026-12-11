@@ -25,6 +25,11 @@ export default {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return json({ error: "websocket_upgrade_required" }, 426);
     }
+    if (viewer) {
+      const origin = request.headers.get("Origin") || "";
+      const allowedOrigins = (env.ALLOWED_ORIGINS || "").split(",").map((item) => item.trim()).filter(Boolean);
+      if (!origin || !allowedOrigins.includes(origin)) return json({ error: "origin_not_allowed" }, 403);
+    }
     if (ingest) {
       const expected = env.STREAM_INGEST_TOKEN;
       const supplied = request.headers.get("Authorization") || "";
@@ -91,6 +96,7 @@ export class MarketStreamHub {
     });
     for (const peer of this.state.getWebSockets()) {
       if (peer === socket || peer.readyState !== WebSocket.OPEN) continue;
+      if (peer.deserializeAttachment()?.role !== "viewer") continue;
       try { peer.send(payload); } catch { /* disconnected peers are removed by the runtime */ }
     }
   }
