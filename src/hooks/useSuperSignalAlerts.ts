@@ -85,8 +85,8 @@ export function useSuperSignalAlerts(signals: SuperSignal[], loaded: boolean, so
         price: signal.levels.entry,
         levels: signal.levels,
         at: nowEpoch,
-        momentumScore: signal.momentumScore,
-        strengthScore: signal.strengthScore,
+        momentumScore: signal.momentumScore ?? undefined,
+        strengthScore: signal.strengthScore ?? undefined,
         reasons: signal.reasons,
       };
       created.push(toast);
