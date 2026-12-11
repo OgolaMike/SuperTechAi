@@ -184,7 +184,8 @@ export async function fetchExchangeCandles(exchange: ExchangeId, symbol: string,
     const daily = await fetchExchangeCandles(exchange, symbol, 86400);
     return aggregateDailyCandles(daily, granularity);
   }
-  if (granularity === 86400 && exchange === 'BINANCE') return fetchBinanceDailyHistory(symbol);\n  const interval = INTERVALS[granularity];
+  if (granularity === 86400 && exchange === 'BINANCE') return fetchBinanceDailyHistory(symbol);
+  const interval = INTERVALS[granularity];
   if (!interval) throw new Error('Unsupported exchange candle interval');
   let rows: Array<{ epoch: number; open: number; high: number; low: number; close: number }> = [];
   if (exchange === 'BINANCE') {
