@@ -48,7 +48,7 @@ export function AppwriteNetworkPanel() {
     {loading && <p className="py-6 text-center text-sm text-ink-2">Loading your network…</p>}
     {!loading && network && levels.map(group => <article key={group.level} className="rounded-2xl border border-line/15 bg-surface/[.025] p-4">
       <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-ink">Level {group.level}</h3><span className="text-xs text-ink-3">{group.members.length} members</span></div>
-      {group.members.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{group.members.map(member => <div key={member.memberId} className="rounded-xl border border-line/10 bg-surface/[.035] p-3"><p className="text-sm font-semibold text-ink">{member.name || 'Member'}</p><p className="mt-1 text-[11px] capitalize text-ink-3">{member.role} · Joined {new Date(member.joinedAt).toLocaleDateString()}</p></div>)}</div> : <p className="mt-2 text-xs text-ink-3">No members at this level yet.</p>}
+      {group.members.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{group.members.map(member => <div key={member.memberId} className="rounded-xl border border-line/10 bg-surface/[.035] p-3"><p className="text-sm font-semibold text-ink">{member.name || member.email || 'Account'}</p><p className="mt-1 text-[11px] capitalize text-ink-3">{member.role === 'owner' ? 'Company owner' : 'Team member'} · Joined {new Date(member.joinedAt).toLocaleDateString()}</p></div>)}</div> : <p className="mt-2 text-xs text-ink-3">No members at this level yet.</p>}
     </article>)}
     {!loading && !network && !error && <p className="rounded-xl border border-line/15 p-5 text-sm text-ink-2">Your company team has not been assigned yet.</p>}
   </section>;
