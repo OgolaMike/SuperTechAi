@@ -382,7 +382,7 @@ export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean;
   return authenticatedRequest("/api/personal-ai/status");
 }
 
-export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; provider: "Google Gemini"; memory: "session_only" }> {
+export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; provider: "Google Gemini"; sources: Array<{ title: string; url: string }>; capabilities: string[]; memory: "session_only" }> {
   return authenticatedRequest("/api/personal-ai", {
     method: "POST",
     body: JSON.stringify(input),
