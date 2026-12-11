@@ -204,10 +204,10 @@ async function buildExchangeStatesUncached(exchange: ExchangeId, symbol: string)
   all[7200] = aggregateHourlyCandles(hourly, 7200);
   all[10800] = aggregateHourlyCandles(hourly, 10800);
   all[604800] = aggregateDailyCandles(byGranularity[86400] ?? [], 604800);
-  all[2764800] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 1);
-  all[8035200] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 3);
-  all[16070400] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 6);
-  all[31708800] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 12);
+  all[2678400] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 1);
+  all[7948800] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 3);
+  all[15897600] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 6);
+  all[31622400] = aggregateCalendarMonthCandles(byGranularity[86400] ?? [], 12);
   const now = Math.floor(Date.now() / 1000);
   return Object.fromEntries(OFFICIAL_TIMEFRAMES.map((tf) => [tf.granularity, computeTfState(tf, all[tf.granularity] ?? [], now)]));
 }
