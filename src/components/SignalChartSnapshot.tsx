@@ -404,10 +404,10 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           })}
 
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
-          {linePath('upper25') && <path d={linePath('upper2')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper35') && <path d={linePath('upper35')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('lower25') && <path d={linePath('lower2')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower25') && <path d={linePath('lower25')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('lower3') && <path d={linePath('lower3')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('lower35') && <path d={linePath('lower35')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('mean') && <path d={linePath('mean')} fill="none" stroke="#facc15" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
