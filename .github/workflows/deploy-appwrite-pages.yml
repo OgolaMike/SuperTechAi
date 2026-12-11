@@ -201,11 +201,18 @@ jobs:
         run: npx --yes wrangler pages project create supertechai --production-branch main || echo "Expected project already exists; deploy will target supertechai explicitly."
 
       - name: Publish Appwrite edition to production branch
+        id: publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PAGES_BRANCH: main
-        run: npx --yes wrangler pages deploy dist --project-name supertechai --branch="$PAGES_BRANCH"
+        run: |
+          set -euo pipefail
+          npx --yes wrangler pages deploy dist --project-name supertechai --branch="$PAGES_BRANCH" 2>&1 | tee /tmp/pages-deploy.log
+          DEPLOYMENT_URL="$(grep -Eo 'https://[a-f0-9]+\\.supertechai\\.pages\\.dev' /tmp/pages-deploy.log | head -n 1)"
+          test -n "$DEPLOYMENT_URL"
+          echo "deployment_url=$DEPLOYMENT_URL" >> "$GITHUB_OUTPUT"
+          echo "Unique Pages deployment URL: $DEPLOYMENT_URL"
 
       - name: Verify published Appwrite application
         run: |
@@ -222,7 +229,11 @@ jobs:
       - name: Smoke-test Appwrite authentication routes
         run: |
           set -euo pipefail
+          DEPLOYMENT_URL="${{ steps.publish.outputs.deployment_url }}"
           BASE="https://main.supertechai.pages.dev/appwrite"
+          UNIQUE_HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-unique-health-headers.txt -o /tmp/appwrite-unique-health.json -w '%{http_code}' "$DEPLOYMENT_URL/worker-health")
+          echo "Unique deployment health returned HTTP $UNIQUE_HEALTH_CODE"
+          grep -qi '^x-supertech-worker-runtime: pages-functions' /tmp/appwrite-unique-health-headers.txt
           HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://main.supertechai.pages.dev/worker-health")
           echo "Pages Functions health route returned HTTP $HEALTH_CODE"
           echo "Health response headers:"
