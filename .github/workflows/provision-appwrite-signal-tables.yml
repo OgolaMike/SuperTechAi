@@ -4,13 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       confirm_provisioning:
-        description: "Confirm creation and verification of private signal tables"
+        description: "Tick this box to create and verify the private signal tables"
         required: true
-        type: choice
-        options:
-          - "no"
-          - "yes"
-        default: "no"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,21 +18,29 @@ concurrency:
 
 jobs:
   provision:
-    if: github.event.inputs.confirm_provisioning == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Require explicit confirmation
+        if: ${{ inputs.confirm_provisioning != true }}
+        run: |
+          echo "::error::Provisioning was not started. Re-run this workflow and tick the confirmation checkbox."
+          exit 1
+
       - name: Check out Appwrite edition
+        if: ${{ inputs.confirm_provisioning == true }}
         uses: actions/checkout@v4
         with:
           ref: appwrite-membership-approval
 
       - name: Set up Node.js
+        if: ${{ inputs.confirm_provisioning == true }}
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
       - name: Provision and verify private signal tables
+        if: ${{ inputs.confirm_provisioning == true }}
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
