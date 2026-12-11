@@ -12,6 +12,7 @@ new_sqlite_classes = ["MarketStreamHub"]
 
 [vars]
 STREAM_PROTOCOL_VERSION = "1"
+ALLOWED_ORIGINS = "https://main.supertechai.pages.dev"
 
 # Configure the ingest credential separately:
 # npx wrangler secret put STREAM_INGEST_TOKEN --config workers/market-stream/wrangler.toml
