@@ -132,7 +132,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
       </section>
 
       <section className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2"><MessageCircle className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Talk with your AI companion</h2><button type="button" onClick={() => setMessages([])} className="ml-auto text-xs text-ink-3 hover:text-ink">Clear conversation</button></div>
+        <div className="mb-3 flex items-center gap-2"><MessageCircle className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Talk with your Gemini AI companion</h2><button type="button" onClick={() => setMessages([])} className="ml-auto text-xs text-ink-3 hover:text-ink">Clear conversation</button></div>
         <div className="max-h-80 space-y-3 overflow-y-auto rounded-xl bg-canvas/30 p-3">
           {messages.length === 0 && <div className="py-5 text-center text-sm text-ink-3">Ask a question or choose a prompt. Your Companion uses your goal, watchlist and available signal context to respond. It does not place trades.</div>}
           {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}>{message.text}</div>)}
