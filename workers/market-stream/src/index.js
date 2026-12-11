@@ -27,10 +27,11 @@ export default {
       const expected = env.STREAM_INGEST_TOKEN;
       const supplied = request.headers.get("Authorization") || "";
       if (!expected || supplied !== `Bearer ${expected}`) return json({ error: "unauthorized" }, 401);
-      const length = Number(request.headers.get("Content-Length") || 0);
-      if (length > 4096) return json({ error: "payload_too_large" }, 413);
+      let raw;
+      try { raw = await request.text(); } catch { return json({ error: "invalid_body" }, 400); }
+      if (raw.length > 4096) return json({ error: "payload_too_large" }, 413);
       let event;
-      try { event = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      try { event = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400); }
       if (event?.type !== "tick" || !validTick(event.data)) return json({ error: "invalid_tick" }, 400);
       const id = env.MARKET_STREAM_HUB.idFromName("global-market-stream");
       const stub = env.MARKET_STREAM_HUB.get(id);
