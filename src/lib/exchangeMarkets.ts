@@ -148,6 +148,7 @@ function aggregateDailyCandles(daily: Candle[], targetGranularity: number): Cand
   });
 }
 
+// Daily history is paged so long-term monthly indicator windows can warm up.
 async function fetchBinanceDailyHistory(symbol: string): Promise<Candle[]> {
   const dayMs = 86_400_000;
   const now = Date.now();
