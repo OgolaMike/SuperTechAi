@@ -40,7 +40,7 @@ function rolling(values: number[], index: number) {
   const mean = window.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
   const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / SMA_PERIOD;
   const deviation = Math.sqrt(variance);
-  return { mean, upper2: mean + deviation * 2, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, lower2: mean - deviation * 2, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3 };
+  return { mean, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, upper35: mean + deviation * 3.5, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3, lower35: mean - deviation * 3.5 };
 }
 
 function timeLabel(epoch: number, granularity: number) {
@@ -255,8 +255,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   // Trade levels and break/retest zones remain at their true prices, but distant levels
   // must not compress the candles and Bollinger envelope into a narrow strip.
   const visiblePriceValues = chartData.flatMap((candle, index) => isLineStyle
-    ? [candle.close, stats[index]?.upper3 ?? candle.close, stats[index]?.lower3 ?? candle.close]
-    : [candle.high, candle.low, stats[index]?.upper3 ?? candle.high, stats[index]?.lower3 ?? candle.low]);
+    ? [candle.close, stats[index]?.upper35 ?? candle.close, stats[index]?.lower35 ?? candle.close]
+    : [candle.high, candle.low, stats[index]?.upper35 ?? candle.high, stats[index]?.lower35 ?? candle.low]);
   visiblePriceValues.push(chartLivePrice);
 
   const rawMin = Math.min(...visiblePriceValues);
@@ -290,7 +290,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const baselineAreaPath = `${priceLinePath} L ${x(chartData.length - 1)} ${baselineY} L ${x(0)} ${baselineY} Z`;
   const hlcAreaUpper = chartData.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(point.high)}`).join(' ');
   const hlcAreaLower = chartData.slice().reverse().map((point, reverseIndex) => `L ${x(chartData.length - 1 - reverseIndex)} ${y(point.low)}`).join(' ');
-  const linePath = (key: 'mean' | 'upper2' | 'upper25' | 'upper3' | 'lower2' | 'lower25' | 'lower3') => stats
+  const linePath = (key: 'mean' | 'upper25' | 'upper3' | 'upper35' | 'lower25' | 'lower3' | 'lower35') => stats
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
     .filter(Boolean)
     .join(' ');
@@ -358,9 +358,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB 2.0 / 2.5 / 3.0σ</span>
+          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB 2.5 / 3.0 / 3.5σ</span>
           <ChartStylePicker value={chartStyle} onChange={setChartStyle} />
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.0 — SOLID</span><span>2.5 – DASHED</span><span>3.0 · DOTTED</span></span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.5 — SOLID</span><span>3.0 – DASHED</span><span>3.5 · DOTTED</span></span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => void exportChart(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5" />{exporting ? 'Preparing…' : 'Share image'}</button>
@@ -404,12 +404,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           })}
 
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
-          {linePath('upper2') && <path d={linePath('upper2')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('lower2') && <path d={linePath('lower2')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('lower25') && <path d={linePath('lower25')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('lower3') && <path d={linePath('lower3')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper25') && <path d={linePath('upper2')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper35') && <path d={linePath('upper35')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower25') && <path d={linePath('lower2')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower3') && <path d={linePath('lower3')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower35') && <path d={linePath('lower35')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('mean') && <path d={linePath('mean')} fill="none" stroke="#facc15" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
 
           {levelsToDraw.map((level) => <g key={level.label}>
