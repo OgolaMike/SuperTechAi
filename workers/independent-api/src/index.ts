@@ -935,7 +935,7 @@ export default {
           configured: Boolean(env.GEMINI_API_KEY),
           provider: "Google Gemini",
           model: env.GEMINI_MODEL || "gemini-2.5-flash",
-          providerStatus: env.GEMINI_API_KEY ? "ready" : "not_configured",
+          providerStatus: env.GEMINI_API_KEY ? "configured_unverified" : "not_configured",
           providerHttpStatus: null,
           memory: "session_only",
         }, 200, cors);
