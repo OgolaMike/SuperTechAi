@@ -23,6 +23,8 @@ const HOURLY_GRANULARITY = 3600;
 const DAILY_GRANULARITY = 86400;
 const WEEKLY_GRANULARITY = 604800;
 const ALL_ASSET_M30_HISTORY = 200;
+const LIVE_PRICE_FLUSH_MS = 50;
+const LIVE_CHART_FLUSH_MS = 50;
 
 export type TimeframeStates = Record<number, TfState>;
 
@@ -185,7 +187,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             }
             return changed ? next : previous;
           });
-        }, 80);
+        }, LIVE_CHART_FLUSH_MS);
       }
     };
 
@@ -227,7 +229,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             }
             return changed ? next : previous;
           });
-        }, 250);
+        }, LIVE_CHART_FLUSH_MS);
       }
     };
 
@@ -244,7 +246,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
           setPrices((previous) => ({ ...previous, ...updates }));
           if (pendingLastTickRef.current !== null) setLastTick(pendingLastTickRef.current);
           pendingLastTickRef.current = null;
-        }, 350);
+        }, LIVE_PRICE_FLUSH_MS);
       }
     };
 
@@ -323,7 +325,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             }
             return next;
           });
-        }, 250);
+        }, LIVE_CHART_FLUSH_MS);
       }
     };
 
@@ -363,7 +365,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             }
             return changed ? next : previous;
           });
-        }, 250);
+        }, LIVE_CHART_FLUSH_MS);
       }
       const confirmedEpoch = latestConfirmedEpoch(nextCandles, granularity, Math.floor(Date.now() / 1000));
       const computeKey = `${symbol}:${granularity}`;
