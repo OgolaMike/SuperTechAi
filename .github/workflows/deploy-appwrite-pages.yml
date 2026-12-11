@@ -221,8 +221,8 @@ jobs:
       - name: Smoke-test Appwrite authentication routes
         run: |
           set -euo pipefail
-          BASE="https://appwrite-membership-approval.supertechai.pages.dev/appwrite"
-          HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://appwrite-membership-approval.supertechai.pages.dev/_worker-health")
+          BASE="https://main.supertechai.pages.dev/appwrite"
+          HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://main.supertechai.pages.dev/_worker-health")
           echo "Pages Functions health route returned HTTP $HEALTH_CODE"
           echo "Health response headers:"
           cat /tmp/appwrite-worker-health-headers.txt
@@ -231,7 +231,7 @@ jobs:
           test "$HEALTH_CODE" = "200"
           grep -qi '^x-supertech-worker-runtime: pages-functions' /tmp/appwrite-worker-health-headers.txt
           grep -qi '^content-type: application/json' /tmp/appwrite-worker-health-headers.txt
-          NEWS_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-news-headers.txt -o /tmp/appwrite-news.json -w '%{http_code}' "https://appwrite-membership-approval.supertechai.pages.dev/api/news-intelligence?topic=all")
+          NEWS_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-news-headers.txt -o /tmp/appwrite-news.json -w '%{http_code}' "https://main.supertechai.pages.dev/api/news-intelligence?topic=all")
           echo "Pages News route returned HTTP $NEWS_CODE without credentials (401 or 403 expected)"
           case "$NEWS_CODE" in 401|403) ;; *) echo "::error::Unexpected unauthenticated News route status: $NEWS_CODE"; exit 1 ;; esac
           grep -qi '^x-supertech-news-route: independent-api' /tmp/appwrite-news-headers.txt
