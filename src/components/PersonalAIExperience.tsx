@@ -144,7 +144,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         <div className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
           <h2 className="text-base font-semibold text-ink">A few ways I can guide you</h2>
           <div className="mt-3 space-y-2">{starters.map(({ icon: Icon, title, prompt }) => <button key={title} onClick={() => void ask(prompt)} className="flex w-full items-center gap-3 rounded-xl border border-line/10 bg-canvas/40 p-3 text-left transition hover:border-accent/25"><Icon className="h-4 w-4 shrink-0 text-accent"/><span className="text-sm font-medium text-ink">{title}</span></button>)}</div>
-          <p className="mt-3 text-xs text-ink-3">Powered by Gemini with Google Search, URL reading and code execution. AI guidance is informational, not trade instructions or guarantees.</p>
+          <p className="mt-3 text-xs text-ink-3">Powered by Gemini with URL reading and code execution. Live Google Search can be enabled separately on a paid Gemini tier. AI guidance is informational, not trade instructions or guarantees.</p>
         </div>
       </section>
 
