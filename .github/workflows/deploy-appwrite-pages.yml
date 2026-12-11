@@ -73,7 +73,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const routes = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
-          const required = ['/appwrite', '/appwrite/*', '/api/*', '/_worker-health'];
+          const required = ['/appwrite', '/appwrite/*', '/api/*', '/worker-health'];
           for (const route of required) {
             if (!routes.include.includes(route)) throw new Error('Missing Pages Function route: ' + route);
           }
@@ -223,7 +223,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://main.supertechai.pages.dev/appwrite"
-          HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://main.supertechai.pages.dev/_worker-health")
+          HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://main.supertechai.pages.dev/worker-health")
           echo "Pages Functions health route returned HTTP $HEALTH_CODE"
           echo "Health response headers:"
           cat /tmp/appwrite-worker-health-headers.txt
