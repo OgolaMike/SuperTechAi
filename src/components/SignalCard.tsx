@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, X } from 'lucide-react';
-import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, directionExplanation, statusTone } from '@/components/SignalParts';
+import { EntryTime, STATUS_TEXT, CurrentPrice, directionExplanation, statusTone } from '@/components/SignalParts';
 import { getAiPatternScore, type SignalLearningModel } from '@/lib/aiLearning';
 import { formatDateTime, type Asset, type TfState } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
@@ -21,7 +21,9 @@ type Props = {
 export function SignalCard({ asset, tf, loaded, price, aiModel, confluenceCount, unifiedOnly = false }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
   const signal = tf.latestSignal;
-  const loading = !loaded || tf.candles.length === 0;
+  // A timeframe card is usable as soon as its own candle history arrives; do not
+  // hold it behind the global Deriv + Binance readiness gate.
+  const loading = tf.candles.length === 0;
   const isWeekend = [0, 6].includes(new Date().getDay());
   const marketGroup = (asset.market ?? '').toLowerCase();
   const weekendTrading = marketGroup.includes('synthetic') || marketGroup.includes('crypto');
@@ -184,16 +186,6 @@ function SignalTradeCards({ signal, digits }: { signal: Signal; digits: number }
   );
 }
 
-function buildRows(signal: Signal) {
-  const { levels, outcome } = signal;
-  return [
-    { label: 'Suggested entry', hint: 'Price where the signal started.', value: levels.entry, hitEpoch: null, tone: 'text-ink' },
-    { label: 'Stop-loss', hint: 'Exit here to limit the loss.', value: levels.stopLoss, hitEpoch: outcome.slEpoch, tone: 'text-down' },
-    { label: 'Take-profit 1', hint: 'First profit level.', value: levels.tp1, hitEpoch: outcome.tp1Epoch, tone: 'text-up' },
-    { label: 'Take-profit 2', hint: 'Second profit level.', value: levels.tp2, hitEpoch: outcome.tp2Epoch, tone: 'text-up' },
-    { label: 'TAKE PROFIT 3', hint: 'Third profit target.', value: levels.tp3, hitEpoch: outcome.tp3Epoch, tone: 'text-up' },
-  ];
-}
 
 
 function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice }: {
