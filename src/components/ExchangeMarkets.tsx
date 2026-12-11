@@ -12,7 +12,7 @@ type Props = { aiModel: SignalLearningModel; onNavigate: (view: View) => void };
 type LoadState = { rows: ExchangeTicker[]; loading: boolean; error: string | null };
 
 export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
-  const [exchange, setExchange] = useState<ExchangeId>('OKX');
+  const [exchange, setExchange] = useState<ExchangeId>('BINANCE');
   const [load, setLoad] = useState<LoadState>({ rows: [], loading: true, error: null });
   const [selectedSymbol, setSelectedSymbol] = useState('');
   const [query, setQuery] = useState('');
@@ -52,12 +52,12 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
     let cancelled = false;
     setChartLoading(true);
     setChartError(null);
-    buildExchangeStates(exchange, selected.symbol)
+    buildExchangeStates(selected.exchange, selected.symbol)
       .then((next) => { if (!cancelled) setStates(next); })
       .catch((error) => { if (!cancelled) setChartError(error instanceof Error ? error.message : 'Chart data is unavailable.'); })
       .finally(() => { if (!cancelled) setChartLoading(false); });
     return () => { cancelled = true; };
-  }, [exchange, selected?.symbol, refresh]);
+  }, [exchange, selected?.exchange, selected?.symbol, refresh]);
 
   useEffect(() => {
     if (!selected) return;
@@ -152,7 +152,7 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
       </section>
 
       {selected && asset && <section className="overflow-hidden rounded-2xl border border-line/10 bg-surface/[0.03]">
-        <div className="flex flex-col gap-3 border-b border-line/10 p-4 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><h3 className="text-base font-semibold text-ink">{selected.base}/USDT market analysis</h3><span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">{exchange}</span></div><p className="mt-1 text-xs text-ink-3">Live price {formatPrice(selected.price, asset.digits)} · 24-hour ROC {selected.changePct >= 0 ? '+' : ''}{selected.changePct.toFixed(2)}%</p></div><label className="flex items-center gap-2 text-xs text-ink-2"><span>Timeframe</span><select value={timeframe.granularity} onChange={(event) => { const next = OFFICIAL_TIMEFRAMES.find((item) => item.granularity === Number(event.target.value)); if (next) setTimeframe(next); }} className="rounded-lg border border-line/15 bg-canvas px-3 py-2 text-ink">{OFFICIAL_TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}</select></label></div>
+        <div className="flex flex-col gap-3 border-b border-line/10 p-4 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><h3 className="text-base font-semibold text-ink">{selected.base}/USDT market analysis</h3><span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent" >{selected.exchange}</span></div><p className="mt-1 text-xs text-ink-3">Live price {formatPrice(selected.price, asset.digits)} · 24-hour ROC {selected.changePct >= 0 ? '+' : ''}{selected.changePct.toFixed(2)}%</p></div><label className="flex items-center gap-2 text-xs text-ink-2"><span>Timeframe</span><select value={timeframe.granularity} onChange={(event) => { const next = OFFICIAL_TIMEFRAMES.find((item) => item.granularity === Number(event.target.value)); if (next) setTimeframe(next); }} className="rounded-lg border border-line/15 bg-canvas px-3 py-2 text-ink">{OFFICIAL_TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}</select></label></div>
         <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Market bias" value={!state?.lastClose || !state.currentSma ? 'Building analysis' : state.lastClose > state.currentSma ? 'Bullish bias' : 'Bearish bias'} /><Metric label="24-hour ROC" value={`${selected.changePct >= 0 ? '+' : ''}${selected.changePct.toFixed(2)}%`} /><Metric label="Bollinger position" value={!state?.lastClose || !state.bbHigh || !state.bbLow ? 'Not available' : state.lastClose >= state.bbHigh ? 'At / above upper band' : state.lastClose <= state.bbLow ? 'At / below lower band' : 'Inside bands'} /><Metric label="Chart feed" value={chartLoading ? 'Updating' : chartError ? 'Unavailable' : 'Exchange public data'} /></div>
         <div className="mx-4 mb-4 rounded-xl border border-line/10 bg-canvas/60 p-3"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3 text-xs text-ink-2"><label className="flex items-center gap-1.5"><input type="checkbox" checked={showSma} onChange={(event) => setShowSma(event.target.checked)} /> SMA 20</label><label className="flex items-center gap-1.5"><input type="checkbox" checked={showBands} onChange={(event) => setShowBands(event.target.checked)} /> Bollinger ±2.5σ</label></div><div className="flex items-center gap-2"><button type="button" onClick={() => setVisibleCount((value) => Math.min(200, value + 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom out</button><span className="text-[10px] tabular-nums text-ink-3">{visible.length} candles</span><button type="button" onClick={() => setVisibleCount((value) => Math.max(30, value - 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom in</button></div></div>
           <label className="mb-3 flex items-center gap-3 text-xs text-ink-2"><span className="shrink-0">Candle spacing</span><input type="range" min="5" max="24" value={spacing} onChange={(event) => setSpacing(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" /><span className="w-8 text-right tabular-nums text-ink-3">{spacing}px</span></label>
