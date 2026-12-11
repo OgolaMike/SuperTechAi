@@ -82,7 +82,7 @@ source-quality checks are implemented and validated.
 ## Rollout safety
 
 1. Deploy this service independently; do not change the production app.
-2. Run the MT5 sidecar against a demo terminal first.
+2. Run the native MT5 EA and local relay against a demo terminal first.
 3. Subscribe a test client to `/ws/market` and compare timestamps with MT5.
 4. Measure source-to-gateway and gateway-to-browser latency over a representative
    session, including reconnects.
