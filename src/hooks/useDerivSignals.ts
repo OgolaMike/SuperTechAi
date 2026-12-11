@@ -187,7 +187,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             }
             return changed ? next : previous;
           });
-        }, 80);
+        }, LIVE_CHART_FLUSH_MS);
       }
     };
 
@@ -229,7 +229,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             }
             return changed ? next : previous;
           });
-        }, 250);
+        }, LIVE_CHART_FLUSH_MS);
       }
     };
 
@@ -365,7 +365,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             }
             return changed ? next : previous;
           });
-        }, 250);
+        }, LIVE_CHART_FLUSH_MS);
       }
       const confirmedEpoch = latestConfirmedEpoch(nextCandles, granularity, Math.floor(Date.now() / 1000));
       const computeKey = `${symbol}:${granularity}`;
