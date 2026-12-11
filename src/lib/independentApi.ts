@@ -26,15 +26,23 @@ async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Pr
     body: {},
   });
 
-  const response = await fetch(`${apiBase}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${jwt.jwt}`,
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${jwt.jwt}`,
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init.headers,
+      },
+      cache: 'no-store',
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('The SuperTech AI service could not be reached from this device. Check your internet connection and retry. If the problem continues, the Appwrite API or its cross-origin configuration needs attention.');
+    }
+    throw error;
+  }
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
