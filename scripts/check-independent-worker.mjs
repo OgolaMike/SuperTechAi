@@ -99,7 +99,7 @@ for (const [label, condition] of [
   ['cTrader and Deriv OAuth redirects are bound to an allowed initiating origin', worker.includes('redirect_origin: redirectOrigin') && worker.includes('new URL(safePath, redirectOrigin)') && !worker.includes('new URL(safePath, env.ALLOWED_ORIGIN)')],
   ['cTrader OAuth writes to the configured state and grant tables', worker.includes('"/tables/" + CTRADER_OAUTH_STATES_TABLE_ID + "/rows"') && worker.includes('"/tables/" + CTRADER_GRANTS_TABLE_ID + "/rows"')],
   ['broker execution remains disabled by capability response', worker.includes('executionEnabled: false')],
-  ['broker POST routes are allowed by CORS', worker.includes('GET, POST, PUT, PATCH, OPTIONS')],
+  ['broker POST routes are allowed by CORS', worker.includes('GET, POST, PUT, PATCH') && worker.includes('DELETE, OPTIONS')],
   ['cTrader status endpoint returns no token material', worker.includes('/api/brokers/ctrader/status') && worker.includes('tokenExpiresAt: grant.token_expires_at')],
   ['cTrader discovery uses outbound JSON WebSocket on port 5036', worker.includes('new WebSocket(`wss://${host}:5036`)')],
   ['cTrader discovery follows official application and account-list message IDs', worker.includes('sendCTraderJsonMessage(socket, 2100') && worker.includes('sendCTraderJsonMessage(socket, 2149')],
@@ -165,6 +165,12 @@ for (const [label, condition] of [
   ['OpenAI API key is not committed to Wrangler vars', !/^OPENAI_API_KEY\\s*=/m.test(config)],
   ['xAI API key is not committed to Wrangler vars', !/^XAI_API_KEY\\s*=/m.test(config)],
   ['Genesis secrets are not committed to Wrangler vars', !/^GENESIS_(ACCOUNT_ID|ADMIN_TOKEN)\\s*=/m.test(config)],
+
+  ['browser push subscription API requires an authenticated Appwrite member', worker.includes('/api/push/subscription') && worker.includes('authenticate(request, env)') && worker.includes('isApprovedMember(account, env)')],
+  ['browser push subscription records are encrypted before storage', worker.includes('AES-GCM') && worker.includes('encrypted_subscription: encrypted')],
+  ['browser push subscription updates and deletes enforce member ownership', worker.includes('push_subscription_owner_mismatch') && worker.includes('row.user_id !== account.$id')],
+  ['browser push configuration exposes only the public VAPID key', worker.includes('/api/push/config') && worker.includes('publicKey: env.VAPID_PUBLIC_KEY || null')],
+  ['browser unsubscribe is permitted by CORS preflight', worker.includes('access-control-allow-methods') && worker.includes('DELETE')],
 
   ['company payment address never handles private keys', !/private.?key|seed.?phrase/i.test(companySettings)],
 
