@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { BrainCircuit, Sparkles, ShieldAlert, BookOpen, MessageCircle, Send, Compass, Target } from 'lucide-react';
 import { askIndependentPersonalAI, getIndependentPersonalAIStatus } from '@/lib/independentApi';
 
+type PersonalAISource = { title: string; url: string };
+type PersonalAIMessage = { role: 'assistant' | 'member'; text: string; sources?: PersonalAISource[] };
 type SignalContextItem = { symbol: string; timeframe: string; direction: 'BUY' | 'SELL'; signalEpoch: number; status: string; entry: number; stopLoss: number; tp1: number; tp2: number; tp3: number };
 type Props = { signalsCount?: number; monitoredAssets?: string[]; signalContext?: SignalContextItem[] };
 
@@ -17,11 +19,11 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileMessage, setProfileMessage] = useState('');
   const [question, setQuestion] = useState('');
-  const [messages, setMessages] = useState<{ role: 'assistant' | 'member'; text: string }[]>([]);
+  const [messages, setMessages] = useState<PersonalAIMessage[]>([]);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [serviceStatus, setServiceStatus] = useState<'unchecked' | 'checking' | 'connected' | 'unavailable'>('unchecked');
+  const [serviceStatus, setServiceStatus] = useState<'unchecked' | 'checking' | 'connected' | 'configured' | 'unavailable'>('unchecked');
   const recent = useMemo(() => monitoredAssets.slice(0, 6), [monitoredAssets]);
 
   useEffect(() => {
@@ -37,15 +39,21 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         if (!active) return;
         const providerMessages: Record<string, string> = {
           not_configured: 'The Google Gemini API key is not configured on the secure server.',
+          configured_unverified: 'The Gemini key is configured, but a live response has not yet been verified. Send a message to test the connection.',
           invalid_api_key: 'Google Gemini rejected its API key. The platform team must correct the secure server secret.',
+          personal_ai_provider_auth_failed: 'Google Gemini rejected the server API key or its permissions. The platform team must check the secure server configuration.',
           model_access_denied: 'The Google AI account does not have access to the selected Gemini model.',
           model_unavailable: 'The selected Gemini model is unavailable. The platform team must choose an available model.',
           quota_or_rate_limit: 'Google Gemini reported a quota or rate limit. Please try again later.',
+          personal_ai_quota_or_rate_limit: 'Google Gemini reported a quota or rate limit. Please try again later.',
           provider_network_error: 'Google Gemini could not be reached from the server.',
+          personal_ai_upstream_unavailable: 'Google Gemini is temporarily unavailable. Please retry shortly.',
+          personal_ai_empty_response: 'Google Gemini returned an empty response. Please retry.',
           provider_error: 'Google Gemini returned an unexpected service error.',
         };
         const ready = status.configured && status.providerStatus === 'ready';
-        setServiceStatus(ready ? 'connected' : 'unavailable');
+        const configuredUnverified = status.configured && status.providerStatus === 'configured_unverified';
+        setServiceStatus(ready ? 'connected' : configuredUnverified ? 'configured' : 'unavailable');
         setError(ready ? '' : providerMessages[status.providerStatus] || 'The AI service is not ready. Please contact the SuperTech AI team.');
       })
       .catch((err) => {
@@ -85,9 +93,18 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
       });
       if (!data?.answer) throw new Error('No answer received. Please try again.');
       setServiceStatus('connected');
-      setMessages((prev) => [...prev, { role: 'assistant', text: data.answer }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: data.answer, sources: data.sources || [] }]);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not connect to your AI companion. Try again.';
+      const rawMessage = err instanceof Error ? err.message : '';
+      const providerMessages: Record<string, string> = {
+        personal_ai_provider_auth_failed: 'Google Gemini rejected the secure API key. The platform team must check the server secret.',
+        personal_ai_model_unavailable: 'The configured Gemini model is not available to this API key. The platform team must select an enabled model.',
+        personal_ai_quota_or_rate_limit: 'Gemini has reached its current quota or rate limit. Please try again later.',
+        personal_ai_request_rejected: 'Gemini rejected this request configuration. The platform team needs to review the model and tool settings.',
+        personal_ai_incomplete_response: 'Gemini did not complete the response. Please try again.',
+        personal_ai_upstream_unavailable: 'Gemini is temporarily unavailable. Please try again shortly.',
+      };
+      const message = providerMessages[rawMessage] || rawMessage || 'Could not connect to your AI companion. Try again.';
       setServiceStatus('unavailable');
       setError(message);
       setMessages((prev) => [...prev, { role: 'assistant', text: 'I couldn’t reach my AI service right now. Please try again shortly.' }]);
@@ -105,13 +122,13 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent">Your personal intelligence</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Your SuperTech AI Companion.</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">Your intelligent partner across markets, strategies, learning and trading discipline. Clear guidance, grounded in the signal context available to your account.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">Your intelligent partner across markets, strategies, learning and trading discipline. Research the live web, inspect links, calculate with code and interpret the signal context available to your account.</p>
           </div>
         </div>
         <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Markets you're watching</p><p className="mt-1 text-xl font-bold text-ink">{monitoredAssets.length}</p></div>
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Current signal count</p><p className="mt-1 text-xl font-bold text-ink">{signalsCount}</p></div>
-          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'Google Gemini is connected and ready.' : serviceStatus === 'unavailable' ? (error || 'The AI provider is unavailable.') : 'Checking secure Google Gemini connection…'}</p></div>
+          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'configured' ? 'Configured · not verified' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'Google Gemini has returned a response successfully.' : serviceStatus === 'configured' ? (error || 'Gemini is configured; send a message to verify it.') : serviceStatus === 'unavailable' ? (error || 'The AI provider is unavailable.') : 'Checking secure Google Gemini configuration…'}</p></div>
         </div>
       </section>
 
@@ -127,7 +144,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         <div className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
           <h2 className="text-base font-semibold text-ink">A few ways I can guide you</h2>
           <div className="mt-3 space-y-2">{starters.map(({ icon: Icon, title, prompt }) => <button key={title} onClick={() => void ask(prompt)} className="flex w-full items-center gap-3 rounded-xl border border-line/10 bg-canvas/40 p-3 text-left transition hover:border-accent/25"><Icon className="h-4 w-4 shrink-0 text-accent"/><span className="text-sm font-medium text-ink">{title}</span></button>)}</div>
-          <p className="mt-3 text-xs text-ink-3">AI guidance is informational, not trade instructions or guarantees.</p>
+          <p className="mt-3 text-xs text-ink-3">Powered by Gemini with URL reading and code execution. Live Google Search can be enabled separately on a paid Gemini tier. AI guidance is informational, not trade instructions or guarantees.</p>
         </div>
       </section>
 
@@ -135,9 +152,9 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         <div className="mb-3 flex items-center gap-2"><MessageCircle className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Talk with your Gemini AI companion</h2><button type="button" onClick={() => setMessages([])} className="ml-auto text-xs text-ink-3 hover:text-ink">Clear conversation</button></div>
         <div className="max-h-80 space-y-3 overflow-y-auto rounded-xl bg-canvas/30 p-3">
           {messages.length === 0 && <div className="py-5 text-center text-sm text-ink-3">Ask a question or choose a prompt. Your Companion uses your goal, watchlist and available signal context to respond. It does not place trades.</div>}
-          {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}>{message.text}</div>)}
+          {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}><p className="whitespace-pre-wrap">{message.text}</p>{message.sources?.length ? <div className="mt-3 border-t border-line/10 pt-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-3">Sources</p><div className="flex flex-wrap gap-2">{message.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-accent/20 px-2 py-1 text-[11px] text-accent underline-offset-2 hover:underline">{source.title}</a>)}</div></div> : null}</div>)}
         </div>
-        {loading && <p className="mt-2 text-xs text-ink-3 animate-pulse">Grok is thinking through your question…</p>}
+        {loading && <p className="mt-2 text-xs text-ink-3 animate-pulse">Gemini is preparing your response…</p>}
         {error && <p className="mt-2 text-xs text-amber-400">{error}</p>}
         <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} className="mt-3 flex items-end gap-2"><textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={500} placeholder="Ask your SuperTech AI Companion…" className="min-w-0 flex-1 resize-none rounded-xl border border-line/15 bg-canvas/60 p-3 text-sm text-ink outline-none focus:border-accent/50"/><button type="submit" disabled={!question.trim() || loading} aria-label="Send question" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-canvas disabled:opacity-40"><Send className="h-4 w-4"/></button></form>
       </section>

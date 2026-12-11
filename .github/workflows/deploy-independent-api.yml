@@ -59,9 +59,13 @@ jobs:
             import fs from 'node:fs';
             const secrets = JSON.parse(fs.readFileSync('/tmp/worker-secrets.json', 'utf8'));
             const names = new Set(secrets.map((item) => item.name));
-            const required = ['APPWRITE_API_KEY', 'OPENAI_API_KEY', 'GENESIS_ACCOUNT_ID', 'TRONGRID_API_KEY'];
+            const required = ['APPWRITE_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GENESIS_ACCOUNT_ID', 'TRONGRID_API_KEY'];
             console.log('Configured Worker secret names:', [...names].sort().join(', ') || '(none)');
             console.log('Required capability secret status:', JSON.stringify(Object.fromEntries(required.map((name) => [name, names.has(name) ? 'present' : 'missing']))));
+            if (!names.has('GEMINI_API_KEY')) {
+              console.error('::error::GEMINI_API_KEY is missing. Configure it with wrangler secret put GEMINI_API_KEY before deploying the Gemini-powered Companion.');
+              process.exit(1);
+            }
           NODE
           else
             echo "::warning::Worker secret metadata could not be listed with the current Cloudflare token."

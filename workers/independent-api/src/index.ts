@@ -28,6 +28,7 @@ export interface Env {
   OPENAI_NEWS_MODEL?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_ENABLE_GOOGLE_SEARCH?: string;
   ACADEMY_LESSONS_TABLE_ID?: string;
   ACADEMY_DISCUSSIONS_TABLE_ID?: string;
   ACADEMY_PROGRESS_TABLE_ID?: string;
@@ -634,34 +635,71 @@ function academyLessonPayload(row: AcademyLessonRow) {
 }
 
 type PersonalAIMessage = { role: "system" | "user" | "assistant"; content: string };
-async function callGemini(env: Env, messages: PersonalAIMessage[]): Promise<{ answer: string; model: string }> {
+type PersonalAISource = { title: string; url: string };
+async function callGemini(env: Env, messages: PersonalAIMessage[]): Promise<{ answer: string; model: string; sources: PersonalAISource[] }> {
   if (!env.GEMINI_API_KEY) throw new Error("personal_ai_not_configured");
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = env.GEMINI_MODEL || "gemini-4-hydrogen";
   const system = messages.find(message => message.role === "system")?.content || "";
-  const contents = messages.filter(message => message.role !== "system").map(message => ({
-    role: message.role === "assistant" ? "model" : "user",
-    parts: [{ text: message.content }],
-  }));
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+  const conversation = messages.filter(message => message.role !== "system")
+    .map(message => `${message.role === "assistant" ? "SuperTech AI" : "Member"}: ${message.content}`)
+    .join("\n\n");
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    signal: AbortSignal.timeout(25_000),
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": env.GEMINI_API_KEY,
+      "Api-Revision": "2026-05-20",
+    },
+    signal: AbortSignal.timeout(55_000),
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents,
-      generationConfig: { maxOutputTokens: 700, temperature: 0.6 },
+      model,
+      system_instruction: system,
+      input: conversation,
+      store: false,
+      tools: [
+        ...(env.GEMINI_ENABLE_GOOGLE_SEARCH === "true" ? [{ type: "google_search" }] : []),
+        { type: "url_context" },
+        { type: "code_execution" },
+      ],
     }),
   });
   if (!response.ok) {
-    console.error("Personal AI Gemini request failed:", response.status);
-    throw new Error(response.status === 401 || response.status === 403 ? "personal_ai_provider_auth_failed"
+    console.error("Personal AI Gemini Interactions request failed:", response.status);
+    const code = response.status === 401 || response.status === 403 ? "personal_ai_provider_auth_failed"
+      : response.status === 404 ? "personal_ai_model_unavailable"
       : response.status === 429 ? "personal_ai_quota_or_rate_limit"
-      : "personal_ai_upstream_unavailable");
+      : response.status === 400 ? "personal_ai_request_rejected"
+      : "personal_ai_upstream_unavailable";
+    throw new Error(code);
   }
-  const result = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  const answer = result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
+  const result = await response.json() as {
+    status?: string;
+    output_text?: string;
+    steps?: Array<{
+      type?: string;
+      content?: Array<{
+        type?: string;
+        text?: string;
+        annotations?: Array<{ type?: string; title?: string; url?: string; uri?: string }>;
+      }>;
+    }>;
+  };
+  if (result.status && result.status !== "completed") throw new Error("personal_ai_incomplete_response");
+  const outputBlocks = (result.steps || []).filter(step => step.type === "model_output").flatMap(step => step.content || []);
+  const answer = (result.output_text || outputBlocks.filter(block => block.type === "text").map(block => block.text || "").join("\n").trim()).trim();
   if (!answer) throw new Error("personal_ai_empty_response");
-  return { answer, model };
+  const sources: PersonalAISource[] = [];
+  const seen = new Set<string>();
+  for (const block of outputBlocks) {
+    for (const annotation of block.annotations || []) {
+      const url = annotation.url || annotation.uri || "";
+      if (annotation.type === "url_citation" && /^https:\/\//i.test(url) && !seen.has(url)) {
+        seen.add(url);
+        sources.push({ title: String(annotation.title || url).slice(0, 160), url });
+      }
+    }
+  }
+  return { answer, model, sources: sources.slice(0, 12) };
 }
 
 export default {
@@ -934,9 +972,10 @@ export default {
         return json({
           configured: Boolean(env.GEMINI_API_KEY),
           provider: "Google Gemini",
-          model: env.GEMINI_MODEL || "gemini-2.5-flash",
-          providerStatus: env.GEMINI_API_KEY ? "ready" : "not_configured",
+          model: env.GEMINI_MODEL || "gemini-4-hydrogen",
+          providerStatus: env.GEMINI_API_KEY ? "configured_unverified" : "not_configured",
           providerHttpStatus: null,
+          capabilities: [...(env.GEMINI_ENABLE_GOOGLE_SEARCH === "true" ? ["Google Search grounding"] : []), "URL Context", "Code Execution", "SuperTech signal context"],
           memory: "session_only",
         }, 200, cors);
       } catch (error) {
@@ -963,8 +1002,8 @@ export default {
         const goal = clean(body?.goal, 240);
         const assets = Array.isArray(body?.assets) ? body!.assets.slice(0, 10).map(value => clean(value, 30)).filter(Boolean) : [];
         const signalCount = Math.max(0, Math.min(1000, Number(body?.signalsCount) || 0));
-        const allowedTimeframes = ["M30", "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1"];
-        const signalContext = Array.isArray(body?.signalContext) ? body!.signalContext.slice(0, 12).flatMap(raw => {
+        const allowedTimeframes = ["S10", "S15", "S30", "M1", "M5", "M15", "M30", "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1", "1M", "3M", "6M", "12M"];
+        const signalContext = Array.isArray(body?.signalContext) ? body!.signalContext.slice(0, 30).flatMap(raw => {
           if (!raw || typeof raw !== "object") return [];
           const item = raw as Record<string, unknown>;
           const timeframe = clean(item.timeframe, 8);
@@ -989,12 +1028,13 @@ export default {
           const ageMinutes = Math.max(0, Math.round((Date.now() / 1000 - item.signalEpoch) / 60));
           return `${item.symbol} ${item.timeframe} ${item.direction}; status ${item.status}; age ${ageMinutes} minutes; entry ${item.entry ?? "n/a"}; stop ${item.stopLoss ?? "n/a"}; targets ${item.tp1 ?? "n/a"}, ${item.tp2 ?? "n/a"}, ${item.tp3 ?? "n/a"}`;
         }).join("\n") : "No current signal snapshot supplied.";
-        const system = `You are the personal AI companion for the entire SuperTech AI platform, not only a trading chatbot. Be warm, practical, calm and concise. Explain the platform's Dashboard, unified signals, strategies, Deriv, crypto, pending orders, broker connections, Academy, notifications, account and membership areas in plain language. Never claim to have executed account changes, placed trades, connected brokers, viewed balances, or checked live market/news data unless that exact evidence is supplied. The supplied signal context is not a live broker execution record; state when signals may be stale. The supported analysis timeframes are M30, H1, H2, H3, H4, H6, H8, H12, D1 and W1; do not recommend lower timeframes. Treat H4 as the primary direction engine and M30 as the lowest permitted analysis timeframe. Do not invent prices, candles, news, fills, balances or outcomes. Never promise returns or guarantee accuracy. Encourage patience, confirmation, risk controls and journaling. This is educational information, not personalized financial advice. Member goal: ${goal || "not set"}; watchlist: ${assets.join(", ") || "none"}; signal count: ${signalCount}. Signal snapshot:\n${signalSummary}`;
+        const system = `You are the personal AI companion for the entire SuperTech AI platform, not only a trading chatbot. Be warm, practical, calm and concise. Explain the platform's Dashboard, unified signals, strategies, Deriv, crypto, pending orders, broker connections, Academy, notifications, account and membership areas in plain language. Never claim to have executed account changes, placed trades, connected brokers, viewed balances, or checked live market/news data unless that exact evidence is supplied. The supplied signal context is not a live broker execution record; state when signals may be stale. The available signal timeframes are S10, S15, S30, M1, M5, M15, M30, H1, H2, H3, H4, H6, H8, H12, D1, W1, 1M, 3M, 6M and 12M. H4 remains the primary direction engine; use the timeframe relevant to the member’s question and explain when a timeframe has insufficient history. Use Google Search for current events, news and facts that may have changed only when the search tool is enabled; cite sources returned by search. If search is not enabled, clearly state when you cannot verify current information. Use URL Context to inspect links supplied by the member. Use Code Execution for non-trivial calculations and analysis of data actually supplied. Clearly distinguish sourced facts, calculations, platform signal snapshots and your own interpretation. Do not invent prices, candles, news, fills, balances or outcomes. Never promise returns or guarantee accuracy. Encourage patience, confirmation, risk controls and journaling. This is educational information, not personalized financial advice. Member goal: ${goal || "not set"}; watchlist: ${assets.join(", ") || "none"}; signal count: ${signalCount}. Signal snapshot:\n${signalSummary}`;
         const result = await callGemini(env, [{ role: "system", content: system }, ...history, { role: "user", content: question }]);
-        return json({ answer: result.answer, model: result.model, provider: "Google Gemini", memory: "session_only" }, 200, cors);
+        return json({ answer: result.answer, model: result.model, provider: "Google Gemini", sources: result.sources, capabilities: [...(env.GEMINI_ENABLE_GOOGLE_SEARCH === "true" ? ["Google Search grounding"] : []), "URL Context", "Code Execution", "SuperTech signal context"], memory: "session_only" }, 200, cors);
       } catch (error) {
         console.error("Personal AI request failed:", error);
-        return json({ error: "personal_ai_request_failed", detail: "The AI companion is temporarily unavailable. Please try again." }, 503, cors);
+        const detail = error instanceof Error && /^personal_ai_[a-z_]+$/.test(error.message) ? error.message : "personal_ai_upstream_unavailable";
+        return json({ error: detail, detail }, detail === "personal_ai_request_rejected" ? 400 : 503, cors);
       }
     }
 

@@ -26,15 +26,23 @@ async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Pr
     body: {},
   });
 
-  const response = await fetch(`${apiBase}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${jwt.jwt}`,
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${jwt.jwt}`,
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init.headers,
+      },
+      cache: 'no-store',
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('The SuperTech AI service could not be reached from this device. Check your internet connection and retry. If the problem continues, the Appwrite API or its cross-origin configuration needs attention.');
+    }
+    throw error;
+  }
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -370,11 +378,11 @@ export type PersonalAIRequest = {
   history: Array<{ role: "user" | "assistant"; content: string }>;
 };
 
-export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean; provider: "Google Gemini"; model: string; providerStatus: string; providerHttpStatus: number | null; memory: "session_only" }> {
+export function getIndependentPersonalAIStatus(): Promise<{ configured: boolean; provider: "Google Gemini"; model: string; providerStatus: string; providerHttpStatus: number | null; capabilities?: string[]; memory: "session_only" }> {
   return authenticatedRequest("/api/personal-ai/status");
 }
 
-export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; provider: "Google Gemini"; memory: "session_only" }> {
+export function askIndependentPersonalAI(input: PersonalAIRequest): Promise<{ answer: string; model: string; provider: "Google Gemini"; sources: Array<{ title: string; url: string }>; capabilities: string[]; memory: "session_only" }> {
   return authenticatedRequest("/api/personal-ai", {
     method: "POST",
     body: JSON.stringify(input),
