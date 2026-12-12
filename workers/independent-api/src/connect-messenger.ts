@@ -169,7 +169,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const extension = originalName.includes(".") ? originalName.split(".").pop()!.toLowerCase() : "";
       const allowedExtensions = new Set(["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]);
       if (!allowedExtensions.has(extension)) return json({ error: "attachment_extension_not_allowed" }, 415, cors);
-      const bucket = env.APPWRITE_ENDPOINT.replace(/\\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
+      const bucket = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
       const fileId = crypto.randomUUID().replace(/-/g, "");
       const uploadForm = new FormData();
       uploadForm.append("fileId", fileId);
