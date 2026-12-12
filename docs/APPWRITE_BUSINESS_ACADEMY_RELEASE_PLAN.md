@@ -40,3 +40,12 @@ This work is isolated on `feat/appwrite-business-academy-release`. It must not c
 - Build and lint pass.
 - Required secrets and production table security verified without exposing secrets.
 - No production merge/deploy until the release gates pass and the owner explicitly authorizes release.
+
+
+## Repository boundary verification — hold implementation
+
+The repository root on this branch contains the Vite/React application with `src/lib/supabase.ts`, a `supabase/` directory and no `workers/independent-api/` directory. The active `src/components/SuperTechAcademy.tsx` also reads `academy_videos` and signs media URLs using Supabase Storage. This is evidence that this checkout is the Supabase/Bolt codebase, not the Appwrite/Cloudflare Pages source of truth.
+
+Therefore this branch is documentation-only until the Appwrite edition's actual source repository or deployment source is identified. Do not implement Owners, Marketing, Finance or Academy against this tree and do not merge/deploy it to the Appwrite Pages site. The Academy component here may be improved separately for the Bolt edition, but that is outside this Appwrite release.
+
+Required next step: identify the exact GitHub repository/branch or Cloudflare Pages connected source for `https://main.supertechai.pages.dev/`, then create the implementation branch from that source. The Worker hostname alone does not establish that the frontend source is in this repository.
