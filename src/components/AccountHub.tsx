@@ -5,6 +5,7 @@ import { AppwriteNetworkPanel } from '@/components/AppwriteNetworkPanel';
 import { IndependentFinancePanel } from '@/components/IndependentFinancePanel';
 import { CompanyPaymentAddressView } from '@/components/CompanyPaymentAddressView';
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { MemberUsernameSettings } from '@/components/MemberUsernameSettings';
 
 type AccountTab = 'referrals' | 'network' | 'earnings' | 'payments';
 const tabs: { id: AccountTab; label: string; icon: typeof Users }[] = [
@@ -22,6 +23,7 @@ export function AccountHub() {
 
   return (
     <section className="mt-8 space-y-5">
+      <MemberUsernameSettings />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Your membership · your growth</p>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">My Account</h2>
