@@ -19,7 +19,8 @@ const dateLabel = (value: string) => new Date(value).toLocaleString([], { dateSt
 export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
   const [tab, setTab] = useState<"community" | "classes" | "meetings">("community");
   const [posts, setPosts] = useState<Post[]>([]);
-  const [classes, setClasses] = useState<ClassItem[]>([]);\n  const [meetings, setMeetings] = useState<ClassItem[]>([]);
+  const [classes, setClasses] = useState<ClassItem[]>([]);
+  const [meetings, setMeetings] = useState<ClassItem[]>([]);
   const [draft, setDraft] = useState("");
   const [category, setCategory] = useState("Experience");
   const [classTitle, setClassTitle] = useState("");
@@ -98,7 +99,9 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
     finally { setBusy(false); }
   };
 
-  const sessionItems = tab === "classes" ? classes : meetings;\n\n  if (activeRoom) return <LiveRoom room={activeRoom} onLeave={() => setActiveRoom(null)} />;
+  const sessionItems = tab === "classes" ? classes : meetings;
+
+  if (activeRoom) return <LiveRoom room={activeRoom} onLeave={() => setActiveRoom(null)} />;
 
   return <main className="mx-auto mt-7 max-w-6xl space-y-6">
     <section className="relative overflow-hidden rounded-[2rem] border border-accent/25 bg-[radial-gradient(ellipse_at_85%_15%,rgba(42,155,255,.19),transparent_42%),radial-gradient(ellipse_at_8%_95%,rgba(218,169,65,.13),transparent_45%),linear-gradient(135deg,rgba(11,20,34,.98),rgba(8,13,24,.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,.28)] sm:p-9">
@@ -161,7 +164,9 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
   const remoteRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     let mounted=true;
-    const livekitModuleUrl = "https://esm.sh/livekit-client@2.15.6";\n    void import(/* @vite-ignore */ livekitModuleUrl).then(async(moduleValue)=>{\n      const { Room, RoomEvent, createLocalTracks } = moduleValue as unknown as { Room: new (options: Record<string, unknown>) => LKRoom; RoomEvent: Record<string, string>; createLocalTracks: (options: { audio: boolean; video: boolean }) => Promise<LKTrack[]> };
+    const livekitModuleUrl = "https://esm.sh/livekit-client@2.15.6";
+    void import(/* @vite-ignore */ livekitModuleUrl).then(async(moduleValue)=>{
+      const { Room, RoomEvent, createLocalTracks } = moduleValue as unknown as { Room: new (options: Record<string, unknown>) => LKRoom; RoomEvent: Record<string, string>; createLocalTracks: (options: { audio: boolean; video: boolean }) => Promise<LKTrack[]> };
       if(!mounted)return;
       const lk=new Room({adaptiveStream:true,dynacast:true});
       roomRef.current=lk;
