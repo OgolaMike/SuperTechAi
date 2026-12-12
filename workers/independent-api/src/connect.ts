@@ -102,12 +102,12 @@ export async function handleConnectRequest(
       const row = await createRow(env, tables.comments!, { post_id: commentsMatch[1], author_id: account.$id, author_name: safeText(account.name, 80) || "SuperTech member", body: message, created_at: now });
       return json({ comment: { id: row.$id, authorName: row.author_name, body: message, createdAt: now } }, 201, cors);
     }
-    if (path === "/api/connect/classes" && request.method === "GET") {
+    if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
       const rows = await listRows(env, tables.events!, [{ method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
       return json({ classes: rows.filter((row) => row.status !== "cancelled").map((row) => ({
         id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
         durationMinutes: Number(row.duration_minutes) || 60, hostName: row.host_name, status: row.status,
-        roomName: row.room_name, isClass: true,
+        roomName: row.room_name, type: row.event_type,
       })) }, 200, cors);
     }
     if (path === "/api/connect/classes" && request.method === "POST") {
@@ -146,7 +146,7 @@ export async function handleConnectRequest(
       const startsAt = safeText(body?.startsAt, 40);
       if (title.length < 3 || !Number.isFinite(Date.parse(startsAt)) || Date.parse(startsAt) < Date.now() - 60_000) return json({ error: "valid_future_meeting_required" }, 400, cors);
       const roomName = "stm-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
-      const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech host", room_name: roomName, status: "scheduled", created_at: now });
+      const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech host", event_type: "meeting", room_name: roomName, status: "scheduled", created_at: now });
       return json({ meeting: { id: row.$id, title, description: row.description, startsAt: row.starts_at, durationMinutes: 60, hostName: row.host_name, status: row.status, roomName } }, 201, cors);
     }
     if (path === "/api/connect/classes" || path === "/api/connect/posts" || path === "/api/connect/meetings") return json({ error: "method_not_allowed" }, 405, cors);
