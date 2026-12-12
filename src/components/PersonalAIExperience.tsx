@@ -38,7 +38,6 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
     const loadVoices = () => setSpeechVoices(window.speechSynthesis.getVoices());
     loadVoices();
     window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
-    const handleEnd = () => setSpeaking(false);
     return () => {
       window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
       window.speechSynthesis.cancel();
