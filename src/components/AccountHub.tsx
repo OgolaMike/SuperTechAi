@@ -6,6 +6,7 @@ import { IndependentFinancePanel } from '@/components/IndependentFinancePanel';
 import { CompanyPaymentAddressView } from '@/components/CompanyPaymentAddressView';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { MemberUsernameSettings } from '@/components/MemberUsernameSettings';
+import { MemberProfileDialBox } from '@/components/MemberProfileDialBox';
 
 type AccountTab = 'referrals' | 'network' | 'earnings' | 'payments';
 const tabs: { id: AccountTab; label: string; icon: typeof Users }[] = [
@@ -23,6 +24,7 @@ export function AccountHub() {
 
   return (
     <section className="mt-8 space-y-5">
+      <MemberProfileDialBox email={email} />
       <MemberUsernameSettings />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Your membership · your growth</p>
