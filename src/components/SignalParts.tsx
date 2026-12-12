@@ -70,7 +70,7 @@ export function LevelList({ rows, digits }: LevelListProps) {
     <ul className="w-full min-w-0 divide-y divide-line/10 overflow-hidden rounded-xl border border-line/10">
       {rows.map((row) => {
         const targetNumber = row.hitEpoch !== null
-          ? row.label.match(/take[- ]?profit\\s*([123])/i)?.[1]
+          ? row.label.match(/take[- ]?profit\s*([123])/i)?.[1]
           : undefined;
         const targetTone = targetNumber === '1'
           ? 'border-emerald-300 bg-emerald-500 text-white shadow-[0_0_24px_rgba(16,185,129,0.55)]'
