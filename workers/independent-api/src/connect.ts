@@ -106,6 +106,7 @@ export async function handleConnectRequest(
       const message = safeText(body?.body, 900);
       if (message.length < 2) return json({ error: "comment_required" }, 400, cors);
       const row = await createRow(env, tables.comments!, { post_id: commentsMatch[1], author_id: account.$id, author_name: safeText(account.name, 80) || "SuperTech member", body: message, created_at: now });
+      await updateRow(env, tables.posts!, commentsMatch[1], { comments_count: (Number(post.comments_count) || 0) + 1 });
       return json({ comment: { id: row.$id, authorName: row.author_name, body: message, createdAt: now } }, 201, cors);
     }
     if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
