@@ -1,4 +1,5 @@
 import type { Env } from "./index";
+import { handleConnectMessengerRequest } from "./connect-messenger";
 
 type Account = { $id: string; name?: string; email: string };
 type Row = Record<string, unknown> & { $id: string };
@@ -63,6 +64,7 @@ export async function handleConnectRequest(
   request: Request, env: Env, account: Account, admin: boolean, cors: HeadersInit,
 ): Promise<Response | null> {
   const path = new URL(request.url).pathname;
+  if (path.startsWith("/api/connect/messenger/")) return handleConnectMessengerRequest(request, env, account, cors);
   const tables = {
     posts: env.CONNECT_POSTS_TABLE_ID, comments: env.CONNECT_COMMENTS_TABLE_ID,
     events: env.CONNECT_EVENTS_TABLE_ID, attendance: env.CONNECT_ATTENDANCE_TABLE_ID,
