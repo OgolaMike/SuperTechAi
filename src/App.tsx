@@ -83,6 +83,7 @@ function App() {
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(loadSelectedSymbols);
   const [soundsEnabled, setSoundsEnabled] = useState<boolean>(() => localStorage.getItem(SOUND_STORAGE_KEY) === 'true');
   const [view, setView] = useState<View>('dashboard');
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("connect") === "messenger") setView("connect"); }, []);
   useEffect(() => {
     const handleServiceNavigation = (event: Event) => setView((event as CustomEvent<View>).detail);
     window.addEventListener('supertech:navigate', handleServiceNavigation);
