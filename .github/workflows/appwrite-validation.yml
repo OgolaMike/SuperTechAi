@@ -72,7 +72,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const manifest = JSON.parse(fs.readFileSync('dist/_routes.json', 'utf8'));
-          const required = ['/appwrite', '/appwrite/*', '/api/*', '/_worker-health'];
+          const required = ['/appwrite', '/appwrite/*', '/api/*', '/worker-health'];
           for (const route of required) {
             if (!manifest.include.includes(route)) throw new Error('Missing Pages Function route: ' + route);
           }
