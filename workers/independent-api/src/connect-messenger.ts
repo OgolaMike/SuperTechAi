@@ -171,11 +171,27 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       if (!allowedExtensions.has(extension)) return json({ error: "attachment_extension_not_allowed" }, 415, cors);
       const bucket = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
       const fileId = crypto.randomUUID().replace(/-/g, "");
-      const uploadForm = new FormData();
-      uploadForm.append("fileId", fileId);
-      uploadForm.append("file", file, originalName);
-      const uploaded = await fetch(bucket, { method: "POST", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, body: uploadForm });
-      if (!uploaded.ok) return json({ error: "attachment_upload_failed", detail: "Appwrite Storage could not accept this file." }, 502, cors);
+      const chunkSize = 5 * 1024 * 1024;
+      let uploadFailed = false;
+      for (let start = 0; start < file.size; start += chunkSize) {
+        const end = Math.min(start + chunkSize, file.size);
+        const chunk = file.slice(start, end, mime);
+        const uploadForm = new FormData();
+        if (start === 0) uploadForm.append("fileId", fileId);
+        uploadForm.append("file", chunk, originalName);
+        const uploadHeaders: Record<string, string> = {
+          "X-Appwrite-Project": env.APPWRITE_PROJECT_ID,
+          "X-Appwrite-Key": env.APPWRITE_API_KEY!,
+          "Content-Range": `bytes ${start}-${end - 1}/${file.size}`,
+        };
+        if (start > 0) uploadHeaders["X-Appwrite-ID"] = fileId;
+        const uploaded = await fetch(bucket, { method: "POST", headers: uploadHeaders, body: uploadForm });
+        if (!uploaded.ok) { uploadFailed = true; break; }
+      }
+      if (uploadFailed) {
+        await fetch(bucket + "/" + encodeURIComponent(fileId), { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
+        return json({ error: "attachment_upload_failed", detail: "Appwrite Storage could not accept this file. Please retry with a smaller file." }, 502, cors);
+      }
       const now = new Date().toISOString();
       const caption = text(form.get("caption"), 1000);
       const messageType = mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "file";
