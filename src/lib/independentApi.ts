@@ -449,3 +449,16 @@ export function deleteMarketingCampaign(id: string): Promise<{ deleted: boolean 
 export function generateMarketingCampaign(input: Record<string, unknown>): Promise<{ campaign: Record<string, unknown>; model: string }> {
   return authenticatedRequest("/api/marketing/generate", { method: "POST", body: JSON.stringify(input) });
 }
+
+
+export type AdminPaymentOrder = {
+  id: string; userId: string; packageCode: string; amount: number; currency: string;
+  receivingAddress: string; transactionHash: string; status: string; createdAt: string;
+  reviewedAt: string | null; reviewReason: string | null; verifiedFromAddress: string | null; verifiedAt: string | null;
+};
+export function fetchAdminPaymentOrders(): Promise<{ orders: AdminPaymentOrder[] }> {
+  return authenticatedRequest("/api/admin/payment-orders");
+}
+export function reviewAdminPaymentOrder(orderId: string, action: "verify" | "reject", reason = ""): Promise<{ reviewed: boolean; orderId: string; status: string; membershipActivated: false; commissionsReleased: false; message: string }> {
+  return authenticatedRequest("/api/admin/payment-orders", { method: "POST", body: JSON.stringify({ orderId, action, reason }) });
+}
