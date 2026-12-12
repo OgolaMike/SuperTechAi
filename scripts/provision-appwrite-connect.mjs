@@ -50,4 +50,27 @@ for(const schema of schemas){
  const verified=await request(path);if((verified.$permissions||[]).length||verified.rowSecurity!==true)throw new Error(schema.id+" is not private and row-secured.");
  console.log("Verified private Connect table:",schema.id);
 }
+const mediaBucketId = "connect-media";
+const mediaBucketUrl = endpoint + "/storage/buckets/" + encodeURIComponent(mediaBucketId);
+async function storageRequest(url, method="GET", body) {
+ const response=await fetch(url,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
+ if(!response.ok){const error=new Error("Appwrite Storage "+method+" failed ("+response.status+"): "+(data.message||data.type||"request_failed"));error.status=response.status;throw error;}return data;
+}
+let bucket;
+try { bucket=await storageRequest(mediaBucketUrl); }
+catch(error) {
+ if(error.status!==404)throw error;
+ try { bucket=await storageRequest(endpoint+"/storage/buckets","POST",{
+  bucketId:mediaBucketId,name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,
+  maximumFileSize:20971520,
+  allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]
+ }); } catch(createError) { if(createError.status!==409)throw createError;bucket=await storageRequest(mediaBucketUrl); }
+}
+if((bucket.$permissions||[]).length||bucket.fileSecurity!==true) {
+ await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
+ bucket=await storageRequest(mediaBucketUrl);
+}
+if((bucket.$permissions||[]).length||bucket.fileSecurity!==true)throw new Error("Messenger media bucket must be private and file-secured.");
+console.log("Verified private media bucket:",mediaBucketId);
 console.log("SUCCESS: Connect schema provisioned. No member content was created or modified.");
