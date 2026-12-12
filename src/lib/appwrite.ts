@@ -100,6 +100,9 @@ export function appwriteFilePreviewUrl(bucketId: string, fileId: string): string
 
 export const appwriteAccount = {
   get: () => appwriteRequest<AppwriteUser>('/account'),
+  getPrefs: () => appwriteRequest<Record<string, unknown>>('/account/prefs'),
+  updatePrefs: (prefs: Record<string, unknown>) => appwriteRequest<Record<string, unknown>>('/account/prefs', { method: 'PUT', body: { prefs } }),
+  deleteFile: (bucketId: string, fileId: string) => appwriteRequest<void>(`/storage/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' }),
 
   create: async (email: string, password: string, name = '', prefs?: Record<string, unknown>) => {
     const userId = globalThis.crypto?.randomUUID?.();
