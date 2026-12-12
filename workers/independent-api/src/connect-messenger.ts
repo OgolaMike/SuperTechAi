@@ -172,6 +172,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const bucket = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
       const fileId = crypto.randomUUID().replace(/-/g, "");
       const chunkSize = 5 * 1024 * 1024;
+      const useChunking = file.size > chunkSize;
       let uploadFailed = false;
       for (let start = 0; start < file.size; start += chunkSize) {
         const end = Math.min(start + chunkSize, file.size);
@@ -182,9 +183,9 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
         const uploadHeaders: Record<string, string> = {
           "X-Appwrite-Project": env.APPWRITE_PROJECT_ID,
           "X-Appwrite-Key": env.APPWRITE_API_KEY!,
-          "Content-Range": `bytes ${start}-${end - 1}/${file.size}`,
         };
-        if (start > 0) uploadHeaders["X-Appwrite-ID"] = fileId;
+        if (useChunking) uploadHeaders["Content-Range"] = `bytes ${start}-${end - 1}/${file.size}`;
+        if (useChunking && start > 0) uploadHeaders["X-Appwrite-ID"] = fileId;
         const uploaded = await fetch(bucket, { method: "POST", headers: uploadHeaders, body: uploadForm });
         if (!uploaded.ok) { uploadFailed = true; break; }
       }
