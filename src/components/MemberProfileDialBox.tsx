@@ -19,13 +19,17 @@ export function MemberAvatarButton({ email, onOpen }: { email: string; onOpen: (
   const [label, setLabel] = useState('');
   useEffect(() => {
     let active = true;
-    void Promise.all([appwriteAccount.getPrefs(), getIndependentProfile()]).then(([prefs, profile]) => {
-      if (!active) return;
-      const fileId = (prefs as AvatarPrefs)[AVATAR_PREF];
-      setAvatarUrl(typeof fileId === 'string' && fileId ? appwriteFilePreviewUrl(AVATAR_BUCKET, fileId) : '');
-      setLabel(profile.username || profile.displayName || email);
-    }).catch(() => { if (active) setLabel(email); });
-    return () => { active = false; };
+    const refresh = () => {
+      void Promise.all([appwriteAccount.getPrefs(), getIndependentProfile()]).then(([prefs, profile]) => {
+        if (!active) return;
+        const fileId = (prefs as AvatarPrefs)[AVATAR_PREF];
+        setAvatarUrl(typeof fileId === 'string' && fileId ? appwriteFilePreviewUrl(AVATAR_BUCKET, fileId) + '?v=' + Date.now() : '');
+        setLabel(profile.username || profile.displayName || email);
+      }).catch(() => { if (active) setLabel(email); });
+    };
+    refresh();
+    window.addEventListener('supertech:profile-updated', refresh);
+    return () => { active = false; window.removeEventListener('supertech:profile-updated', refresh); };
   }, [email]);
   return (
     <button type="button" onClick={onOpen} aria-label="Open your profile" title="My profile"
