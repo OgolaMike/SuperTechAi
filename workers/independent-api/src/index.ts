@@ -1861,6 +1861,71 @@ export default {
       }, 200, cors);
     }
 
+    if (url.pathname === "/api/admin/owner-teams") {
+      try {
+        const actor = await authenticate(request, env);
+        if (!actor) return json({ error: "unauthorized" }, 401, cors);
+        if (!isConfiguredAdmin(actor, env)) return json({ error: "admin_required" }, 403, cors);
+        if (!env.APPWRITE_API_KEY || !env.MEMBER_NETWORK_TABLE_ID || !env.GENESIS_ACCOUNT_ID) return json({ error: "owner_management_not_configured" }, 503, cors);
+        const base = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_NETWORK_TABLE_ID}/rows`;
+        const requestHeaders = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
+        const ownerQuery = new URL(base);
+        ownerQuery.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "role", values: ["owner"] }));
+        ownerQuery.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [100] }));
+        const ownersResponse = await fetch(ownerQuery, { headers: requestHeaders });
+        if (!ownersResponse.ok) return json({ error: "owner_teams_unavailable" }, 503, cors);
+        const ownersPayload = await ownersResponse.json() as { rows?: Array<Record<string, unknown>> };
+        const ownerRows = (ownersPayload.rows || []).filter(row => row.role === "owner" && row.status === "active");
+        if (request.method === "GET") {
+          const slots = ownerRows.slice(0, 5).map((row, index) => ({
+            slot: index + 1, userId: String(row.user_id || ""), email: String(row.email || ""),
+            referralCode: String(row.referral_code || ""), createdAt: String(row.created_at || ""),
+          }));
+          return json({ slots, configuredCount: slots.length, capacity: 5 }, 200, cors);
+        }
+        if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, cors);
+        const body = await request.json().catch(() => null) as { userId?: unknown } | null;
+        const userId = typeof body?.userId === "string" ? body.userId.trim() : "";
+        if (!/^[a-f0-9-]{36}$/i.test(userId) || userId === env.GENESIS_ACCOUNT_ID) return json({ error: "valid_owner_user_id_required" }, 400, cors);
+        if (ownerRows.some(row => row.user_id === userId)) return json({ error: "account_already_an_owner" }, 409, cors);
+        if (ownerRows.length >= 5) return json({ error: "all_five_owner_teams_are_assigned" }, 409, cors);
+        const userResponse = await fetch(`${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/users/${encodeURIComponent(userId)}`, { headers: requestHeaders });
+        if (!userResponse.ok) return json({ error: "owner_account_not_found" }, 404, cors);
+        const user = await userResponse.json() as { $id: string; email: string; emailVerification?: boolean; status?: boolean };
+        if (user.$id !== userId || user.emailVerification !== true || user.status !== true || !user.email) return json({ error: "owner_account_must_be_verified_and_active" }, 400, cors);
+        const memberUrl = `${base}/${encodeURIComponent(userId)}`;
+        const existingResponse = await fetch(memberUrl, { headers: requestHeaders });
+        const existing = existingResponse.ok ? await existingResponse.json() as Record<string, unknown> : null;
+        if (existing && existing.role === "owner") return json({ error: "account_already_an_owner" }, 409, cors);
+        if (existing) {
+          const directUrl = new URL(base);
+          directUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "sponsor_user_id", values: [userId] }));
+          directUrl.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [1] }));
+          const descendants = await fetch(directUrl, { headers: requestHeaders });
+          if (!descendants.ok) return json({ error: "owner_candidate_network_check_failed" }, 503, cors);
+          const descendantRows = await descendants.json() as { rows?: unknown[] };
+          if ((descendantRows.rows || []).length) return json({ error: "owner_candidate_already_has_direct_referrals" }, 409, cors);
+        }
+        const bytes = crypto.getRandomValues(new Uint8Array(18));
+        const referralCode = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+        const now = new Date().toISOString();
+        const data = {
+          row_type: "member", user_id: userId, email: user.email.toLowerCase(),
+          referral_code: existing?.referral_code || referralCode, sponsor_user_id: env.GENESIS_ACCOUNT_ID,
+          team_owner_id: userId, role: "owner", status: "active",
+          created_at: existing?.created_at || now,
+        };
+        const saved = await fetch(existing ? memberUrl : base, {
+          method: existing ? "PATCH" : "POST", headers: requestHeaders,
+          body: JSON.stringify(existing ? { data, permissions: [] } : { rowId: userId, data, permissions: [] }),
+        });
+        if (!saved.ok) return json({ error: "owner_team_assignment_failed" }, 503, cors);
+        return json({ assigned: true, slot: ownerRows.length + 1, userId, teamOwnerId: userId }, existing ? 200 : 201, cors);
+      } catch {
+        return json({ error: "owner_management_unavailable" }, 503, cors);
+      }
+    }
+
     if (url.pathname === "/api/company/owners") {
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, cors);
       try {
