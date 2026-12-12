@@ -1875,7 +1875,7 @@ export default {
         const ownersResponse = await fetch(ownerQuery, { headers: requestHeaders });
         if (!ownersResponse.ok) return json({ error: "owner_teams_unavailable" }, 503, cors);
         const ownersPayload = await ownersResponse.json() as { rows?: Array<Record<string, unknown>> };
-        const ownerRows = (ownersPayload.rows || []).filter(row => row.role === "owner" && row.status === "active");
+        const ownerRows = (ownersPayload.rows || []).filter(row => row.role === "owner" && row.status === "active" && row.user_id !== env.GENESIS_ACCOUNT_ID);
         if (request.method === "GET") {
           const slots = ownerRows.slice(0, 5).map((row, index) => ({
             slot: index + 1, userId: String(row.user_id || ""), email: String(row.email || ""),
@@ -1893,6 +1893,11 @@ export default {
         if (!userResponse.ok) return json({ error: "owner_account_not_found" }, 404, cors);
         const user = await userResponse.json() as { $id: string; email: string; emailVerification?: boolean; status?: boolean };
         if (user.$id !== userId || user.emailVerification !== true || user.status !== true || !user.email) return json({ error: "owner_account_must_be_verified_and_active" }, 400, cors);
+        const profileUrl = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MEMBER_PROFILES_TABLE_ID}/rows/${encodeURIComponent(userId)}`;
+        const profileResponse = await fetch(profileUrl, { headers: requestHeaders });
+        if (!profileResponse.ok) return json({ error: "owner_candidate_membership_profile_required" }, 403, cors);
+        const profile = await profileResponse.json() as { user_id?: string; onboarding_status?: string };
+        if (profile.user_id !== userId || profile.onboarding_status !== "approved") return json({ error: "owner_candidate_must_be_approved_member" }, 403, cors);
         const memberUrl = `${base}/${encodeURIComponent(userId)}`;
         const existingResponse = await fetch(memberUrl, { headers: requestHeaders });
         const existing = existingResponse.ok ? await existingResponse.json() as Record<string, unknown> : null;
