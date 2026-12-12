@@ -53,6 +53,7 @@ jobs:
         run: npm run check:independent-worker
       - name: Compile Appwrite Worker and validate Appwrite provisioning scripts
         run: |
+          node --check scripts/provision-appwrite-connect.mjs
           node --check scripts/provision-appwrite-academy.mjs
           node --check scripts/provision-appwrite-broker-tables.mjs
           node --check scripts/provision-deriv-oauth-tables.mjs
