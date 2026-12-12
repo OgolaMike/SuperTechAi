@@ -90,7 +90,7 @@ export async function handleMessengerPushRequest(request:Request,env:Env,account
   const endpoint=typeof body?.endpoint==="string"?body.endpoint:"";
   const p256dh=typeof body?.keys?.p256dh==="string"?body.keys.p256dh:"";
   const auth=typeof body?.keys?.auth==="string"?body.keys.auth:"";
-  if(!endpoint.startsWith("https://")||endpoint.length>2048||!p256dh||!auth)return json({error:"valid_push_subscription_required"},400);
+  const host=new URL(endpoint.startsWith("https://")?endpoint:"https://invalid").hostname.toLowerCase();\n  const trustedPushHost=host==="fcm.googleapis.com"||host.endsWith(".googleapis.com")||host.endsWith(".push.services.mozilla.com")||host.endsWith(".push.apple.com")||host.endsWith(".notify.windows.com");\n  if(!endpoint.startsWith("https://")||endpoint.length>2048||!trustedPushHost||!p256dh||!auth)return json({error:"valid_push_subscription_required"},400);
   const id=await digest(endpoint),url=rowsUrl(env)+"/"+encodeURIComponent(id);
   const existing=await fetch(url,{headers:appwriteHeaders(env),cache:"no-store"});
   const data={user_id:account.$id,endpoint,p256dh,auth,updated_at:new Date().toISOString()};
