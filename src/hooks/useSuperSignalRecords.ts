@@ -23,7 +23,7 @@ function toRow(signal:SuperSignal):SuperSignalRecord {
  created_at:new Date(signal.signalEpoch*1000).toISOString()};
 }
 function readRows():SuperSignalRecord[]{try{const value=JSON.parse(localStorage.getItem(KEY)??'[]');return Array.isArray(value)?value as SuperSignalRecord[]:[]}catch{return[]}}
-export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,prices:Record<string,number>,lastTick:number|null){
+export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,prices:Record<string,number>,priceTickEpochs:Record<string,number>){
  const [records,setRecords]=useState<SuperSignalRecord[]>(readRows);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState<string|null>(null);
@@ -44,17 +44,18 @@ export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,price
  // A single tick may cross multiple targets; each level is recorded once and
  // the highest reached target determines the visible status.
  useEffect(()=>{
-  if(!Object.keys(prices).length||!records.length||lastTick===null)return;
+  if(!Object.keys(prices).length||!records.length)return;
   const now=Math.floor(Date.now()/1000);
   let changed=false;
   const next=records.map(record=>{
    const price=prices[record.symbol];
-   if(!Number.isFinite(price)||price<=0||record.closed||record.sl_hit_epoch!=null||lastTick<=record.signal_epoch||
+   const tickEpoch=priceTickEpochs[record.symbol];
+   if(!Number.isFinite(price)||price<=0||!Number.isFinite(tickEpoch)||tickEpoch<=record.signal_epoch||record.closed||record.sl_hit_epoch!=null||
       record.status==='Stopped'||record.status==='Reversed')return record;
    const buy=record.direction==='BUY';
-   const tp1=record.tp1_hit_epoch??((buy?price>=record.tp1:price<=record.tp1)?now:null);
-   const tp2=record.tp2_hit_epoch??((buy?price>=record.tp2:price<=record.tp2)?now:null);
-   const tp3=record.tp3_hit_epoch??((buy?price>=record.tp3:price<=record.tp3)?now:null);
+   const tp1=record.tp1_hit_epoch??((buy?price>=record.tp1:price<=record.tp1)?tickEpoch:null);
+   const tp2=record.tp2_hit_epoch??((buy?price>=record.tp2:price<=record.tp2)?tickEpoch:null);
+   const tp3=record.tp3_hit_epoch??((buy?price>=record.tp3:price<=record.tp3)?tickEpoch:null);
    if(tp1===record.tp1_hit_epoch&&tp2===record.tp2_hit_epoch&&tp3===record.tp3_hit_epoch)return record;
    changed=true;
    const status:SuperSignalRecord['status']=tp3!==null?'TP3':tp2!==null?'TP2':tp1!==null?'TP1':'Open';
@@ -66,6 +67,6 @@ export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,price
   const changedRows=next.filter((row,index)=>row!==records[index]);
   void upsertIndependentSuperSignalRecords(changedRows as unknown as Array<Record<string,unknown>>)
    .catch(()=>setError('Target touches are saved on this device; remote history sync failed'));
- },[prices,records,lastTick]);
+ },[prices,records,priceTickEpochs]);
  return {records,loading,error,refresh};
 }
