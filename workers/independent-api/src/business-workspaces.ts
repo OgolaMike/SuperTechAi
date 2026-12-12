@@ -51,7 +51,7 @@ export async function handleBusinessWorkspaceRequest(request: Request, env: Env,
         const details = typeof body?.details === "string" ? body.details.trim().slice(0, 4000) : "";
         if (!title || !headline || !details) return json({ error: "campaign_title_headline_and_details_required" }, 400);
         const id = crypto.randomUUID(); const now = new Date().toISOString();
-        const data = { owner_user_id: account.$id, title, campaign_type: String(body?.campaignType || "product").slice(0, 32), headline, details, call_to_action: String(body?.callToAction || "").slice(0, 120), caption: String(body?.caption || "").slice(0, 5000), creative_url: String(body?.creativeUrl || "").slice(0, 2000), status: "draft", created_at: now, updated_at: now };
+        const data = { owner_user_id: account.$id, title, campaign_type: String(body?.campaignType || "product").slice(0, 32), headline, details, event_date: String(body?.eventDate || "").slice(0, 16), event_time: String(body?.eventTime || "").slice(0, 16), venue: String(body?.venue || "").slice(0, 160), call_to_action: String(body?.callToAction || "").slice(0, 120), caption: String(body?.caption || "").slice(0, 5000), creative_url: String(body?.creativeUrl || "").slice(0, 2000), status: "draft", created_at: now, updated_at: now };
         await saveRow(env, table, id, data, true);
         return json({ saved: true, id, status: "draft" }, 201);
       }
@@ -74,7 +74,7 @@ export async function handleBusinessWorkspaceRequest(request: Request, env: Env,
       if (request.method === "PATCH") {
         const body = await request.json().catch(() => null) as Record<string, unknown> | null;
         const data: Record<string, unknown> = { updated_at: new Date().toISOString() };
-        for (const [input, column, max] of [["title","title",120],["headline","headline",180],["details","details",4000],["callToAction","call_to_action",120],["caption","caption",5000],["creativeUrl","creative_url",2000]] as const) {
+        for (const [input, column, max] of [["title","title",120],["headline","headline",180],["details","details",4000],["callToAction","call_to_action",120],["eventDate","event_date",16],["eventTime","event_time",16],["venue","venue",160],["caption","caption",5000],["creativeUrl","creative_url",2000]] as const) {
           if (typeof body?.[input] === "string") data[column] = (body[input] as string).trim().slice(0, max);
         }
         if (isAdmin && ["draft","ready","published","archived"].includes(String(body?.status))) data.status = body?.status;
