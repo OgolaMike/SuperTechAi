@@ -62,14 +62,13 @@ export function IndependentFinancePanel() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      getIndependentFinancialLedger(), getIndependentCommissions(),
-      ...(isAdmin ? [fetchAdminPaymentOrders()] : []),
-    ])
-      .then(([ledger, earned, admin]) => {
-        if (active) {
-          setEntries(ledger.entries); setCommissions(earned.commissions);
-          if (admin && 'orders' in admin) setPaymentOrders(admin.orders);
+    void Promise.all([getIndependentFinancialLedger(), getIndependentCommissions()])
+      .then(async ([ledger, earned]) => {
+        if (!active) return;
+        setEntries(ledger.entries); setCommissions(earned.commissions);
+        if (isAdmin) {
+          try { const admin = await fetchAdminPaymentOrders(); if (active) setPaymentOrders(admin.orders); }
+          catch (e) { if (active) setError(e instanceof Error ? e.message : 'Company payment reviews are unavailable.'); }
         }
       })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : 'Financial records are unavailable.'); })
