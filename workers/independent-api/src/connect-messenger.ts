@@ -36,8 +36,9 @@ async function patch(env: Env, table: string, id: string, data: Record<string, u
   if (!response.ok) throw new Error("messenger_storage_update_failed");
   return await response.json() as Row;
 }
-function conversationId(a: string, b: string) {
-  return [a, b].sort().join("_").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 36);
+async function conversationId(a: string, b: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode([a, b].sort().join(":")));
+  return [...new Uint8Array(digest)].slice(0, 16).map(value => value.toString(16).padStart(2, "0")).join("");
 }
 function b64url(value: Uint8Array | string): string {
   const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
@@ -78,7 +79,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const profile = await get(env, tables.profiles, peerId);
       if (!profile || profile.user_id !== peerId || profile.onboarding_status !== "approved") return json({ error: "approved_member_not_found" }, 404, cors);
       const [first, second] = [account.$id, peerId].sort();
-      const id = conversationId(first, second);
+      const id = await conversationId(first, second);
       let row = await get(env, tables.conversations, id);
       if (!row) row = await create(env, tables.conversations, { member_one_id: first, member_two_id: second, member_one_name: first === account.$id ? (text(account.name,80)||"Member") : (text(profile.display_name,80)||"Member"), member_two_name: second === account.$id ? (text(account.name,80)||"Member") : (text(profile.display_name,80)||"Member"), last_message: "", created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, id);
       return json({ conversation: { id: row.$id, peerId, peerName: text(profile.display_name,80)||"SuperTech member" } }, 200, cors);
