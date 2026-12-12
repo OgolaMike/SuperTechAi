@@ -764,7 +764,8 @@ export default {
         return json({
           id: account.$id,
           email: account.email,
-          name: account.name || "",
+          name: await getMemberUsername(env, account.$id),
+          username: await getMemberUsername(env, account.$id),
           emailVerified: account.emailVerification,
         }, 200, cors);
       } catch {
@@ -1363,7 +1364,8 @@ export default {
           }
           const isAdmin = isConfiguredAdmin({ $id: user.$id, email: user.email, emailVerification: user.emailVerification, status: true }, env);
           if (isAdmin) status = "approved";
-          return { id: user.$id, email: user.email, name: user.name || "", emailConfirmed: user.emailVerification, createdAt: user.registration, lastSignInAt: user.accessedAt || null, status, isAdmin };
+          const username = await getMemberUsername(env, user.$id);
+          return { id: user.$id, email: user.email, name: username, username, emailConfirmed: user.emailVerification, createdAt: user.registration, lastSignInAt: user.accessedAt || null, status, isAdmin };
         }));
         return json({ members }, 200, cors);
       } catch { return json({ error: "membership_admin_failed" }, 503, cors); }
