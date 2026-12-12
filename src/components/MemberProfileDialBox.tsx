@@ -23,7 +23,7 @@ export function MemberAvatarButton({ email, onOpen }: { email: string; onOpen: (
       void Promise.all([appwriteAccount.getPrefs(), getIndependentProfile()]).then(([prefs, profile]) => {
         if (!active) return;
         const fileId = (prefs as AvatarPrefs)[AVATAR_PREF];
-        setAvatarUrl(typeof fileId === 'string' && fileId ? appwriteFilePreviewUrl(AVATAR_BUCKET, fileId) + '?v=' + Date.now() : '');
+        setAvatarUrl(typeof fileId === 'string' && fileId ? appwriteFilePreviewUrl(AVATAR_BUCKET, fileId) + '&v=' + Date.now() : '');
         setLabel(profile.username || profile.displayName || email);
       }).catch(() => { if (active) setLabel(email); });
     };
