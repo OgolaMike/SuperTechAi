@@ -43,6 +43,7 @@ export type DashboardData = {
   status: StatusInfo;
   lastTick: number | null;
   prices: Record<string, number>;
+  priceTickEpochs: Record<string, number>;
   loaded: boolean;
 };
 
@@ -99,10 +100,12 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   const [status, setStatus] = useState<StatusInfo>({ status: 'closed' });
   const [lastTick, setLastTick] = useState<number | null>(null);
   const [prices, setPrices] = useState<Record<string, number>>({});
+  const [priceTickEpochs, setPriceTickEpochs] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
   const candlesRef = useRef<Record<string, Record<number, Candle[]>>>({});
   const computedConfirmedRef = useRef<Record<string, number>>({});
   const pendingPricesRef = useRef<Record<string, number>>({});
+  const pendingPriceTickEpochsRef = useRef<Record<string, number>>({});
   const pendingLastTickRef = useRef<number | null>(null);
   const priceFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chartFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -143,6 +146,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     candlesRef.current = {};
     computedConfirmedRef.current = {};
     pendingPricesRef.current = {};
+    pendingPriceTickEpochsRef.current = {};
     pendingLastTickRef.current = null;
     if (priceFlushTimerRef.current) clearTimeout(priceFlushTimerRef.current);
     if (chartFlushTimerRef.current) clearTimeout(chartFlushTimerRef.current);
@@ -154,6 +158,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     pendingChartUpdatesRef.current = {};
     setStates({});
     setPrices({});
+    setPriceTickEpochs({});
     setLoaded(false);
 
     const hydrateMonthlyFromDaily = (symbol: string, dailyCandles: Candle[]) => {
@@ -285,12 +290,16 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       if (!symbol || !latest) return;
       pendingLastTickRef.current = latest.epoch;
       pendingPricesRef.current[symbol] = latest.close;
+      pendingPriceTickEpochsRef.current[symbol] = latest.epoch;
       if (!priceFlushTimerRef.current) {
         priceFlushTimerRef.current = setTimeout(() => {
           const updates = pendingPricesRef.current;
+          const epochUpdates = pendingPriceTickEpochsRef.current;
           pendingPricesRef.current = {};
+          pendingPriceTickEpochsRef.current = {};
           priceFlushTimerRef.current = null;
           setPrices((previous) => ({ ...previous, ...updates }));
+          setPriceTickEpochs((previous) => ({ ...previous, ...epochUpdates }));
           if (pendingLastTickRef.current !== null) setLastTick(pendingLastTickRef.current);
           pendingLastTickRef.current = null;
         }, LIVE_PRICE_FLUSH_MS);
@@ -593,5 +602,5 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     };
   }, [activeSymbolsKey, recompute]);
 
-  return { assets, states, status, lastTick, prices, loaded };
+  return { assets, states, status, lastTick, prices, priceTickEpochs, loaded };
 }
