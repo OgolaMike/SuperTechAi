@@ -132,7 +132,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       if (request.method === "GET") {
         const rows = await list(env, tables.messages, [{ method: "equal", attribute: "conversation_id", values: [conversation.$id] }, { method: "orderAsc", attribute: "created_at" }, { method: "limit", values: [100] }]);
         const now = new Date().toISOString();
-        await Promise.all(rows.filter(row => row.sender_id !== account.$id && !row.read_at).map(row => patch(env, tables.messages, row.$id, { read_at: now })));
+        await Promise.allSettled(rows.filter(row => row.sender_id !== account.$id && !row.read_at).map(row => patch(env, tables.messages, row.$id, { read_at: now })));
         return json({ messages: rows.map(row => ({
           id: row.$id, senderId: row.sender_id, body: row.body, createdAt: row.created_at,
           readAt: row.sender_id !== account.$id ? (row.read_at || now) : (row.read_at || ""),
