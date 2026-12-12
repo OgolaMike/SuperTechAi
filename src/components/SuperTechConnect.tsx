@@ -165,7 +165,7 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
   const remoteRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     let mounted=true;
-    const livekitModuleUrl = "https://esm.sh/livekit-client@2.15.6";
+    const livekitModuleUrl = "https://esm.sh/livekit-client@2.20.1";
     void import(/* @vite-ignore */ livekitModuleUrl).then(async(moduleValue)=>{
       const { Room, RoomEvent, createLocalTracks } = moduleValue as unknown as { Room: new (options: Record<string, unknown>) => LKRoom; RoomEvent: Record<string, string>; createLocalTracks: (options: { audio: boolean; video: boolean }) => Promise<LKTrack[]> };
       if(!mounted)return;
