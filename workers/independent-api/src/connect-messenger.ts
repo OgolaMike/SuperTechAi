@@ -183,6 +183,8 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
         const row = await create(env, tables.messages, { conversation_id: conversation.$id, sender_id: account.$id, body: caption, created_at: now, read_at: "", message_type: messageType, attachment_id: fileId, attachment_name: originalName, attachment_mime: mime, attachment_size: file.size });
         const summary = caption || (messageType === "image" ? "📷 Photo" : messageType === "video" ? "🎬 Video" : messageType === "audio" ? "🎤 Voice message" : "📎 " + originalName);
         await patch(env, tables.conversations, conversation.$id, { last_message: summary.slice(0, 180), updated_at: now });
+        const peerId = conversation.member_one_id === account.$id ? String(conversation.member_two_id) : String(conversation.member_one_id);
+        await sendMessengerPush(env, peerId, { title: "New SuperTech media", body: "@" + (await getMemberUsername(env, account.$id) || "member") + " shared " + summary + ".", tag: "message-" + conversation.$id, url: "/?connect=messenger" }).catch(() => undefined);
         return json({ message: { id: row.$id, senderId: account.$id, body: caption, createdAt: now, readAt: "", messageType, attachmentId: fileId, attachmentName: originalName, attachmentMime: mime, attachmentSize: file.size } }, 201, cors);
       } catch (error) {
         await fetch(bucket + "/" + encodeURIComponent(fileId), { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
@@ -202,7 +204,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const callId = crypto.randomUUID().replace(/-/g, "");
       const room = "stc-call-" + callId.slice(0, 20);
       const now = new Date().toISOString();
-      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: username, call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+45_000).toISOString(), accepted_at: "", ended_at: "" }, callId);
+      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: username, call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+90_000).toISOString(), accepted_at: "", ended_at: "" }, callId);
       return json({ callId: call.$id, token: await token(env, room, account, username), serverUrl: env.LIVEKIT_URL || "", roomName: room, kind, status: call.status }, 201, cors);
     }
     if (path === "/api/connect/messenger/calls/incoming" && request.method === "GET") {
