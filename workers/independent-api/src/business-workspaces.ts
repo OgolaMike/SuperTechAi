@@ -42,7 +42,7 @@ export async function handleBusinessWorkspaceRequest(request: Request, env: Env,
       if (!table) return json({ error: "marketing_storage_not_configured" }, 503);
       if (request.method === "GET") {
         const rows = await listRows(env, table, isAdmin ? [] : [{ method: "equal", attribute: "owner_user_id", values: [account.$id] }]) as unknown as CampaignRow[];
-        return json({ campaigns: rows.filter(row => isAdmin || row.owner_user_id === account.$id).map(row => ({ id: row.$id, title: row.title, campaignType: row.campaign_type, headline: row.headline, details: row.details, callToAction: row.call_to_action, caption: row.caption, creativeUrl: row.creative_url || "", status: row.status, createdAt: row.created_at, updatedAt: row.updated_at })) });
+        return json({ campaigns: rows.filter(row => isAdmin || row.owner_user_id === account.$id).map(row => ({ id: row.$id, title: row.title, campaignType: row.campaign_type, headline: row.headline, details: row.details, eventDate: row.event_date || "", eventTime: row.event_time || "", venue: row.venue || "", callToAction: row.call_to_action, caption: row.caption, creativeUrl: row.creative_url || "", status: row.status, createdAt: row.created_at, updatedAt: row.updated_at })) });
       }
       if (request.method === "POST") {
         const body = await request.json().catch(() => null) as Record<string, unknown> | null;
