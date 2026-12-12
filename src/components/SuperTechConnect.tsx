@@ -5,14 +5,14 @@ import { connectRequest } from "@/lib/connectApi";
 type LKTrack = { attach(): HTMLMediaElement; detach(): HTMLElement[] };
 type LKRoom = {
   remoteParticipants: Map<string, unknown>;
-  localParticipant: { publishTrack(track: LKTrack): Promise<void>; setMicrophoneEnabled(value: boolean): Promise<void>; setCameraEnabled(value: boolean): Promise<void>; setScreenShareEnabled(value: boolean): Promise<void> };
+  localParticipant: { publishTrack(track: LKTrack): Promise<void>; publishData(data: Uint8Array, options: { reliable: boolean; topic: string }): Promise<void>; setMicrophoneEnabled(value: boolean): Promise<void>; setCameraEnabled(value: boolean): Promise<void>; setScreenShareEnabled(value: boolean): Promise<void> };
   on(event: string, callback: (...args: unknown[]) => void): void;
   connect(url: string, token: string): Promise<void>;
   disconnect(): Promise<void>;
 };
 type Post = { id: string; authorName: string; body: string; category: string; createdAt: string; commentsCount: number };
 type ClassItem = { id: string; title: string; description: string; startsAt: string; durationMinutes: number; hostName: string; status: string };
-type CommentItem = { id: string; authorName: string; body: string; createdAt: string };
+type CommentItem = { id: string; authorName: string; body: string; createdAt: string };\ntype RoomChatMessage = { id: string; author: string; body: string; at: string };
 
 const dateLabel = (value: string) => new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
@@ -159,7 +159,7 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
   const [camera,setCamera]=useState(true);
   const [mic,setMic]=useState(true);
   const [sharing,setSharing]=useState(false);
-  const [participants,setParticipants]=useState(1);
+  const [participants,setParticipants]=useState(1);\n  const [chat,setChat]=useState<RoomChatMessage[]>([]);\n  const [chatDraft,setChatDraft]=useState("");
   const roomRef=useRef<LKRoom|null>(null);
   const localRef=useRef<HTMLDivElement>(null);
   const remoteRef=useRef<HTMLDivElement>(null);
@@ -174,7 +174,7 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
       lk.on(RoomEvent.ConnectionStateChanged,state=>mounted&&setStatus(state==="connected"?"Connected · Live session":String(state)));
       lk.on(RoomEvent.ParticipantConnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
       lk.on(RoomEvent.ParticipantDisconnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
-      lk.on(RoomEvent.TrackSubscribed,(value)=>{if(!mounted)return;const track=value as LKTrack;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});
+      lk.on(RoomEvent.TrackSubscribed,(value)=>{if(!mounted)return;const track=value as LKTrack;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});\n      lk.on(RoomEvent.DataReceived,(payload,participant)=>{if(!mounted)return;try{const parsed=JSON.parse(new TextDecoder().decode(payload as Uint8Array)) as {body?:string;at?:string};if(typeof parsed.body==="string"&&parsed.body.trim())setChat(current=>[...current,{id:crypto.randomUUID(),author:(participant as {name?:string;identity?:string}|undefined)?.name||"Member",body:parsed.body.slice(0,600),at:parsed.at||new Date().toISOString()}].slice(-80));}catch{/* Ignore non-chat room data packets. */}});
       lk.on(RoomEvent.TrackUnsubscribed,value=>(value as LKTrack).detach().forEach(el=>el.remove()));
       try{
         await lk.connect(room.serverUrl,room.token);
@@ -185,11 +185,11 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
     }).catch(()=>setStatus("Live video module could not load."));
     return()=>{mounted=false;void roomRef.current?.disconnect();roomRef.current=null;};
   },[room]);
-  const toggleMic=async()=>{const next=!mic;setMic(next);await roomRef.current?.localParticipant.setMicrophoneEnabled(next).catch(()=>setMic(mic));};
+  const sendRoomMessage=async()=>{const body=chatDraft.trim();if(!body||body.length>600||!roomRef.current)return;const at=new Date().toISOString();try{await roomRef.current.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({body,at})),{reliable:true,topic:"supertech-connect-chat"});setChat(current=>[...current,{id:crypto.randomUUID(),author:"You",body,at}].slice(-80));setChatDraft("");}catch{setStatus("Could not send your message. Please retry.");}};\n  const toggleMic=async()=>{const next=!mic;setMic(next);await roomRef.current?.localParticipant.setMicrophoneEnabled(next).catch(()=>setMic(mic));};
   const toggleCamera=async()=>{const next=!camera;setCamera(next);await roomRef.current?.localParticipant.setCameraEnabled(next).catch(()=>setCamera(camera));};
   const toggleShare=async()=>{const next=!sharing;setSharing(next);await roomRef.current?.localParticipant.setScreenShareEnabled(next).catch(()=>setSharing(sharing));};
   return <main className="mx-auto mt-7 max-w-6xl space-y-4"><header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-surface/[.04] p-4"><div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-accent"><Radio className="h-3.5 w-3.5"/> SuperTech Live</div><h1 className="mt-1 text-lg font-semibold text-ink">{room.title}</h1><p className="mt-1 text-xs text-ink-3">{status} · {participants} participant(s)</p></div><button onClick={onLeave} className="inline-flex items-center gap-2 rounded-xl border border-down/30 px-4 py-2.5 text-xs font-bold text-down"><X className="h-4 w-4"/>Leave room</button></header>
-    <div className="grid min-h-[55vh] gap-3 md:grid-cols-2"><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={remoteRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">Other participants</span></div><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={localRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">You · {room.role}</span></div></div>
+    <div className="grid min-h-[55vh] gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px]"><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={remoteRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">Other participants</span></div><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={localRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">You · {room.role}</span></div><section className="flex min-h-[320px] flex-col rounded-2xl border border-line/20 bg-surface/[.035] p-3"><h2 className="border-b border-line/15 pb-3 text-sm font-semibold text-ink">Live room chat</h2><div className="flex-1 space-y-3 overflow-y-auto py-3">{chat.length===0?<p className="pt-8 text-center text-xs text-ink-3">Say hello to everyone in the room.</p>:chat.map(message=><div key={message.id} className="rounded-xl bg-canvas/60 p-2.5"><div className="flex justify-between gap-2 text-[10px]"><span className="font-semibold text-accent">{message.author}</span><span className="text-ink-3">{new Date(message.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-ink-2">{message.body}</p></div>)}</div><div className="flex gap-2 border-t border-line/15 pt-3"><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength={600} onKeyDown={e=>{if(e.key==="Enter")void sendRoomMessage();}} placeholder="Message everyone…" className="min-w-0 flex-1 rounded-lg border border-line/20 bg-canvas px-3 py-2.5 text-xs text-ink"/><button onClick={()=>void sendRoomMessage()} disabled={!chatDraft.trim()} className="rounded-lg bg-accent px-3 text-slate-950 disabled:opacity-40" aria-label="Send message"><Send className="h-4 w-4"/></button></div></section></div>
     <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-line/15 bg-surface/[.035] p-4"><button onClick={()=>void toggleMic()} className={`rounded-xl p-3 ${mic?"bg-surface/10 text-ink":"bg-down/15 text-down"}`} aria-label="Toggle microphone"><Mic className="h-5 w-5"/></button><button onClick={()=>void toggleCamera()} className={`rounded-xl p-3 ${camera?"bg-surface/10 text-ink":"bg-down/15 text-down"}`} aria-label="Toggle camera"><Camera className="h-5 w-5"/></button><button onClick={()=>void toggleShare()} className={`rounded-xl p-3 ${sharing?"bg-accent/20 text-accent":"bg-surface/10 text-ink"}`} aria-label="Share screen"><MonitorUp className="h-5 w-5"/></button><button onClick={onLeave} className="rounded-xl bg-down px-5 py-3 text-xs font-bold text-white">End / leave</button></div>
   </main>;
 }
