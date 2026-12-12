@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Archive, ExternalLink, Search } from 'lucide-react';
 import { formatDateTime, formatPrice } from '@/lib/sma';
-import { loadBubbleHistory, type ArchivedBubble, type BubbleStatus } from '@/lib/bubbleHistory';
+import { loadBubbleHistory, subscribeBubbleHistory, type ArchivedBubble, type BubbleStatus } from '@/lib/bubbleHistory';
 
 type Props = { onOpenDashboard: (symbol: string, granularity: number) => void };
 const STATUS_LABEL: Record<BubbleStatus, string> = {
@@ -9,7 +9,8 @@ const STATUS_LABEL: Record<BubbleStatus, string> = {
 };
 
 export function BubbleHistory({ onOpenDashboard }: Props) {
-  const [rows] = useState<ArchivedBubble[]>(loadBubbleHistory);
+  const [rows, setRows] = useState<ArchivedBubble[]>(loadBubbleHistory);
+  useEffect(() => subscribeBubbleHistory(() => setRows(loadBubbleHistory())), []);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | BubbleStatus>('all');
   const filtered = useMemo(() => rows.filter(({ toast, status }) => {
