@@ -153,7 +153,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
         return json({ message: { id: row.$id, senderId: account.$id, body: message, createdAt: now, readAt: "", messageType: "text" } }, 201, cors);
       }
     }
-    const uploadMatch = path.match(/^\\/api\\/connect\\/messenger\\/conversations\\/([A-Za-z0-9_-]{1,36})\\/attachments$/);
+    const uploadMatch = path.match(/^\/api\/connect\/messenger\/conversations\/([A-Za-z0-9_-]{1,36})\/attachments$/);
     if (uploadMatch && request.method === "POST") {
       const conversation = await get(env, tables.conversations, uploadMatch[1]);
       if (!conversation || (conversation.member_one_id !== account.$id && conversation.member_two_id !== account.$id)) return json({ error: "conversation_not_found" }, 404, cors);
