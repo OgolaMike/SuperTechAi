@@ -11,7 +11,7 @@ function encode(value: Uint8Array): string {
 }
 async function digest(value: string): Promise<string> {
   const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(value)));
-  return [...bytes].map(v=>v.toString(16).padStart(2,"0")).join("");
+  return [...bytes].slice(0,32).map(v=>v.toString(16).padStart(2,"0")).join("");
 }
 const rowsUrl=(env:Env)=>env.APPWRITE_ENDPOINT.replace(/\/$/,"")+"/tablesdb/"+env.APPWRITE_DATABASE_ID+"/tables/"+encodeURIComponent(env.CONNECT_PUSH_SUBSCRIPTIONS_TABLE_ID||"connect_push_subscriptions")+"/rows";
 const appwriteHeaders=(env:Env)=>({"X-Appwrite-Project":env.APPWRITE_PROJECT_ID,"X-Appwrite-Key":env.APPWRITE_API_KEY!,"Content-Type":"application/json"});
