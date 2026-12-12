@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CalendarDays, Camera, CheckCircle2, Clock3, GraduationCap, MessageCircle, Mic, MonitorUp, Radio, Send, ShieldCheck, Users, Video, X } from "lucide-react";
+import { connectRequest } from "@/lib/independentApi";
+
+type Post = { id: string; authorName: string; body: string; category: string; createdAt: string; commentsCount: number };
+type ClassItem = { id: string; title: string; description: string; startsAt: string; durationMinutes: number; hostName: string; status: string };
+type CommentItem = { id: string; authorName: string; body: string; createdAt: string };
+
+const dateLabel = (value: string) => new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
+  const [tab, setTab] = useState<"community" | "classes" | "meetings">("community");
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [classes, setClasses] = useState<ClassItem[]>([]);
+  const [draft, setDraft] = useState("");
+  const [category, setCategory] = useState("Experience");
+  const [classTitle, setClassTitle] = useState("");
+  const [classDescription, setClassDescription] = useState("");
+  const [classDate, setClassDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [activeRoom, setActiveRoom] = useState<{ token: string; serverUrl: string; roomName: string; role: string; title: string } | null>(null);
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [error, setError] = useState("");
+  const videoRefs = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const [p, c] = await Promise.all([
+        connectRequest<{ posts: Post[] }>("/api/connect/posts"),
+        connectRequest<{ classes: ClassItem[] }>("/api/connect/classes"),
+      ]);
+      setPosts(p.posts || []);
+      setClasses(c.classes || []);
+    } catch (e) { setError(e instanceof Error ? e.message : "Connect could not load."); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const publish = async () => {
+    if (draft.trim().length < 3) return;
+    setBusy(true); setNotice(""); setError("");
+    try {
+      await connectRequest("/api/connect/posts", { method: "POST", body: JSON.stringify({ body: draft.trim(), category }) });
+      setDraft(""); setNotice("Your experience has been shared with the community."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not publish your post."); }
+    finally { setBusy(false); }
+  };
+
+  const publishClass = async () => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await connectRequest("/api/connect/classes", { method: "POST", body: JSON.stringify({ title: classTitle, description: classDescription, startsAt: new Date(classDate).toISOString(), durationMinutes: 60 }) });
+      setClassTitle(""); setClassDescription(""); setClassDate(""); setNotice("Your class is scheduled."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not schedule class."); }
+    finally { setBusy(false); }
+  };
+
+  const openComments = async (postId: string) => {
+    setCommentsFor(postId); setError("");
+    try { const r = await connectRequest<{ comments: CommentItem[] }>(`/api/connect/posts/${postId}/comments`); setComments(r.comments || []); }
+    catch (e) { setError(e instanceof Error ? e.message : "Comments unavailable."); }
+  };
+  const sendComment = async () => {
+    if (!commentsFor || commentDraft.trim().length < 2) return;
+    try {
+      await connectRequest(`/api/connect/posts/${commentsFor}/comments`, { method: "POST", body: JSON.stringify({ body: commentDraft.trim() }) });
+      setCommentDraft(""); await openComments(commentsFor); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not send comment."); }
+  };
+
+  const joinClass = async (item: ClassItem) => {
+    setBusy(true); setError("");
+    try {
+      const r = await connectRequest<{ token: string; serverUrl: string; roomName: string; role: string }>(`/api/connect/classes/${item.id}/join`, { method: "POST", body: JSON.stringify({}) });
+      if (!r.serverUrl) throw new Error("Live video is not configured yet. Ask the administrator to finish the LiveKit setup.");
+      setActiveRoom({ ...r, title: item.title });
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not join this room."); }
+    finally { setBusy(false); }
+  };
+
+  const createMeeting = async () => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await connectRequest("/api/connect/meetings", { method: "POST", body: JSON.stringify({ title: classTitle, description: classDescription, startsAt: new Date(classDate).toISOString() }) });
+      setClassTitle(""); setClassDescription(""); setClassDate(""); setNotice("Meeting scheduled."); await load(); setTab("meetings");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not schedule meeting."); }
+    finally { setBusy(false); }
+  };
+
+  if (activeRoom) return <LiveRoom room={activeRoom} onLeave={() => setActiveRoom(null)} />;
+
+  return <main className="mx-auto mt-7 max-w-6xl space-y-6">
+    <section className="relative overflow-hidden rounded-[2rem] border border-accent/25 bg-[radial-gradient(ellipse_at_85%_15%,rgba(42,155,255,.19),transparent_42%),radial-gradient(ellipse_at_8%_95%,rgba(218,169,65,.13),transparent_45%),linear-gradient(135deg,rgba(11,20,34,.98),rgba(8,13,24,.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,.28)] sm:p-9">
+      <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full border border-accent/15" /><div className="absolute -right-1 -top-11 h-44 w-44 rounded-full border border-sky-400/15" />
+      <div className="relative flex flex-col justify-between gap-7 md:flex-row md:items-end">
+        <div><div className="mb-4 inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.22em] text-accent"><Radio className="h-3.5 w-3.5" /> SuperTech Connect</div>
+          <h1 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">Learn together. <span className="text-accent">Grow together.</span></h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">A place for member experiences, live conversations and expert-led classes—all inside SuperTech AI.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {[{ value: posts.length, label: "Stories", icon: MessageCircle }, { value: classes.length, label: "Classes", icon: GraduationCap }, { value: "LIVE", label: "Together", icon: Video }].map(({value,label,icon:Icon}) => <div key={label} className="min-w-[82px] rounded-2xl border border-white/10 bg-white/[.045] px-3 py-3 backdrop-blur"><Icon className="mx-auto mb-2 h-4 w-4 text-accent" /><div className="text-lg font-semibold text-white">{value}</div><div className="mt-0.5 text-[10px] text-slate-400">{label}</div></div>)}
+        </div>
+      </div>
+    </section>
+
+    <div className="flex gap-2 overflow-x-auto rounded-2xl border border-line/15 bg-surface/[.025] p-2">
+      {([{id:"community",label:"Community",icon:Users},{id:"classes",label:"Masterclasses",icon:GraduationCap},{id:"meetings",label:"Meetings",icon:Video}] as const).map(({id,label,icon:Icon}) => <button key={id} onClick={() => setTab(id)} className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${tab===id?"bg-accent text-slate-950 shadow-[0_5px_24px_rgba(225,177,75,.2)]":"text-ink-2 hover:bg-surface/10"}`}><Icon className="h-4 w-4"/>{label}</button>)}
+    </div>
+
+    {notice && <div role="status" className="rounded-xl border border-up/25 bg-up/10 px-4 py-3 text-sm text-up">{notice}</div>}
+    {error && <div role="alert" className="rounded-xl border border-down/25 bg-down/10 px-4 py-3 text-sm text-down">{error}</div>}
+
+    {tab === "community" && <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="space-y-4">
+        <section className="rounded-2xl border border-accent/25 bg-surface/[.04] p-5 shadow-[0_12px_35px_rgba(0,0,0,.12)]">
+          <div className="mb-3 flex items-center gap-2"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent"><Send className="h-4 w-4"/></div><div><h2 className="text-sm font-semibold text-ink">Share your experience</h2><p className="text-xs text-ink-3">A lesson, a question, a milestone or a story.</p></div></div>
+          <textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={2400} rows={4} placeholder="What have you learned, experienced or discovered?" className="w-full resize-y rounded-xl border border-line/20 bg-canvas/60 p-3 text-sm text-ink outline-none transition focus:border-accent/50 focus:ring-2 focus:ring-accent/10"/>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><select value={category} onChange={e=>setCategory(e.target.value)} className="rounded-lg border border-line/20 bg-canvas px-3 py-2 text-xs text-ink"><option>Experience</option><option>Question</option><option>Lesson</option><option>Milestone</option></select><button disabled={busy||draft.trim().length<3} onClick={()=>void publish()} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-40"><Send className="h-3.5 w-3.5"/>Share with members</button></div>
+        </section>
+        {posts.length===0 ? <Empty title="Your community starts here" text="Share the first experience, ask a thoughtful question or celebrate a learning milestone."/> : posts.map(post=><article key={post.id} className="rounded-2xl border border-line/15 bg-surface/[.035] p-5 transition hover:border-accent/25">
+          <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-sm font-bold text-accent">{post.authorName.slice(0,1).toUpperCase()}</div><div><div className="text-sm font-semibold text-ink">{post.authorName}</div><div className="mt-0.5 text-[11px] text-ink-3">{dateLabel(post.createdAt)}</div></div></div><span className="rounded-full border border-accent/20 bg-accent/[.07] px-2.5 py-1 text-[10px] font-semibold text-accent">{post.category}</span></div>
+          <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-ink-2">{post.body}</p>
+          <button onClick={()=>void openComments(post.id)} className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-accent hover:underline"><MessageCircle className="h-4 w-4"/> {post.commentsCount} comments · Join conversation</button>
+          {commentsFor===post.id && <div className="mt-4 space-y-3 rounded-xl border border-line/15 bg-canvas/50 p-3">{comments.map(comment=><div key={comment.id} className="text-xs"><span className="font-semibold text-ink">{comment.authorName}</span><p className="mt-1 text-ink-2">{comment.body}</p></div>)}<div className="flex gap-2"><input value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Write a reply..." className="min-w-0 flex-1 rounded-lg border border-line/20 bg-surface/10 px-3 py-2 text-xs text-ink"/><button onClick={()=>void sendComment()} className="rounded-lg bg-accent px-3 text-slate-950"><Send className="h-4 w-4"/></button></div></div>}
+        </article>)}
+      </div>
+      <aside className="space-y-4"><div className="rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h3 className="text-sm font-semibold text-ink">Our community values</h3><ul className="mt-3 space-y-3 text-xs leading-5 text-ink-2">{["Share honestly—wins and setbacks both teach.","Respect different experiences and perspectives.","Protect personal and account information.","Teach what you know; stay curious about what you don't."].map(x=><li key={x} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"/>{x}</li>)}</ul></div><div className="rounded-2xl border border-accent/20 bg-accent/[.045] p-5"><ShieldCheck className="h-5 w-5 text-accent"/><h3 className="mt-2 text-sm font-semibold text-ink">Member-first space</h3><p className="mt-1 text-xs leading-5 text-ink-3">Posts are tied to your signed-in account and stored through SuperTech's Appwrite service.</p></div></aside>
+    </div>}
+
+    {tab !== "community" && <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-3">{classes.length===0?<Empty title="No classes scheduled yet" text="New live classes and learning sessions will appear here when they are scheduled."/>:classes.map(item=><article key={item.id} className="flex flex-col justify-between gap-4 rounded-2xl border border-line/15 bg-surface/[.035] p-5 sm:flex-row sm:items-center"><div className="min-w-0"><div className="mb-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-accent"><CalendarDays className="h-3.5 w-3.5"/> Live learning</div><h3 className="text-base font-semibold text-ink">{item.title}</h3><p className="mt-1 text-xs leading-5 text-ink-3">{item.description}</p><div className="mt-3 flex flex-wrap gap-3 text-[11px] text-ink-3"><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5"/>{dateLabel(item.startsAt)}</span><span>{item.durationMinutes} min</span><span>With {item.hostName}</span></div></div><button disabled={busy} onClick={()=>void joinClass(item)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-accent/35 bg-accent/10 px-4 py-3 text-xs font-bold text-accent hover:bg-accent/15 disabled:opacity-40"><Video className="h-4 w-4"/>Join classroom</button></article>)}</div>
+      <aside className="rounded-2xl border border-accent/20 bg-surface/[.035] p-5">
+        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><GraduationCap className="h-5 w-5"/></div><h2 className="text-base font-semibold text-ink">{tab==="classes"?"Create a masterclass":"Schedule a community meeting"}</h2><p className="mt-1 text-xs leading-5 text-ink-3">{isAdmin?"Plan a session for members. The live room is protected by member authentication.":"Explore upcoming sessions. Administrators can schedule official classes and meetings."}</p>
+        {isAdmin && <div className="mt-4 space-y-3"><input value={classTitle} onChange={e=>setClassTitle(e.target.value)} placeholder="Session title" className="w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/><textarea value={classDescription} onChange={e=>setClassDescription(e.target.value)} placeholder="What will members learn?" rows={3} className="w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/><label className="block text-[11px] text-ink-3">Start date and time<input type="datetime-local" value={classDate} onChange={e=>setClassDate(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/></label><button disabled={busy||!classTitle.trim()||!classDate} onClick={()=>void (tab==="classes"?publishClass():createMeeting())} className="w-full rounded-xl bg-accent px-4 py-3 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-40">{tab==="classes"?"Schedule masterclass":"Schedule meeting"}</button></div>}
+      </aside>
+    </div>}
+  </main>;
+}
+
+function Empty({title,text}:{title:string;text:string}) { return <div className="rounded-2xl border border-dashed border-line/25 bg-surface/[.02] px-6 py-12 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-accent/20 bg-accent/[.06] text-accent"><Users className="h-5 w-5"/></div><h3 className="mt-4 text-sm font-semibold text-ink">{title}</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-ink-3">{text}</p></div>; }
+
+function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:string;role:string;title:string};onLeave:()=>void}) {
+  const [status,setStatus]=useState("Connecting securely…");
+  const [camera,setCamera]=useState(true);
+  const [mic,setMic]=useState(true);
+  const [sharing,setSharing]=useState(false);
+  const [participants,setParticipants]=useState(1);
+  const roomRef=useRef<import("livekit-client").Room|null>(null);
+  const localRef=useRef<HTMLDivElement>(null);
+  const remoteRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    let mounted=true;
+    void import("livekit-client").then(async({Room,RoomEvent,Track,createLocalTracks})=>{
+      if(!mounted)return;
+      const lk=new Room({adaptiveStream:true,dynacast:true});
+      roomRef.current=lk;
+      lk.on(RoomEvent.ConnectionStateChanged,state=>mounted&&setStatus(state==="connected"?"Connected · Live session":String(state)));
+      lk.on(RoomEvent.ParticipantConnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
+      lk.on(RoomEvent.ParticipantDisconnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
+      lk.on(RoomEvent.TrackSubscribed,(track)=>{if(!mounted)return;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});
+      lk.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()));
+      try{
+        await lk.connect(room.serverUrl,room.token);
+        if(room.role==="host"){
+          const tracks=await createLocalTracks({audio:true,video:true});
+          for(const track of tracks){await lk.localParticipant.publishTrack(track);const el=track.attach();el.className="h-full w-full rounded-xl object-cover";localRef.current?.appendChild(el);}
+        }
+        if(mounted)setStatus("Connected · Live session");
+      }catch(e){if(mounted)setStatus(e instanceof Error?e.message:"Unable to connect to live room.");}
+    }).catch(()=>setStatus("Live video module could not load."));
+    return()=>{mounted=false;void roomRef.current?.disconnect();roomRef.current=null;};
+  },[room]);
+  const toggleMic=async()=>{const next=!mic;setMic(next);await roomRef.current?.localParticipant.setMicrophoneEnabled(next).catch(()=>setMic(mic));};
+  const toggleCamera=async()=>{const next=!camera;setCamera(next);await roomRef.current?.localParticipant.setCameraEnabled(next).catch(()=>setCamera(camera));};
+  const toggleShare=async()=>{const next=!sharing;setSharing(next);await roomRef.current?.localParticipant.setScreenShareEnabled(next).catch(()=>setSharing(sharing));};
+  return <main className="mx-auto mt-7 max-w-6xl space-y-4"><header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-surface/[.04] p-4"><div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-accent"><Radio className="h-3.5 w-3.5"/> SuperTech Live</div><h1 className="mt-1 text-lg font-semibold text-ink">{room.title}</h1><p className="mt-1 text-xs text-ink-3">{status} · {participants} participant(s)</p></div><button onClick={onLeave} className="inline-flex items-center gap-2 rounded-xl border border-down/30 px-4 py-2.5 text-xs font-bold text-down"><X className="h-4 w-4"/>Leave room</button></header>
+    <div className="grid min-h-[55vh] gap-3 md:grid-cols-2"><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={remoteRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">Other participants</span></div><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={localRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">You · {room.role}</span></div></div>
+    <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-line/15 bg-surface/[.035] p-4"><button onClick={()=>void toggleMic()} className={`rounded-xl p-3 ${mic?"bg-surface/10 text-ink":"bg-down/15 text-down"}`} aria-label="Toggle microphone"><Mic className="h-5 w-5"/></button><button onClick={()=>void toggleCamera()} className={`rounded-xl p-3 ${camera?"bg-surface/10 text-ink":"bg-down/15 text-down"}`} aria-label="Toggle camera"><Camera className="h-5 w-5"/></button><button onClick={()=>void toggleShare()} className={`rounded-xl p-3 ${sharing?"bg-accent/20 text-accent":"bg-surface/10 text-ink"}`} aria-label="Share screen"><MonitorUp className="h-5 w-5"/></button><button onClick={onLeave} className="rounded-xl bg-down px-5 py-3 text-xs font-bold text-white">End / leave</button></div>
+  </main>;
+}
