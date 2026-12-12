@@ -46,13 +46,13 @@ function b64url(value: Uint8Array | string): string {
   const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-async function liveKitToken(env: Env, room: string, identity: string, name: string, canPublish: boolean): Promise<string> {
+async function liveKitToken(env: Env, room: string, identity: string, name: string, isHost: boolean): Promise<string> {
   if (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) throw new Error("live_video_provider_not_configured");
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const payload = b64url(JSON.stringify({
-    iss: env.LIVEKIT_API_KEY, sub: identity, name, nbf: now - 5, iat: now, exp: now + 60 * 60 * 2,
-    video: { roomJoin: true, room, canPublish, canSubscribe: true, canPublishData: true },
+    iss: env.LIVEKIT_API_KEY, sub: identity, name, nbf: now - 5, iat: now, exp: now + 60 * 60,
+    video: { roomJoin: true, room, roomAdmin: isHost, canPublish: true, canSubscribe: true, canPublishData: true },
   }));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(header + "." + payload)));
@@ -142,7 +142,7 @@ export async function handleConnectRequest(
       if (Date.now() < starts - 30 * 60_000 || Date.now() > ends + 30 * 60_000) return json({ error: "class_room_not_open", detail: "The classroom opens 30 minutes before the scheduled start." }, 409, cors);
       const host = event.host_id === account.$id || admin;
       const room = String(event.room_name || "");
-      const token = await liveKitToken(env, room, account.$id, safeText(account.name, 80) || "Member", true);
+      const token = await liveKitToken(env, room, account.$id, safeText(account.name, 80) || "Member", host);
       await createRow(env, tables.attendance!, { event_id: joinMatch[1], user_id: account.$id, joined_at: now });
       return json({ token, serverUrl: env.LIVEKIT_URL || "", roomName: room, role: host ? "host" : "participant" }, 200, cors);
     }
