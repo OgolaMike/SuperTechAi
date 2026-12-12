@@ -82,7 +82,7 @@ export async function handleMessengerPushRequest(request:Request,env:Env,account
  const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...cors}});
  if(!env.APPWRITE_API_KEY||!env.CONNECT_PUSH_SUBSCRIPTIONS_TABLE_ID)return json({error:"push_storage_not_configured"},503);
  if(path==="/api/connect/messenger/push/public-key"&&request.method==="GET"){
-  if(!env.VAPID_PUBLIC_KEY)return json({error:"push_provider_not_configured"},503);
+  if(!env.VAPID_PUBLIC_KEY||!env.VAPID_PRIVATE_KEY||!env.VAPID_SUBJECT)return json({error:"push_provider_not_configured"},503);
   return json({publicKey:env.VAPID_PUBLIC_KEY});
  }
  if(path==="/api/connect/messenger/push/subscribe"&&request.method==="POST"){
