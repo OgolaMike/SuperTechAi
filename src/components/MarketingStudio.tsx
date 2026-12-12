@@ -99,12 +99,12 @@ export function MarketingStudio() {
           'Campaign type: ' + base.campaign_type,
           'User brief: ' + JSON.stringify(base),
           'Brand: SUPERTECH AI. Slogan: Be part of the AI revolution.',
-        ].join('\\n'),
+        ].join('\n'),
         goal: 'Create accurate, compliant SuperTech AI marketing material. Never promise trading profits.',
         assets: [], signalsCount: 0, signalContext: [], history: [],
       });
       const raw = result.answer.trim();
-      const match = raw.match(/\\{[\\s\\S]*\\}/);
+      const match = raw.match(/\{[\s\S]*\}/);
       let generated: Partial<FormState> & { caption?: string } = {};
       if (match) {
         try {
@@ -113,7 +113,8 @@ export function MarketingStudio() {
             title: typeof parsed.title === 'string' ? parsed.title : base.title,
             headline: typeof parsed.headline === 'string' ? parsed.headline : base.headline,
             details: typeof parsed.details === 'string' ? parsed.details : base.details,
-            call_to_action: typeof parsed.call_to_action === 'string' ? parsed.call_to_action : base.call_to_action,\n            caption: typeof parsed.caption === 'string' ? parsed.caption : undefined,
+            call_to_action: typeof parsed.call_to_action === 'string' ? parsed.call_to_action : base.call_to_action,
+            caption: typeof parsed.caption === 'string' ? parsed.caption : undefined,
           };
         } catch { /* Keep the verified template values if the model response is not valid JSON. */ }
       }
@@ -126,7 +127,6 @@ export function MarketingStudio() {
       setError(e instanceof Error ? e.message : 'AI campaign generation is unavailable. You can still use the approved templates.');
     } finally { setGenerating(false); }
   }
-
   async function generateArtwork() {
     if (!form.headline.trim()) { setError('Generate or enter a campaign headline first.'); return; }
     setCreativeUrl('');
