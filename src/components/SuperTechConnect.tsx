@@ -33,7 +33,6 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
   const [error, setError] = useState("");
-  const videoRefs = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     setError("");
