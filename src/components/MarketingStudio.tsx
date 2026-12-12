@@ -105,7 +105,7 @@ export function MarketingStudio() {
       });
       const raw = result.answer.trim();
       const match = raw.match(/\\{[\\s\\S]*\\}/);
-      let generated: Partial<FormState> = {};
+      let generated: Partial<FormState> & { caption?: string } = {};
       if (match) {
         try {
           const parsed = JSON.parse(match[0]) as Record<string, unknown>;
@@ -113,7 +113,7 @@ export function MarketingStudio() {
             title: typeof parsed.title === 'string' ? parsed.title : base.title,
             headline: typeof parsed.headline === 'string' ? parsed.headline : base.headline,
             details: typeof parsed.details === 'string' ? parsed.details : base.details,
-            call_to_action: typeof parsed.call_to_action === 'string' ? parsed.call_to_action : base.call_to_action,
+            call_to_action: typeof parsed.call_to_action === 'string' ? parsed.call_to_action : base.call_to_action,\n            caption: typeof parsed.caption === 'string' ? parsed.caption : undefined,
           };
         } catch { /* Keep the verified template values if the model response is not valid JSON. */ }
       }
