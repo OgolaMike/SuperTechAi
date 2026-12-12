@@ -18,7 +18,7 @@ export async function connectRequest<T = Record<string, unknown>>(path: string, 
 
 export async function connectRequestBlob(path: string): Promise<Blob> {
   const { appwriteRequest } = await import("@/lib/appwrite");
-  const apiBase = (import.meta.env.VITE_INDEPENDENT_API_URL || "https://supertechai-independent-api.mikedavid45.workers.dev").replace(/\\/$/, "");
+  const apiBase = (import.meta.env.VITE_INDEPENDENT_API_URL || "https://supertechai-independent-api.mikedavid45.workers.dev").replace(/\/$/, "");
   const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", { method: "POST", body: {} });
   const response = await fetch(apiBase + path, { headers: { Authorization: "Bearer " + jwt.jwt }, cache: "no-store" });
   if (!response.ok) {
