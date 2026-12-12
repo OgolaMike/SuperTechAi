@@ -40,8 +40,11 @@ export async function setMemberUsername(env: Env, userId: string, input: unknown
   const currentResponse = await fetch(listUrl, { headers: headers(env), cache: "no-store" });
   if (!currentResponse.ok) throw new Error("username_lookup_failed");
   const currentPayload = await currentResponse.json() as { rows?: UsernameRow[] };
-  const current = currentPayload.rows?.[0];
-  if (current?.$id === username) return { username, changed: false };
+  const currentRows = currentPayload.rows || [];
+  if (currentRows.some(row => row.$id === username)) {
+    for (const previous of currentRows) if (previous.$id !== username) await fetch(url + "/" + encodeURIComponent(previous.$id), { method: "DELETE", headers: headers(env) });
+    return { username, changed: false };
+  }
 
   const reserve = await fetch(url, {
     method: "POST", headers: headers(env),
@@ -54,8 +57,9 @@ export async function setMemberUsername(env: Env, userId: string, input: unknown
     const existing = await existingResponse.json() as UsernameRow;
     if (existing.user_id !== userId) throw new Error("username_taken");
   }
-  if (current?.$id && current.$id !== username) {
-    const release = await fetch(url + "/" + encodeURIComponent(current.$id), { method: "DELETE", headers: headers(env) });
+  for (const previous of currentRows) {
+    if (previous.$id === username) continue;
+    const release = await fetch(url + "/" + encodeURIComponent(previous.$id), { method: "DELETE", headers: headers(env) });
     if (!release.ok && release.status !== 404) throw new Error("username_update_cleanup_failed");
   }
   return { username, changed: true };
