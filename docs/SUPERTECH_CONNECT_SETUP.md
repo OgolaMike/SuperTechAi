@@ -10,7 +10,7 @@ Run from the repository root with an Appwrite server API key that has TablesDB s
 APPWRITE_API_KEY=... npm run provision:connect
 ```
 
-The provisioner creates four private, row-secured tables: `connect_posts`, `connect_comments`, `connect_events`, and `connect_attendance`. It is idempotent and creates schema only.
+The provisioner creates four private, row-secured tables: `connect_posts`, `connect_comments`, `connect_events`, and `connect_attendance`. It is idempotent and creates schema only. After this PR is merged, the repository Actions workflow named “Provision Appwrite SuperTech Connect” can run it with the explicit confirmation input set to yes. That workflow uses the existing APPWRITE_API_KEY repository secret and does not write member content.
 
 ## 2. Configure LiveKit Cloud
 
