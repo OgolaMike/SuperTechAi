@@ -109,10 +109,12 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const conversation = await get(env, tables.conversations, conversationIdValue);
       if (!conversation || (conversation.member_one_id !== account.$id && conversation.member_two_id !== account.$id)) return json({ error: "conversation_not_found" }, 404, cors);
       const peerId = conversation.member_one_id === account.$id ? String(conversation.member_two_id) : String(conversation.member_one_id);
+      if (!env.LIVEKIT_URL) return json({ error: "live_video_provider_not_configured" }, 503, cors);
+      const callToken = await token(env, "stc-call-preflight", account);
       const callId = crypto.randomUUID().replace(/-/g, "");
       const room = "stc-call-" + callId.slice(0, 20);
       const now = new Date().toISOString();
-      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: text(account.name,80)||"SuperTech member", call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+45_000).toISOString() }, callId);
+      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: text(account.name,80)||"SuperTech member", call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+45_000).toISOString(), accepted_at: "", ended_at: "" }, callId);
       return json({ callId: call.$id, token: await token(env, room, account), serverUrl: env.LIVEKIT_URL || "", roomName: room, kind, status: call.status }, 201, cors);
     }
     if (path === "/api/connect/messenger/calls/incoming" && request.method === "GET") {
