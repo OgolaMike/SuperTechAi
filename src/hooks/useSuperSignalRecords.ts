@@ -13,7 +13,7 @@ export type SuperSignalRecord = {
 };
 const KEY='supertech-independent-super-signal-records-v1';
 function toRow(signal:SuperSignal):SuperSignalRecord {
- return {signal_key:`${signal.symbol}|900|${signal.signalEpoch}|${signal.direction}`,symbol:signal.symbol,
+ return {signal_key:`${signal.symbol}|14400|${signal.signalEpoch}|${signal.direction}`,symbol:signal.symbol,
  asset_name:signal.name,digits:signal.digits,direction:signal.direction,signal_epoch:signal.signalEpoch,
  entry:signal.levels.entry,stop_loss:signal.levels.stopLoss,tp1:signal.levels.tp1,tp2:signal.levels.tp2,
  tp3:signal.levels.tp3,band_mean:signal.levels.mean,band_deviation:signal.levels.deviation,
@@ -23,7 +23,7 @@ function toRow(signal:SuperSignal):SuperSignalRecord {
  created_at:new Date(signal.signalEpoch*1000).toISOString()};
 }
 function readRows():SuperSignalRecord[]{try{const value=JSON.parse(localStorage.getItem(KEY)??'[]');return Array.isArray(value)?value as SuperSignalRecord[]:[]}catch{return[]}}
-export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean){
+export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,prices:Record<string,number>,priceTickEpochs:Record<string,number>){
  const [records,setRecords]=useState<SuperSignalRecord[]>(readRows);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState<string|null>(null);
@@ -39,5 +39,33 @@ export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean){
   const next=[...byKey.values()].sort((a,b)=>b.signal_epoch-a.signal_epoch).slice(0,300);
   try{localStorage.setItem(KEY,JSON.stringify(next));setRecords(next);setError(null);void (async()=>{for(let i=0;i<next.length;i+=50)await upsertIndependentSuperSignalRecords(next.slice(i,i+50) as unknown as Array<Record<string,unknown>>);})().catch(()=>setError('History is saved on this device; cross-device sync is not configured yet'))}catch{setError('This device could not save signal history')}
  },[signals,loaded]);
+
+ // Record target touches from the live price stream, not from candle closes.
+ // A single tick may cross multiple targets; each level is recorded once and
+ // the highest reached target determines the visible status.
+ useEffect(()=>{
+  if(!Object.keys(prices).length||!records.length)return;
+  let changed=false;
+  const next=records.map(record=>{
+   const price=prices[record.symbol];
+   const tickEpoch=priceTickEpochs[record.symbol];
+   if(!Number.isFinite(price)||price<=0||!Number.isFinite(tickEpoch)||tickEpoch<=record.signal_epoch||record.closed||record.sl_hit_epoch!=null||
+      record.status==='Stopped'||record.status==='Reversed')return record;
+   const buy=record.direction==='BUY';
+   const tp1=record.tp1_hit_epoch??((buy?price>=record.tp1:price<=record.tp1)?tickEpoch:null);
+   const tp2=record.tp2_hit_epoch??((buy?price>=record.tp2:price<=record.tp2)?tickEpoch:null);
+   const tp3=record.tp3_hit_epoch??((buy?price>=record.tp3:price<=record.tp3)?tickEpoch:null);
+   if(tp1===record.tp1_hit_epoch&&tp2===record.tp2_hit_epoch&&tp3===record.tp3_hit_epoch)return record;
+   changed=true;
+   const status:SuperSignalRecord['status']=tp3!==null?'TP3':tp2!==null?'TP2':tp1!==null?'TP1':'Open';
+   return {...record,tp1_hit_epoch:tp1,tp2_hit_epoch:tp2,tp3_hit_epoch:tp3,status,closed:tp3!==null};
+  });
+  if(!changed)return;
+  setRecords(next);
+  try{localStorage.setItem(KEY,JSON.stringify(next))}catch{setError('This device could not save live target updates');return}
+  const changedRows=next.filter((row,index)=>row!==records[index]);
+  void upsertIndependentSuperSignalRecords(changedRows as unknown as Array<Record<string,unknown>>)
+   .catch(()=>setError('Target touches are saved on this device; remote history sync failed'));
+ },[prices,records,priceTickEpochs]);
  return {records,loading,error,refresh};
 }

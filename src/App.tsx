@@ -90,7 +90,7 @@ function App() {
   const [now, setNow] = useState<number>(currentEpoch);
   const [aiModel, setAiModel] = useState<SignalLearningModel>(() => trainSignalLearningModel([]));
   const { theme, toggle: toggleTheme } = useTheme();
-  const { assets, states, status, lastTick, prices, loaded } = useDerivSignals(selectedSymbols);
+  const { assets, states, status, lastTick, prices, priceTickEpochs, loaded } = useDerivSignals(selectedSymbols);
   const pendingOrderIdeas = useMemo(
     () => buildStopOrderIdeas(assets, states, prices, aiModel, now),
     [assets, states, prices, aiModel, now],
@@ -115,7 +115,7 @@ function App() {
   )), [views, superSignals]);
   const { toasts, dismiss } = useSignalAlerts(unifiedViews, loaded && alertPreferencesReady, soundsEnabled);
   const { toasts: breakRetestToasts, dismiss: dismissBreakRetestToast } = useBreakRetestAlerts(assets, states, prices, loaded && alertPreferencesReady, soundsEnabled);
-  const superSignalHistory = useSuperSignalRecords(superSignals, loaded);
+  const superSignalHistory = useSuperSignalRecords(superSignals, loaded, prices, priceTickEpochs);
   const sync = useSignalRecordSync(views, loaded);
 
   useEffect(() => {
