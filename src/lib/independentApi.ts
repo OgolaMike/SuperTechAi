@@ -438,3 +438,30 @@ export async function uploadAcademyVideo(input: { lessonId: string; title: strin
   if (!response.ok) throw new Error(payload.detail || payload.message || payload.error || "Academy video upload failed.");
   return payload;
 }
+
+
+export type IndependentCampaign = {
+  id: string; title: string; campaignType: string; headline: string; details: string;
+  callToAction: string; caption: string; creativeUrl: string; status: string; createdAt: string; updatedAt: string;
+};
+export function getMarketingCampaigns(): Promise<{ campaigns: IndependentCampaign[] }> {
+  return authenticatedRequest('/api/marketing/campaigns');
+}
+export function createMarketingCampaign(input: {
+  title: string; campaignType: string; headline: string; details: string; eventDate?: string;
+  eventTime?: string; venue?: string; callToAction: string; caption: string; creativeUrl?: string;
+}): Promise<{ saved: boolean; id: string; status: string }> {
+  return authenticatedRequest('/api/marketing/campaigns', { method: 'POST', body: JSON.stringify(input) });
+}
+export function deleteMarketingCampaign(id: string): Promise<{ deleted: boolean }> {
+  return authenticatedRequest('/api/marketing/campaigns/' + encodeURIComponent(id), { method: 'DELETE' });
+}
+export function getCompanyTeams(): Promise<{ teams: Array<{ ownerId: string; referralCode: string; status: string; memberCount: number; members: Array<{ id: string; email: string; sponsorId: string; status: string; joinedAt: string }> }>; ownerCount: number; capacity: 5; remainingSlots: number }> {
+  return authenticatedRequest('/api/company/teams');
+}
+export function assignCompanyMember(userId: string, teamOwnerId: string): Promise<{ assigned: boolean; userId: string; teamOwnerId: string }> {
+  return authenticatedRequest('/api/company/teams/assign', { method: 'POST', body: JSON.stringify({ userId, teamOwnerId }) });
+}
+export function setCompanyMemberNetworkStatus(userId: string, status: 'active' | 'suspended'): Promise<{ updated: boolean; userId: string; status: string }> {
+  return authenticatedRequest('/api/company/teams/member-status', { method: 'POST', body: JSON.stringify({ userId, status }) });
+}
