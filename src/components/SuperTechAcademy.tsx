@@ -120,10 +120,13 @@ export function SuperTechAcademy({ isAdmin }: { isAdmin: boolean }) {
   const [answer, setAnswer] = useState<number | null>(null);
   const [videos, setVideos] = useState<AcademyVideo[]>([]);
   const [videoError, setVideoError] = useState('');
+  const [videoLoading, setVideoLoading] = useState(true);
+  const [videoRefresh, setVideoRefresh] = useState(0);
 
   useEffect(() => {
     let active = true;
     const loadPublishedVideos = async () => {
+      setVideoLoading(true);
       try {
         const { videos: publishedVideos } = await fetchAcademyVideos(false);
         const withLinks = await Promise.all(publishedVideos.map(async (video) => {
@@ -148,14 +151,16 @@ export function SuperTechAcademy({ isAdmin }: { isAdmin: boolean }) {
           setVideos(withLinks);
           setVideoError('');
         }
-      } catch {
-        if (active) setVideoError('Appwrite Academy videos could not be loaded. Please check your approved membership and try again.');
+      } catch (error) {
+        if (active) setVideoError(error instanceof Error ? error.message : 'Appwrite Academy videos could not be loaded. Check video storage configuration and retry.');
+      } finally {
+        if (active) setVideoLoading(false);
       }
     };
     void loadPublishedVideos();
     const refreshId = window.setInterval(() => { void loadPublishedVideos(); }, 60_000);
     return () => { active = false; window.clearInterval(refreshId); };
-  }, []);
+  }, [videoRefresh]);
 
   useEffect(() => {
     let active = true;
@@ -219,7 +224,7 @@ export function SuperTechAcademy({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </section>
 
-      {videoError && <p className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-400">{videoError}</p>}
+      {(videoError || videoLoading || videos.length > 0) && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-300/15 bg-surface/[0.035] p-3"><p className="min-w-0 text-xs text-ink-2">{videoLoading ? 'Checking published Academy videos…' : videoError ? `Video service: ${videoError}` : `${videos.length} published Academy video${videos.length === 1 ? '' : 's'} available.`}</p><button type="button" onClick={() => setVideoRefresh(value => value + 1)} disabled={videoLoading} className="shrink-0 rounded-lg border border-accent/25 px-3 py-1.5 text-xs font-semibold text-accent disabled:opacity-50">{videoLoading ? 'Checking…' : 'Retry videos'}</button></div>}
 
       <AcademyAIHub isAdmin={isAdmin} />
 
