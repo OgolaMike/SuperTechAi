@@ -23,6 +23,13 @@ const schemas=[
  {id:"connect_comments",name:"Connect Post Comments",columns:[["post_id","string",36],["author_id","string",36],["author_name","string",80],["body","string",900],["created_at","datetime"]],indexes:[["connect_comments_post","key",["post_id","created_at"]],["connect_comments_author","key",["author_id","created_at"]]]},
  {id:"connect_events",name:"Connect Classes and Meetings",columns:[["title","string",120],["description","string",700],["event_type","string",16],["starts_at","datetime"],["duration_minutes","integer"],["host_id","string",36],["host_name","string",80],["room_name","string",36],["status","string",16],["created_at","datetime"]],indexes:[["connect_events_type_starts","key",["event_type","starts_at"]],["connect_events_status","key",["status","starts_at"]],["connect_events_host","key",["host_id","starts_at"]]]},
  {id:"connect_attendance",name:"Connect Attendance",columns:[["event_id","string",36],["user_id","string",36],["joined_at","datetime"]],indexes:[["connect_attendance_event","key",["event_id","joined_at"]],["connect_attendance_user","key",["user_id","joined_at"]]]}
+,
+ {id:"connect_conversations",name:"Connect Private Conversations",columns:[["member_one_id","string",36],["member_two_id","string",36],["member_one_name","string",80],["member_two_name","string",80],["last_message","string",180],["created_at","datetime"],["updated_at","datetime"]],indexes:[["connect_conversations_one","key",["member_one_id","updated_at"]],["connect_conversations_two","key",["member_two_id","updated_at"]]]},
+ {id:"connect_messages",name:"Connect Private Messages",columns:[["conversation_id","string",36],["sender_id","string",36],["body","string",4000],["created_at","datetime"],["read_at","string",40],["attachment_id","string",36],["attachment_name","string",180],["attachment_mime","string",120],["attachment_size","integer"],["message_type","string",16]],indexes:[["connect_messages_conversation","key",["conversation_id","created_at"]],["connect_messages_sender","key",["sender_id","created_at"]],["connect_messages_attachment","key",["conversation_id","attachment_id"]]]},
+ {id:"connect_calls",name:"Connect One-to-One Calls",columns:[["conversation_id","string",36],["caller_id","string",36],["callee_id","string",36],["caller_name","string",80],["call_type","string",12],["room_name","string",36],["status","string",16],["created_at","datetime"],["expires_at","datetime"],["accepted_at","string",40],["ended_at","string",40]],indexes:[["connect_calls_callee_status","key",["callee_id","status"]],["connect_calls_caller_created","key",["caller_id","created_at"]]]}
+,
+ {id:"member_usernames",name:"Member Usernames",columns:[["username","string",20],["user_id","string",36],["created_at","datetime"]],indexes:[["member_usernames_user","key",["user_id"]]]},
+ {id:"connect_push_subscriptions",name:"Connect Push Subscriptions",columns:[["user_id","string",36],["endpoint","string",2048],["p256dh","string",256],["auth","string",128],["created_at","datetime"],["updated_at","datetime"]],indexes:[["connect_push_user","key",["user_id"]]]}
 ];
 for(const schema of schemas){
  let table;try{table=await request("/"+encodeURIComponent(schema.id));}
@@ -32,7 +39,7 @@ for(const schema of schemas){
  for(const [key,type,size] of schema.columns){
   let columns=await list(path+"/columns?limit=100","columns");let col=columns.find(x=>x.key===key);
   if(col){if(col.type!==type&&!(type==="string"&&col.type==="varchar"))throw new Error(schema.id+"."+key+" has unexpected type "+col.type);if(size&&col.size<size)throw new Error(schema.id+"."+key+" is undersized.");if(col.status!=="available")await waitFor(async()=>{columns=await list(path+"/columns?limit=100","columns");return columns.find(x=>x.key===key&&x.status==="available");},key);continue;}
-  await request(path+"/columns/"+type,"POST",{key,required:true,array:false,...(size?{size}:{})});
+  await request(path+"/columns/"+type,"POST",{key,required:!["attachment_id","attachment_name","attachment_mime","attachment_size","message_type"].includes(key),array:false,...(size?{size}:{})});
   await waitFor(async()=>{columns=await list(path+"/columns?limit=100","columns");return columns.find(x=>x.key===key&&x.status==="available");},key);
  }
  for(const [key,type,columns] of schema.indexes){
@@ -44,4 +51,27 @@ for(const schema of schemas){
  const verified=await request(path);if((verified.$permissions||[]).length||verified.rowSecurity!==true)throw new Error(schema.id+" is not private and row-secured.");
  console.log("Verified private Connect table:",schema.id);
 }
+const mediaBucketId = "connect-media";
+const mediaBucketUrl = endpoint + "/storage/buckets/" + encodeURIComponent(mediaBucketId);
+async function storageRequest(url, method="GET", body) {
+ const response=await fetch(url,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
+ if(!response.ok){const error=new Error("Appwrite Storage "+method+" failed ("+response.status+"): "+(data.message||data.type||"request_failed"));error.status=response.status;throw error;}return data;
+}
+let bucket;
+try { bucket=await storageRequest(mediaBucketUrl); }
+catch(error) {
+ if(error.status!==404)throw error;
+ try { bucket=await storageRequest(endpoint+"/storage/buckets","POST",{
+  bucketId:mediaBucketId,name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,
+  maximumFileSize:20971520,
+  allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]
+ }); } catch(createError) { if(createError.status!==409)throw createError;bucket=await storageRequest(mediaBucketUrl); }
+}
+if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true) {
+ await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
+ bucket=await storageRequest(mediaBucketUrl);
+}
+if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true)throw new Error("Messenger media bucket must be private, file-secured and encrypted at rest.");
+console.log("Verified private media bucket:",mediaBucketId);
 console.log("SUCCESS: Connect schema provisioned. No member content was created or modified.");

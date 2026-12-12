@@ -15,6 +15,7 @@ type ApiIdentity = {
 export type IndependentProfile = {
   id: string;
   displayName: string;
+  username: string;
   onboardingStatus: string;
 };
 
@@ -64,6 +65,13 @@ export function updateIndependentProfile(displayName: string): Promise<Independe
   return authenticatedRequest<IndependentProfile>('/api/profile', {
     method: 'PATCH',
     body: JSON.stringify({ displayName }),
+  });
+}
+
+export function updateIndependentUsername(username: string): Promise<IndependentProfile> {
+  return authenticatedRequest<IndependentProfile>('/api/profile', {
+    method: 'PATCH',
+    body: JSON.stringify({ username }),
   });
 }
 
@@ -229,7 +237,7 @@ export type MembershipAccess = { status: "pending" | "approved" | "suspended"; a
 export function getMembershipAccess(): Promise<MembershipAccess> {
   return authenticatedRequest<MembershipAccess>('/api/membership/status');
 }
-export type AdminMember = { id: string; email: string; name: string; emailConfirmed: boolean; createdAt: string; lastSignInAt: string | null; status: string; isAdmin: boolean };
+export type AdminMember = { id: string; email: string; name: string; username: string; emailConfirmed: boolean; createdAt: string; lastSignInAt: string | null; status: string; isAdmin: boolean };
 export function getAdminMembers(): Promise<{ members: AdminMember[] }> {
   return authenticatedRequest<{ members: AdminMember[] }>('/api/admin/members');
 }

@@ -76,8 +76,33 @@ const callbackUrl = (flow: 'verify' | 'recovery') => {
   return url.toString();
 };
 
+export async function appwriteUploadFile(bucketId: string, file: File, permissions: string[]): Promise<{ $id: string }> {
+  if (!appwriteConfigured) throw new Error('Appwrite is not configured.');
+  const form = new FormData();
+  form.append('fileId', globalThis.crypto.randomUUID());
+  form.append('file', file, file.name);
+  form.append('permissions', JSON.stringify(permissions));
+  const response = await fetch(`${endpoint}/storage/buckets/${encodeURIComponent(bucketId)}/files`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'X-Appwrite-Project': projectId },
+    body: form,
+    cache: 'no-store',
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof payload.message === 'string' ? payload.message : 'The profile image could not be uploaded.');
+  return payload as { $id: string };
+}
+
+export function appwriteFilePreviewUrl(bucketId: string, fileId: string): string {
+  return `${endpoint}/storage/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}/view?project=${encodeURIComponent(projectId)}`;
+}
+
 export const appwriteAccount = {
   get: () => appwriteRequest<AppwriteUser>('/account'),
+  getPrefs: () => appwriteRequest<Record<string, unknown>>('/account/prefs'),
+  updatePrefs: (prefs: Record<string, unknown>) => appwriteRequest<Record<string, unknown>>('/account/prefs', { method: 'PUT', body: { prefs } }),
+  deleteFile: (bucketId: string, fileId: string) => appwriteRequest<void>(`/storage/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' }),
 
   create: async (email: string, password: string, name = '', prefs?: Record<string, unknown>) => {
     const userId = globalThis.crypto?.randomUUID?.();
