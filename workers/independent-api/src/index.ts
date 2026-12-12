@@ -2,6 +2,7 @@ import { handleCompanyPaymentAddress } from "./company-payment-address";
 import { handleCompanyOwnerRequest, handleReferralRequest } from "./referrals";
 import { handleAdminPaymentOrders, handleBusinessFinanceRequest } from "./business-finance";
 import { handleNewsIntelligence } from "./news-intelligence";
+import { handleConnectRequest } from "./connect";
 
 export interface Env {
   APPWRITE_ENDPOINT: string;
@@ -34,6 +35,13 @@ export interface Env {
   ACADEMY_PROGRESS_TABLE_ID?: string;
   ACADEMY_VIDEOS_TABLE_ID?: string;
   ACADEMY_VIDEO_BUCKET_ID?: string;
+  CONNECT_POSTS_TABLE_ID?: string;
+  CONNECT_COMMENTS_TABLE_ID?: string;
+  CONNECT_EVENTS_TABLE_ID?: string;
+  CONNECT_ATTENDANCE_TABLE_ID?: string;
+  LIVEKIT_URL?: string;
+  LIVEKIT_API_KEY?: string;
+  LIVEKIT_API_SECRET?: string;
 }
 
 type AppwriteAccount = {
@@ -757,6 +765,19 @@ export default {
       }
     }
 
+
+    if (url.pathname.startsWith("/api/connect/")) {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "sign_in_required" }, 401, cors);
+        if (!(await isApprovedMember(account, env))) return json({ error: "approved_membership_required" }, 403, cors);
+        const response = await handleConnectRequest(request, env, account, isConfiguredAdmin(account, env), cors);
+        if (response) return response;
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "connect_authorization_failed";
+        return json({ error: "connect_service_unavailable", detail }, 503, cors);
+      }
+    }
 
     if (url.pathname.startsWith("/api/academy/") && ["GET", "POST", "PUT", "PATCH"].includes(request.method)) {
       try {

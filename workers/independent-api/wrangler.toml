@@ -38,3 +38,11 @@ DERIV_GRANTS_TABLE_ID = "deriv_account_grants"
 
 # Keep OPENAI_API_KEY separate for News/Academy. Personal AI uses the server-only Gemini secret.
 # Set with: npx wrangler secret put GEMINI_API_KEY --config workers/independent-api/wrangler.toml
+
+# SuperTech Connect tables are provisioned by scripts/provision-appwrite-connect.mjs.
+CONNECT_POSTS_TABLE_ID = "connect_posts"
+CONNECT_COMMENTS_TABLE_ID = "connect_comments"
+CONNECT_EVENTS_TABLE_ID = "connect_events"
+CONNECT_ATTENDANCE_TABLE_ID = "connect_attendance"
+LIVEKIT_URL = ""
+# Set LIVEKIT_URL to the LiveKit Cloud or self-hosted WebSocket URL.

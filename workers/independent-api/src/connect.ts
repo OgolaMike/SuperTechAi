@@ -1,0 +1,166 @@
+import type { Env } from "./index";
+
+type Account = { $id: string; name?: string; email: string };
+type Row = Record<string, unknown> & { $id: string };
+
+const endpoint = (env: Env, table: string) =>
+  `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${encodeURIComponent(table)}/rows`;
+
+async function listRows(env: Env, table: string, queries: Array<Record<string, unknown>> = []): Promise<Row[]> {
+  const url = new URL(endpoint(env, table));
+  queries.forEach((query) => url.searchParams.append("queries[]", JSON.stringify(query)));
+  const response = await fetch(url, { headers: headers(env), cache: "no-store" });
+  if (!response.ok) throw new Error("connect_storage_read_failed");
+  const payload = await response.json() as { rows?: Row[] };
+  return payload.rows || [];
+}
+async function getRow(env: Env, table: string, id: string): Promise<Row | null> {
+  const response = await fetch(endpoint(env, table) + "/" + encodeURIComponent(id), { headers: headers(env), cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("connect_storage_read_failed");
+  return await response.json() as Row;
+}
+async function createRow(env: Env, table: string, data: Record<string, unknown>): Promise<Row> {
+  const response = await fetch(endpoint(env, table), {
+    method: "POST", headers: headers(env),
+    body: JSON.stringify({ rowId: crypto.randomUUID(), data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error("connect_storage_write_failed");
+  return await response.json() as Row;
+}
+async function updateRow(env: Env, table: string, id: string, data: Record<string, unknown>): Promise<Row> {
+  const response = await fetch(endpoint(env, table) + "/" + encodeURIComponent(id), {
+    method: "PATCH", headers: headers(env), body: JSON.stringify({ data, permissions: [] }),
+  });
+  if (!response.ok) throw new Error("connect_storage_update_failed");
+  return await response.json() as Row;
+}
+function headers(env: Env): HeadersInit {
+  return { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" };
+}
+const json = (data: unknown, status = 200, cors: HeadersInit = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...cors } });
+const safeText = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+
+function b64url(value: Uint8Array | string): string {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function liveKitToken(env: Env, room: string, identity: string, name: string, isHost: boolean): Promise<string> {
+  if (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) throw new Error("live_video_provider_not_configured");
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payload = b64url(JSON.stringify({
+    iss: env.LIVEKIT_API_KEY, sub: identity, name, nbf: now - 5, iat: now, exp: now + 60 * 60,
+    video: { roomJoin: true, room, roomAdmin: isHost, canPublish: true, canSubscribe: true, canPublishData: true },
+  }));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(header + "." + payload)));
+  return header + "." + payload + "." + b64url(signature);
+}
+
+export async function handleConnectRequest(
+  request: Request, env: Env, account: Account, admin: boolean, cors: HeadersInit,
+): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  const tables = {
+    posts: env.CONNECT_POSTS_TABLE_ID, comments: env.CONNECT_COMMENTS_TABLE_ID,
+    events: env.CONNECT_EVENTS_TABLE_ID, attendance: env.CONNECT_ATTENDANCE_TABLE_ID,
+  };
+  if (!path.startsWith("/api/connect/")) return null;
+  if (!env.APPWRITE_API_KEY || Object.values(tables).some((value) => !value)) {
+    return json({ error: "connect_backend_not_configured", detail: "SuperTech Connect storage is not provisioned yet." }, 503, cors);
+  }
+  const now = new Date().toISOString();
+  try {
+    if (path === "/api/connect/posts" && request.method === "GET") {
+      const rows = await listRows(env, tables.posts!, [{ method: "orderDesc", attribute: "created_at" }, { method: "limit", values: [50] }]);
+      return json({ posts: rows.map((row) => ({
+        id: row.$id, authorId: row.author_id, authorName: row.author_name, body: row.body,
+        category: row.category, createdAt: row.created_at, commentsCount: Number(row.comments_count) || 0,
+      })) }, 200, cors);
+    }
+    if (path === "/api/connect/posts" && request.method === "POST") {
+      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      const message = safeText(body?.body, 2400);
+      const category = safeText(body?.category, 32) || "Experience";
+      if (message.length < 3 || !["Experience", "Question", "Lesson", "Milestone"].includes(category)) return json({ error: "valid_post_required" }, 400, cors);
+      const row = await createRow(env, tables.posts!, {
+        author_id: account.$id, author_name: safeText(account.name, 80) || "SuperTech member",
+        body: message, category, created_at: now, comments_count: 0, status: "published",
+      });
+      return json({ post: { id: row.$id, authorId: account.$id, authorName: row.author_name, body: message, category, createdAt: now, commentsCount: 0 } }, 201, cors);
+    }
+    const commentsMatch = path.match(/^\/api\/connect\/posts\/([A-Za-z0-9_-]{1,36})\/comments$/);
+    if (commentsMatch && request.method === "GET") {
+      const rows = await listRows(env, tables.comments!, [
+        { method: "equal", attribute: "post_id", values: [commentsMatch[1]] },
+        { method: "orderAsc", attribute: "created_at" }, { method: "limit", values: [100] },
+      ]);
+      return json({ comments: rows.map((row) => ({ id: row.$id, authorName: row.author_name, body: row.body, createdAt: row.created_at })) }, 200, cors);
+    }
+    if (commentsMatch && request.method === "POST") {
+      const post = await getRow(env, tables.posts!, commentsMatch[1]);
+      if (!post) return json({ error: "post_not_found" }, 404, cors);
+      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      const message = safeText(body?.body, 900);
+      if (message.length < 2) return json({ error: "comment_required" }, 400, cors);
+      const row = await createRow(env, tables.comments!, { post_id: commentsMatch[1], author_id: account.$id, author_name: safeText(account.name, 80) || "SuperTech member", body: message, created_at: now });
+      await updateRow(env, tables.posts!, commentsMatch[1], { comments_count: (Number(post.comments_count) || 0) + 1 });
+      return json({ comment: { id: row.$id, authorName: row.author_name, body: message, createdAt: now } }, 201, cors);
+    }
+    if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
+      const selectedType = path.endsWith("/meetings") ? "meeting" : "class";
+      const rows = await listRows(env, tables.events!, [{ method: "equal", attribute: "event_type", values: [selectedType] }, { method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
+      return json({ [selectedType === "meeting" ? "meetings" : "classes"]: rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map((row) => ({
+        id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
+        durationMinutes: Number(row.duration_minutes) || 60, hostName: row.host_name, status: row.status,
+        roomName: row.room_name, type: row.event_type,
+      })) }, 200, cors);
+    }
+    if (path === "/api/connect/classes" && request.method === "POST") {
+      if (!admin) return json({ error: "admin_required" }, 403, cors);
+      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      const title = safeText(body?.title, 120);
+      const description = safeText(body?.description, 700);
+      const startsAt = safeText(body?.startsAt, 40);
+      const duration = Math.min(240, Math.max(15, Number(body?.durationMinutes) || 60));
+      if (title.length < 3 || !Number.isFinite(Date.parse(startsAt)) || Date.parse(startsAt) < Date.now() - 60_000) return json({ error: "valid_future_class_required" }, 400, cors);
+      const roomName = "stc-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+      const row = await createRow(env, tables.events!, {
+        title, description, starts_at: new Date(startsAt).toISOString(), duration_minutes: duration,
+        host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech instructor", event_type: "class",
+        room_name: roomName, status: "scheduled", created_at: now,
+      });
+      return json({ class: { id: row.$id, title, description, startsAt: row.starts_at, durationMinutes: duration, hostName: row.host_name, status: row.status, roomName, isClass: true } }, 201, cors);
+    }
+    const joinMatch = path.match(/^\/api\/connect\/classes\/([A-Za-z0-9_-]{1,36})\/join$/);
+    if (joinMatch && request.method === "POST") {
+      const event = await getRow(env, tables.events!, joinMatch[1]);
+      if (!event || event.status === "cancelled") return json({ error: "class_not_available" }, 404, cors);
+      const starts = Date.parse(String(event.starts_at));
+      const ends = starts + Math.max(15, Number(event.duration_minutes) || 60) * 60_000;
+      if (Date.now() < starts - 30 * 60_000 || Date.now() > ends + 30 * 60_000) return json({ error: "class_room_not_open", detail: "The classroom opens 30 minutes before the scheduled start." }, 409, cors);
+      const host = event.host_id === account.$id || admin;
+      const room = String(event.room_name || "");
+      const token = await liveKitToken(env, room, account.$id, safeText(account.name, 80) || "Member", host);
+      await createRow(env, tables.attendance!, { event_id: joinMatch[1], user_id: account.$id, joined_at: now });
+      return json({ token, serverUrl: env.LIVEKIT_URL || "", roomName: room, role: host ? "host" : "participant" }, 200, cors);
+    }
+    if (path === "/api/connect/meetings" && request.method === "POST") {
+      if (!admin) return json({ error: "admin_required", detail: "Only administrators can schedule official meetings in this release." }, 403, cors);
+      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      const title = safeText(body?.title, 120);
+      const startsAt = safeText(body?.startsAt, 40);
+      if (title.length < 3 || !Number.isFinite(Date.parse(startsAt)) || Date.parse(startsAt) < Date.now() - 60_000) return json({ error: "valid_future_meeting_required" }, 400, cors);
+      const roomName = "stm-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+      const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech host", event_type: "meeting", room_name: roomName, status: "scheduled", created_at: now });
+      return json({ meeting: { id: row.$id, title, description: row.description, startsAt: row.starts_at, durationMinutes: 60, hostName: row.host_name, status: row.status, roomName } }, 201, cors);
+    }
+    if (path === "/api/connect/classes" || path === "/api/connect/posts" || path === "/api/connect/meetings") return json({ error: "method_not_allowed" }, 405, cors);
+    return json({ error: "connect_route_not_found" }, 404, cors);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "connect_service_unavailable";
+    return json({ error: "connect_service_unavailable", detail }, 503, cors);
+  }
+}

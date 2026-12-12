@@ -3,11 +3,11 @@ import {
   GraduationCap, Gavel, Landmark, LayoutDashboard, ListOrdered, Megaphone,
   Repeat2, Sparkles, Archive, Newspaper,
   Layers3, House, ChartNoAxesCombined, UserRound, PlugZap, Wallet, UsersRound,
-  Shield, RadioTower, ChartCandlestick, Gauge, Settings2, Coins, History,
+  Shield, RadioTower, Video, ChartCandlestick, Gauge, Settings2, Coins, History,
   SlidersHorizontal,
 } from 'lucide-react';
 
-export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
+export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community';
 
 type NavItem = { id: View; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean };
 
@@ -28,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'records', label: 'History', icon: Archive },
   { id: 'bubble-history', label: 'Bubble History', icon: History },
   { id: 'academy', label: 'Academy', icon: GraduationCap },
+  { id: 'connect', label: 'Connect', icon: Video },
   { id: 'options', label: 'Options', icon: SlidersHorizontal },
   { id: 'connections', label: 'Connections', icon: PlugZap },
   { id: 'ctrader', label: 'cTrader', icon: Cable },

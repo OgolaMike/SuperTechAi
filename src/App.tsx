@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BrainCircuit, ShieldCheck } from 'lucide-react';
+const SuperTechConnect = lazy(() => import('@/components/SuperTechConnect').then((module) => ({ default: module.SuperTechConnect })));
 const PersonalAIExperience = lazy(() => import('@/components/PersonalAIExperience').then((module) => ({ default: module.PersonalAIExperience })));
 const AnalysisPanel = lazy(() => import('@/components/AnalysisPanel').then((module) => ({ default: module.AnalysisPanel })));
 const NewsIntelligence = lazy(() => import('@/components/NewsIntelligence').then((module) => ({ default: module.NewsIntelligence })));
@@ -211,6 +212,7 @@ function App() {
         <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]" aria-label="Loading section" />}>
         <div key={view} className="view-transition">
         {view === 'academy' && <SuperTechAcademy isAdmin={isAdmin} />}
+        {view === 'connect' && <SuperTechConnect isAdmin={isAdmin} />}
 
         {view === 'news' && <NewsIntelligence />}
 
