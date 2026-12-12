@@ -109,8 +109,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const conversation = await get(env, tables.conversations, conversationIdValue);
       if (!conversation || (conversation.member_one_id !== account.$id && conversation.member_two_id !== account.$id)) return json({ error: "conversation_not_found" }, 404, cors);
       const peerId = conversation.member_one_id === account.$id ? String(conversation.member_two_id) : String(conversation.member_one_id);
-      if (!env.LIVEKIT_URL) return json({ error: "live_video_provider_not_configured" }, 503, cors);
-      const callToken = await token(env, "stc-call-preflight", account);
+      if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) return json({ error: "live_video_provider_not_configured" }, 503, cors);
       const callId = crypto.randomUUID().replace(/-/g, "");
       const room = "stc-call-" + callId.slice(0, 20);
       const now = new Date().toISOString();
