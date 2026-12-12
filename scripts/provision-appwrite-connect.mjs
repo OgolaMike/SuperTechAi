@@ -28,7 +28,8 @@ const schemas=[
  {id:"connect_messages",name:"Connect Private Messages",columns:[["conversation_id","string",36],["sender_id","string",36],["body","string",4000],["created_at","datetime"],["read_at","string",40],["attachment_id","string",36],["attachment_name","string",180],["attachment_mime","string",120],["attachment_size","integer"],["message_type","string",16]],indexes:[["connect_messages_conversation","key",["conversation_id","created_at"]],["connect_messages_sender","key",["sender_id","created_at"]],["connect_messages_attachment","key",["conversation_id","attachment_id"]]]},
  {id:"connect_calls",name:"Connect One-to-One Calls",columns:[["conversation_id","string",36],["caller_id","string",36],["callee_id","string",36],["caller_name","string",80],["call_type","string",12],["room_name","string",36],["status","string",16],["created_at","datetime"],["expires_at","datetime"],["accepted_at","string",40],["ended_at","string",40]],indexes:[["connect_calls_callee_status","key",["callee_id","status"]],["connect_calls_caller_created","key",["caller_id","created_at"]]]}
 ,
- {id:"member_usernames",name:"Member Usernames",columns:[["username","string",20],["user_id","string",36],["created_at","datetime"]],indexes:[["member_usernames_user","key",["user_id"]]]}
+ {id:"member_usernames",name:"Member Usernames",columns:[["username","string",20],["user_id","string",36],["created_at","datetime"]],indexes:[["member_usernames_user","key",["user_id"]]]},
+ {id:"connect_push_subscriptions",name:"Connect Push Subscriptions",columns:[["user_id","string",36],["endpoint","string",2048],["p256dh","string",256],["auth","string",128],["created_at","datetime"],["updated_at","datetime"]],indexes:[["connect_push_user","key",["user_id"]]]}
 ];
 for(const schema of schemas){
  let table;try{table=await request("/"+encodeURIComponent(schema.id));}
