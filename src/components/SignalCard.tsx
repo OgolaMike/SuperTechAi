@@ -99,7 +99,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
           <LevelList rows={buildRows(signal)} digits={asset.digits} />
-          {showChart && <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />}
+          {showChart && <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} />}
 
           {signal.outcome.tp3Epoch != null && (
             <div className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
