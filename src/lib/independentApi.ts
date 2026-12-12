@@ -430,3 +430,22 @@ export async function uploadAcademyVideo(input: { lessonId: string; title: strin
   if (!response.ok) throw new Error(payload.detail || payload.message || payload.error || "Academy video upload failed.");
   return payload;
 }
+
+
+export type MarketingCampaign = {
+  id: string; title: string; campaign_type: string; headline: string; details: string;
+  event_date: string | null; event_time: string | null; venue: string | null;
+  call_to_action: string; caption: string; creative_url: string | null; status: string; created_at: string;
+};
+export function fetchMarketingCampaigns(): Promise<{ campaigns: MarketingCampaign[] }> {
+  return authenticatedRequest("/api/marketing/campaigns");
+}
+export function saveMarketingCampaign(input: Omit<MarketingCampaign, "id" | "status" | "created_at">): Promise<{ campaign: MarketingCampaign }> {
+  return authenticatedRequest("/api/marketing/campaigns", { method: "POST", body: JSON.stringify(input) });
+}
+export function deleteMarketingCampaign(id: string): Promise<{ deleted: boolean }> {
+  return authenticatedRequest("/api/marketing/campaigns/" + encodeURIComponent(id), { method: "DELETE" });
+}
+export function generateMarketingCampaign(input: Record<string, unknown>): Promise<{ campaign: Record<string, unknown>; model: string }> {
+  return authenticatedRequest("/api/marketing/generate", { method: "POST", body: JSON.stringify(input) });
+}
