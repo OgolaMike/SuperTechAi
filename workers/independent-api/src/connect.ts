@@ -104,7 +104,8 @@ export async function handleConnectRequest(
     }
     if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
       const rows = await listRows(env, tables.events!, [{ method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
-      const selectedType = path.endsWith("/meetings") ? "meeting" : "class";\n      return json({ [selectedType === "meeting" ? "meetings" : "classes"]: rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map((row) => ({
+      const selectedType = path.endsWith("/meetings") ? "meeting" : "class";
+      return json({ [selectedType === "meeting" ? "meetings" : "classes"]: rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map((row) => ({
         id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
         durationMinutes: Number(row.duration_minutes) || 60, hostName: row.host_name, status: row.status,
         roomName: row.room_name, type: row.event_type,
@@ -121,7 +122,7 @@ export async function handleConnectRequest(
       const roomName = "stc-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
       const row = await createRow(env, tables.events!, {
         title, description, starts_at: new Date(startsAt).toISOString(), duration_minutes: duration,
-        host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech instructor",
+        host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech instructor", event_type: "class",
         room_name: roomName, status: "scheduled", created_at: now,
       });
       return json({ class: { id: row.$id, title, description, startsAt: row.starts_at, durationMinutes: duration, hostName: row.host_name, status: row.status, roomName, isClass: true } }, 201, cors);
