@@ -441,7 +441,7 @@ export async function uploadAcademyVideo(input: { lessonId: string; title: strin
 
 
 export type IndependentCampaign = {
-  id: string; title: string; campaignType: string; headline: string; details: string;
+  id: string; title: string; campaignType: string; headline: string; details: string; eventDate: string; eventTime: string; venue: string;
   callToAction: string; caption: string; creativeUrl: string; status: string; createdAt: string; updatedAt: string;
 };
 export function getMarketingCampaigns(): Promise<{ campaigns: IndependentCampaign[] }> {
