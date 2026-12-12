@@ -41,7 +41,7 @@ export interface Env {
   CONNECT_ATTENDANCE_TABLE_ID?: string;
   LIVEKIT_URL?: string;
   LIVEKIT_API_KEY?: string;
-  LIVEKIT_API_SECRET?: string;\n  CONNECT_POSTS_TABLE_ID?: string;\n  CONNECT_COMMENTS_TABLE_ID?: string;\n  CONNECT_EVENTS_TABLE_ID?: string;\n  CONNECT_ATTENDANCE_TABLE_ID?: string;\n  LIVEKIT_URL?: string;\n  LIVEKIT_API_KEY?: string;\n  LIVEKIT_API_SECRET?: string;
+  LIVEKIT_API_SECRET?: string;
 }
 
 type AppwriteAccount = {
