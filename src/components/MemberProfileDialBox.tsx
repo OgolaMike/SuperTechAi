@@ -54,15 +54,6 @@ export function MemberProfileDialBox({ email }: { email: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = async () => {
-    const [nextProfile, prefs] = await Promise.all([getIndependentProfile(), appwriteAccount.getPrefs()]);
-    const fileId = typeof (prefs as AvatarPrefs)[AVATAR_PREF] === 'string' ? String((prefs as AvatarPrefs)[AVATAR_PREF]) : '';
-    setProfile(nextProfile);
-    setDisplayName(nextProfile.displayName || '');
-    setAvatarFileId(fileId);
-    setAvatarUrl(fileId ? appwriteFilePreviewUrl(AVATAR_BUCKET, fileId) : '');
-  };
-
   useEffect(() => {
     let active = true;
     void Promise.all([getIndependentProfile(), appwriteAccount.getPrefs()]).then(([nextProfile, prefs]) => {
