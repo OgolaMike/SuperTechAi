@@ -14,7 +14,13 @@ async function listRows(env: Env, table: string, queries: Array<Record<string, u
   const payload = await response.json() as { rows?: Row[] };
   return payload.rows || [];
 }
-async function getRow(env: Env, table: string, id: string): Promise<Row | null> {\n  const response = await fetch(endpoint(env, table) + "/" + encodeURIComponent(id), { headers: headers(env), cache: "no-store" });\n  if (response.status === 404) return null;\n  if (!response.ok) throw new Error("connect_storage_read_failed");\n  return await response.json() as Row;\n}\nasync function createRow(env: Env, table: string, data: Record<string, unknown>): Promise<Row> {
+async function getRow(env: Env, table: string, id: string): Promise<Row | null> {
+  const response = await fetch(endpoint(env, table) + "/" + encodeURIComponent(id), { headers: headers(env), cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("connect_storage_read_failed");
+  return await response.json() as Row;
+}
+async function createRow(env: Env, table: string, data: Record<string, unknown>): Promise<Row> {
   const response = await fetch(endpoint(env, table), {
     method: "POST", headers: headers(env),
     body: JSON.stringify({ rowId: crypto.randomUUID(), data, permissions: [] }),
