@@ -38,6 +38,7 @@ export function IndependentFinancePanel() {
   const [commissions, setCommissions] = useState<IndependentCommission[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const balance = useMemo(
     () => entries.reduce((total, entry) => total + (entry.direction === 'credit' ? entry.amount : -entry.amount), 0),
