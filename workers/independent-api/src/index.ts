@@ -761,11 +761,12 @@ export default {
       try {
         const account = await authenticate(request, env);
         if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const username = await getMemberUsername(env, account.$id);
         return json({
           id: account.$id,
           email: account.email,
-          name: await getMemberUsername(env, account.$id),
-          username: await getMemberUsername(env, account.$id),
+          name: username,
+          username,
           emailVerified: account.emailVerification,
         }, 200, cors);
       } catch {
