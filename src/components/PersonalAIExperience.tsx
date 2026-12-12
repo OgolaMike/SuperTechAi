@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BrainCircuit, Sparkles, ShieldAlert, BookOpen, MessageCircle, Send, Compass, Target } from 'lucide-react';
+import { BrainCircuit, Sparkles, ShieldAlert, BookOpen, MessageCircle, Send, Compass, Target, Volume2, VolumeX } from 'lucide-react';
 import { askIndependentPersonalAI, getIndependentPersonalAIStatus } from '@/lib/independentApi';
 
 type PersonalAISource = { title: string; url: string };
@@ -24,7 +24,51 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [serviceStatus, setServiceStatus] = useState<'unchecked' | 'checking' | 'connected' | 'configured' | 'unavailable'>('unchecked');
+  const [autoSpeak, setAutoSpeak] = useState(() => localStorage.getItem('supertech-ai-companion-auto-speak') !== 'false');
+  const [speechRate, setSpeechRate] = useState(1);
+  const [speechVoice, setSpeechVoice] = useState('');
+  const [speechVoices, setSpeechVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const recent = useMemo(() => monitoredAssets.slice(0, 6), [monitoredAssets]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    setSpeechSupported(true);
+    const loadVoices = () => setSpeechVoices(window.speechSynthesis.getVoices());
+    loadVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!speechVoice && speechVoices.length) {
+      const preferred = speechVoices.find((voice) => /^en[-_](KE|GB|US)/i.test(voice.lang)) || speechVoices.find((voice) => voice.lang.toLowerCase().startsWith('en'));
+      if (preferred) setSpeechVoice(preferred.voiceURI);
+    }
+  }, [speechVoices, speechVoice]);
+
+  const speak = (text: string) => {
+    if (!speechSupported || !text.trim()) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = speechVoices.find((item) => item.voiceURI === speechVoice);
+    if (voice) utterance.voice = voice;
+    utterance.rate = speechRate;
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const stopSpeaking = () => {
+    if (speechSupported) window.speechSynthesis.cancel();
+    setSpeaking(false);
+  };
 
   useEffect(() => {
     const savedGoal = localStorage.getItem('supertech-ai-member-goal');
@@ -94,6 +138,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
       if (!data?.answer) throw new Error('No answer received. Please try again.');
       setServiceStatus('connected');
       setMessages((prev) => [...prev, { role: 'assistant', text: data.answer, sources: data.sources || [] }]);
+      if (autoSpeak) speak(data.answer);
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : '';
       const providerMessages: Record<string, string> = {
@@ -149,10 +194,17 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
       </section>
 
       <section className="rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2"><MessageCircle className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Talk with your Gemini AI companion</h2><button type="button" onClick={() => setMessages([])} className="ml-auto text-xs text-ink-3 hover:text-ink">Clear conversation</button></div>
+        <div className="mb-3 flex flex-wrap items-center gap-2"><MessageCircle className="h-4 w-4 text-accent"/><h2 className="font-semibold text-ink">Talk with your Gemini AI companion</h2><button type="button" onClick={() => setMessages([])} className="ml-auto text-xs text-ink-3 hover:text-ink">Clear conversation</button></div>
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent/15 bg-canvas/35 p-3">
+          <label className="flex items-center gap-2 text-xs font-medium text-ink"><input type="checkbox" checked={autoSpeak} onChange={(e) => { setAutoSpeak(e.target.checked); localStorage.setItem('supertech-ai-companion-auto-speak', String(e.target.checked)); if (!e.target.checked) stopSpeaking(); }} className="accent-current"/> Speak replies automatically</label>
+          <label className="flex items-center gap-2 text-xs text-ink-2">Voice<select value={speechVoice} onChange={(e) => setSpeechVoice(e.target.value)} disabled={!speechSupported || !speechVoices.length} className="max-w-[150px] rounded-lg border border-line/15 bg-canvas px-2 py-1 text-xs text-ink"><option value="">Default voice</option>{speechVoices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}</select></label>
+          <label className="flex items-center gap-2 text-xs text-ink-2">Speed<select value={speechRate} onChange={(e) => setSpeechRate(Number(e.target.value))} className="rounded-lg border border-line/15 bg-canvas px-2 py-1 text-xs text-ink"><option value={0.8}>0.8×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.3}>1.3×</option></select></label>
+          <button type="button" onClick={stopSpeaking} disabled={!speechSupported || !speaking} className="ml-auto flex items-center gap-1 rounded-lg border border-line/15 px-2.5 py-1.5 text-xs text-ink-2 disabled:opacity-40"><VolumeX className="h-3.5 w-3.5"/> Stop voice</button>
+          {!speechSupported && <p className="w-full text-[11px] text-amber-400">Voice playback is not supported by this browser.</p>}
+        </div>
         <div className="max-h-80 space-y-3 overflow-y-auto rounded-xl bg-canvas/30 p-3">
           {messages.length === 0 && <div className="py-5 text-center text-sm text-ink-3">Ask a question or choose a prompt. Your Companion uses your goal, watchlist and available signal context to respond. It does not place trades.</div>}
-          {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}><p className="whitespace-pre-wrap">{message.text}</p>{message.sources?.length ? <div className="mt-3 border-t border-line/10 pt-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-3">Sources</p><div className="flex flex-wrap gap-2">{message.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-accent/20 px-2 py-1 text-[11px] text-accent underline-offset-2 hover:underline">{source.title}</a>)}</div></div> : null}</div>)}
+          {messages.map((message, index) => <div key={index} className={'max-w-[92%] rounded-2xl p-3 text-sm leading-relaxed ' + (message.role === 'member' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line/10 bg-surface/[0.08] text-ink-2')}><p className="whitespace-pre-wrap">{message.text}</p>{message.role === 'assistant' && <button type="button" onClick={() => speak(message.text)} disabled={!speechSupported} className="mt-2 inline-flex items-center gap-1 rounded-lg border border-accent/20 px-2.5 py-1 text-[11px] font-semibold text-accent disabled:opacity-40"><Volume2 className="h-3.5 w-3.5"/> Speak reply</button>}{message.sources?.length ? <div className="mt-3 border-t border-line/10 pt-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-3">Sources</p><div className="flex flex-wrap gap-2">{message.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-accent/20 px-2 py-1 text-[11px] text-accent underline-offset-2 hover:underline">{source.title}</a>)}</div></div> : null}</div>)}
         </div>
         {loading && <p className="mt-2 text-xs text-ink-3 animate-pulse">Gemini is preparing your response…</p>}
         {error && <p className="mt-2 text-xs text-amber-400">{error}</p>}
