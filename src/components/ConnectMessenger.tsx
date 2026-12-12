@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useState } from "react";
+import { connectRequest } from "@/lib/connectApi";
+import { MessageCircle, Phone, Search, Send, Video, PhoneCall, PhoneOff, UserRound } from "lucide-react";
+
+type Member={id:string;name:string};
+type Conversation={id:string;peerId:string;peerName:string;lastMessage:string;updatedAt:string};
+type Message={id:string;senderId:string;body:string;createdAt:string};
+type Incoming={id:string;conversationId:string;callerId:string;callerName:string;kind:"audio"|"video";roomName:string};
+type Room={token:string;serverUrl:string;roomName:string;role:string;title:string;kind?:"audio"|"video";callId?:string};
+
+export function ConnectMessenger({onStartRoom}:{onStartRoom:(room:Room)=>void}) {
+ const [members,setMembers]=useState<Member[]>([]);
+ const [conversations,setConversations]=useState<Conversation[]>([]);
+ const [selected,setSelected]=useState<Conversation|null>(null);
+ const [messages,setMessages]=useState<Message[]>([]);
+ const [draft,setDraft]=useState("");
+ const [search,setSearch]=useState("");
+ const [incoming,setIncoming]=useState<Incoming|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const load=useCallback(async()=>{
+  try{
+   const [m,c]=await Promise.all([
+    connectRequest<{members:Member[]}>("/api/connect/messenger/members"),
+    connectRequest<{conversations:Conversation[]}>("/api/connect/messenger/conversations")
+   ]);
+   setMembers(m.members||[]);setConversations(c.conversations||[]);
+  }catch(e){setError(e instanceof Error?e.message:"Messenger could not load.");}
+ },[]);
+ useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),12000);return()=>window.clearInterval(timer);},[load]);
+ useEffect(()=>{
+  if(!selected){setMessages([]);return;}
+  let alive=true;
+  const refresh=async()=>{try{const r=await connectRequest<{messages:Message[]}>(`/api/connect/messenger/conversations/${selected.id}/messages`);if(alive)setMessages(r.messages||[]);}catch(e){if(alive)setError(e instanceof Error?e.message:"Messages unavailable.");}};
+  void refresh();const timer=window.setInterval(()=>void refresh(),3500);
+  return()=>{alive=false;window.clearInterval(timer);};
+ },[selected]);
+ useEffect(()=>{
+  let alive=true;
+  const check=async()=>{try{const r=await connectRequest<{calls:Incoming[]}>("/api/connect/messenger/calls/incoming");if(alive&&r.calls?.length)setIncoming(current=>current||r.calls[0]);}catch{/* transient polling failure */}};
+  void check();const timer=window.setInterval(()=>void check(),3500);
+  return()=>{alive=false;window.clearInterval(timer);};
+ },[]);
+ const openMember=async(member:Member)=>{
+  setBusy(true);setError("");
+  try{const r=await connectRequest<{conversation:Conversation}>("/api/connect/messenger/conversations",{method:"POST",body:JSON.stringify({memberId:member.id})});const c=r.conversation;const item={...c,lastMessage:"",updatedAt:new Date().toISOString()};setSelected(item);await load();}
+  catch(e){setError(e instanceof Error?e.message:"Could not open conversation.");}
+  finally{setBusy(false);}
+ };
+ const send=async()=>{
+  if(!selected||!draft.trim())return;
+  const body=draft.trim();setDraft("");setError("");
+  try{await connectRequest(`/api/connect/messenger/conversations/${selected.id}/messages`,{method:"POST",body:JSON.stringify({body})});const r=await connectRequest<{messages:Message[]}>(`/api/connect/messenger/conversations/${selected.id}/messages`);setMessages(r.messages||[]);void load();}
+  catch(e){setDraft(body);setError(e instanceof Error?e.message:"Message could not be sent.");}
+ };
+ const call=async(kind:"audio"|"video")=>{
+  if(!selected)return;setBusy(true);setError("");
+  try{const r=await connectRequest<{callId:string;token:string;serverUrl:string;roomName:string;kind:string}>("/api/connect/messenger/calls",{method:"POST",body:JSON.stringify({conversationId:selected.id,kind})});
+   if(!r.serverUrl)throw new Error("LiveKit is not configured. Ask the administrator to complete call setup.");
+   onStartRoom({token:r.token,serverUrl:r.serverUrl,roomName:r.roomName,role:"caller",title:`${kind==="audio"?"Audio":"Video"} call · ${selected.peerName}`,kind,callId:r.callId});
+  }catch(e){setError(e instanceof Error?e.message:"Could not start call.");}finally{setBusy(false);}
+ };
+ const accept=async()=>{
+  if(!incoming)return;setBusy(true);
+  try{const r=await connectRequest<{token:string;serverUrl:string;roomName:string;kind:"audio"|"video"}>(`/api/connect/messenger/calls/${incoming.id}/accept`,{method:"POST",body:JSON.stringify({})});
+   if(!r.serverUrl)throw new Error("LiveKit is not configured. Ask the administrator to complete call setup.");
+   onStartRoom({token:r.token,serverUrl:r.serverUrl,roomName:r.roomName,role:"member",title:`${r.kind==="audio"?"Audio":"Video"} call · ${incoming.callerName}`,kind:r.kind,callId:incoming.id});setIncoming(null);
+  }catch(e){setError(e instanceof Error?e.message:"Call could not be accepted.");setIncoming(null);}finally{setBusy(false);}
+ };
+ const decline=async()=>{if(!incoming)return;try{await connectRequest(`/api/connect/messenger/calls/${incoming.id}/decline`,{method:"POST",body:JSON.stringify({})});}catch{}setIncoming(null);};
+ const filtered=members.filter(m=>m.name.toLowerCase().includes(search.toLowerCase()));
+ return <section className="mx-auto mt-6 max-w-6xl space-y-4">
+  <header className="rounded-2xl border border-accent/25 bg-[linear-gradient(120deg,rgba(11,20,34,.98),rgba(8,13,24,.96))] p-5 text-white"><div className="flex items-center gap-2 text-accent"><MessageCircle className="h-5 w-5"/><span className="text-xs font-bold uppercase tracking-[.2em]">SuperTech Messenger</span></div><h1 className="mt-2 text-2xl font-semibold">Private conversations</h1><p className="mt-1 text-sm text-slate-300">Message members and start an instant audio or video call.</p></header>
+  {error&&<div role="alert" className="rounded-xl border border-down/25 bg-down/10 px-4 py-3 text-sm text-down">{error}</div>}
+  <div className="grid min-h-[65vh] overflow-hidden rounded-2xl border border-line/20 bg-surface/[.025] md:grid-cols-[290px_minmax(0,1fr)]">
+   <aside className="border-b border-line/15 p-3 md:border-b-0 md:border-r">
+    <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-ink-3"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a member" className="w-full rounded-xl border border-line/20 bg-canvas py-2.5 pl-9 pr-3 text-sm text-ink"/></div>
+    <h2 className="mb-2 mt-4 text-[10px] font-bold uppercase tracking-wider text-ink-3">Conversations</h2>
+    <div className="max-h-52 space-y-1 overflow-y-auto md:max-h-[32vh]">{conversations.map(c=><button key={c.id} onClick={()=>setSelected(c)} className={`flex w-full items-center gap-3 rounded-xl p-3 text-left ${selected?.id===c.id?"bg-accent/10":"hover:bg-surface/10"}`}><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/20 bg-accent/10 text-sm font-bold text-accent">{c.peerName.slice(0,1).toUpperCase()}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-ink">{c.peerName}</span><span className="block truncate text-xs text-ink-3">{c.lastMessage||"Start a conversation"}</span></span></button>)}</div>
+    <h2 className="mb-2 mt-4 text-[10px] font-bold uppercase tracking-wider text-ink-3">Members</h2>
+    <div className="max-h-56 space-y-1 overflow-y-auto md:max-h-[26vh]">{filtered.map(m=><button key={m.id} disabled={busy} onClick={()=>void openMember(m)} className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface/10 disabled:opacity-40"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface/10 text-ink-2"><UserRound className="h-4 w-4"/></span><span className="truncate text-sm text-ink">{m.name}</span></button>)}</div>
+   </aside>
+   <div className="flex min-h-[480px] flex-col">
+    {selected?<><header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/15 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/10 font-bold text-accent">{selected.peerName.slice(0,1).toUpperCase()}</span><div><h2 className="text-sm font-semibold text-ink">{selected.peerName}</h2><p className="text-[11px] text-ink-3">Private chat</p></div></div><div className="flex gap-2"><button disabled={busy} onClick={()=>void call("audio")} aria-label="Start audio call" className="rounded-xl border border-line/20 p-3 text-ink hover:border-accent/40 hover:text-accent"><Phone className="h-4 w-4"/></button><button disabled={busy} onClick={()=>void call("video")} aria-label="Start video call" className="rounded-xl bg-accent p-3 text-slate-950 hover:brightness-110"><Video className="h-4 w-4"/></button></div></header>
+     <div className="flex-1 space-y-3 overflow-y-auto bg-canvas/25 p-4">{messages.length===0?<div className="pt-16 text-center text-sm text-ink-3">Say hello to {selected.peerName}.</div>:messages.map(m=><div key={m.id} className={`flex ${m.senderId===selected.peerId?"justify-start":"justify-end"}`}><div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${m.senderId===selected.peerId?"bg-surface/10 text-ink":"bg-accent text-slate-950"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p><time className="mt-1 block text-right text-[9px] opacity-65">{new Date(m.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time></div></div>)}</div>
+     <form onSubmit={e=>{e.preventDefault();void send();}} className="flex gap-2 border-t border-line/15 p-3"><input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Write a message…" className="min-w-0 flex-1 rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/><button disabled={!draft.trim()} className="rounded-xl bg-accent px-4 text-slate-950 disabled:opacity-40" aria-label="Send message"><Send className="h-4 w-4"/></button></form>
+    </>:<div className="flex flex-1 flex-col items-center justify-center p-8 text-center"><MessageCircle className="h-12 w-12 text-accent/50"/><h2 className="mt-4 text-lg font-semibold text-ink">Your private inbox</h2><p className="mt-1 max-w-sm text-sm text-ink-3">Choose a conversation or select a member to send your first message.</p></div>}
+   </div>
+  </div>
+  {incoming&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-sm rounded-3xl border border-accent/30 bg-[#101a2b] p-6 text-center text-white shadow-2xl"><div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-accent/15 text-accent"><PhoneCall className="h-7 w-7"/></div><p className="mt-4 text-xs uppercase tracking-widest text-accent">Incoming {incoming.kind} call</p><h2 className="mt-2 text-xl font-semibold">{incoming.callerName}</h2><p className="mt-1 text-sm text-slate-300">is calling you</p><div className="mt-6 flex justify-center gap-5"><button onClick={()=>void decline()} className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white" aria-label="Decline call"><PhoneOff className="h-6 w-6"/></button><button disabled={busy} onClick={()=>void accept()} className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white disabled:opacity-40" aria-label="Accept call"><Phone className="h-6 w-6"/></button></div></div></div>}
+ </section>;
+}
