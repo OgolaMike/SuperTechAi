@@ -43,5 +43,6 @@ DERIV_GRANTS_TABLE_ID = "deriv_account_grants"
 CONNECT_POSTS_TABLE_ID = "connect_posts"
 CONNECT_COMMENTS_TABLE_ID = "connect_comments"
 CONNECT_EVENTS_TABLE_ID = "connect_events"
-CONNECT_ATTENDANCE_TABLE_ID = "connect_attendance"\nLIVEKIT_URL = ""
+CONNECT_ATTENDANCE_TABLE_ID = "connect_attendance"
+LIVEKIT_URL = ""
 # Set LIVEKIT_URL to the LiveKit Cloud or self-hosted WebSocket URL.
