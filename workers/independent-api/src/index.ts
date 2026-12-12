@@ -34,6 +34,7 @@ export interface Env {
   ACADEMY_PROGRESS_TABLE_ID?: string;
   ACADEMY_VIDEOS_TABLE_ID?: string;
   ACADEMY_VIDEO_BUCKET_ID?: string;
+  MARKETING_CAMPAIGNS_TABLE_ID?: string;
 }
 
 type AppwriteAccount = {
@@ -961,6 +962,79 @@ export default {
       } catch (error) {
         console.error("Academy request failed:", error);
         return json({ error: "academy_service_unavailable", detail: "Academy could not complete that request. Please retry." }, 503, cors);
+      }
+    }
+
+    if (url.pathname.startsWith("/api/marketing/")) {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        if (!isConfiguredAdmin(account, env)) return json({ error: "admin_required" }, 403, cors);
+        if (!env.APPWRITE_API_KEY || !env.MARKETING_CAMPAIGNS_TABLE_ID) return json({ error: "marketing_storage_not_configured" }, 503, cors);
+        const base = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MARKETING_CAMPAIGNS_TABLE_ID}/rows`;
+        const requestHeaders = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
+        if (url.pathname === "/api/marketing/campaigns" && request.method === "GET") {
+          const query = new URL(base);
+          query.searchParams.append("queries[]", JSON.stringify({ method: "orderDesc", attribute: "created_at" }));
+          query.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [50] }));
+          const response = await fetch(query, { headers: requestHeaders });
+          if (!response.ok) return json({ error: "marketing_campaigns_unavailable" }, 503, cors);
+          const result = await response.json() as { rows?: Array<Record<string, unknown>> };
+          return json({ campaigns: (result.rows || []).map(row => ({
+            id: row.$id, title: row.title, campaign_type: row.campaign_type, headline: row.headline,
+            details: row.details, event_date: row.event_date || null, event_time: row.event_time || null,
+            venue: row.venue || null, call_to_action: row.call_to_action, caption: row.caption,
+            creative_url: row.creative_url || null, status: row.status, created_at: row.created_at,
+          })) }, 200, cors);
+        }
+        if (url.pathname === "/api/marketing/campaigns" && request.method === "POST") {
+          const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+          const clean = (key: string, max: number) => typeof body?.[key] === "string" ? String(body[key]).trim().slice(0, max) : "";
+          const title = clean("title", 180), headline = clean("headline", 240), campaignType = clean("campaign_type", 40);
+          if (title.length < 2 || headline.length < 2) return json({ error: "campaign_title_and_headline_required" }, 400, cors);
+          const allowedTypes = ["product","event","offer","announcement","education","community","trade-review"];
+          if (!allowedTypes.includes(campaignType)) return json({ error: "invalid_campaign_type" }, 400, cors);
+          const rowId = crypto.randomUUID(), now = new Date().toISOString();
+          const data = {
+            user_id: account.$id, title, campaign_type: campaignType, headline,
+            details: clean("details", 5000), event_date: clean("event_date", 20) || null,
+            event_time: clean("event_time", 20) || null, venue: clean("venue", 500) || null,
+            call_to_action: clean("call_to_action", 180), caption: clean("caption", 5000),
+            creative_url: clean("creative_url", 2000) || null, status: "draft", created_at: now, updated_at: now,
+          };
+          const saved = await fetch(base, { method: "POST", headers: requestHeaders, body: JSON.stringify({ rowId, data, permissions: [] }) });
+          if (!saved.ok) return json({ error: "marketing_campaign_save_failed" }, 503, cors);
+          return json({ campaign: { id: rowId, ...data } }, 201, cors);
+        }
+        const deleteMatch = url.pathname.match(/^\\/api\\/marketing\\/campaigns\\/([a-f0-9-]{36})$/i);
+        if (deleteMatch && request.method === "DELETE") {
+          const rowUrl = `${base}/${encodeURIComponent(deleteMatch[1])}`;
+          const read = await fetch(rowUrl, { headers: requestHeaders });
+          if (read.status === 404) return json({ error: "campaign_not_found" }, 404, cors);
+          if (!read.ok) return json({ error: "campaign_read_failed" }, 503, cors);
+          const row = await read.json() as { user_id?: string };
+          if (row.user_id !== account.$id && !isConfiguredAdmin(account, env)) return json({ error: "campaign_forbidden" }, 403, cors);
+          const removed = await fetch(rowUrl, { method: "DELETE", headers: requestHeaders });
+          if (!removed.ok) return json({ error: "campaign_delete_failed" }, 503, cors);
+          return json({ deleted: true }, 200, cors);
+        }
+        if (url.pathname === "/api/marketing/generate" && request.method === "POST") {
+          const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+          const prompt = [
+            "You are the SuperTech AI marketing copywriter. Create accurate, responsible marketing copy. Never promise profits or guaranteed trading outcomes. Return ONLY valid JSON with a campaign object containing title,campaign_type,headline,details,event_date,event_time,venue,call_to_action,caption.",
+            "If auto_mode is true, create an evergreen introduction to SuperTech AI and its tools without inventing events, current offers or performance statistics.",
+            JSON.stringify(body || {}).slice(0, 5000),
+          ].join("\\n\\n");
+          const generated = await callGemini(env, [{ role: "user", content: prompt }]);
+          const raw = generated.answer.replace(/^\\s*```(?:json)?/i, "").replace(/```\\s*$/, "").trim();
+          const parsed = JSON.parse(raw) as { campaign?: Record<string, unknown> };
+          if (!parsed.campaign || typeof parsed.campaign.headline !== "string") return json({ error: "marketing_ai_invalid_response" }, 502, cors);
+          return json({ campaign: parsed.campaign, model: generated.model }, 200, cors);
+        }
+        return json({ error: "marketing_route_not_found" }, 404, cors);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "marketing_service_unavailable";
+        return json({ error: detail === "personal_ai_not_configured" ? "gemini_not_configured" : "marketing_service_unavailable" }, 503, cors);
       }
     }
 
