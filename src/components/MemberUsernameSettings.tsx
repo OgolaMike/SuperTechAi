@@ -15,7 +15,7 @@ export function MemberUsernameSettings() {
   const save=async()=>{
     if(!valid){setError("Use 3–20 characters: lowercase letters, numbers or underscores. Start and end with a letter or number.");return;}
     setSaving(true);setError("");setNotice("");
-    try{const result=await updateIndependentUsername(normalized);setUsername(result.username);setSaved(result.username);setNotice("Your username is saved and reserved.");}
+    try{const result=await updateIndependentUsername(normalized);setUsername(result.username);setSaved(result.username);setNotice("Your username is saved and reserved.");window.dispatchEvent(new Event("supertech:profile-updated"));}
     catch(e){const message=e instanceof Error?e.message:"Could not save username.";setError(message==="username_taken"?"That username is already taken. Please choose another.":message==="username_invalid"?"That username format is not allowed.":message);}
     finally{setSaving(false);}
   };
