@@ -12,7 +12,8 @@ type LKRoom = {
 };
 type Post = { id: string; authorName: string; body: string; category: string; createdAt: string; commentsCount: number };
 type ClassItem = { id: string; title: string; description: string; startsAt: string; durationMinutes: number; hostName: string; status: string };
-type CommentItem = { id: string; authorName: string; body: string; createdAt: string };\ntype RoomChatMessage = { id: string; author: string; body: string; at: string };
+type CommentItem = { id: string; authorName: string; body: string; createdAt: string };
+type RoomChatMessage = { id: string; author: string; body: string; at: string };
 
 const dateLabel = (value: string) => new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
@@ -159,7 +160,9 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
   const [camera,setCamera]=useState(true);
   const [mic,setMic]=useState(true);
   const [sharing,setSharing]=useState(false);
-  const [participants,setParticipants]=useState(1);\n  const [chat,setChat]=useState<RoomChatMessage[]>([]);\n  const [chatDraft,setChatDraft]=useState("");
+  const [participants,setParticipants]=useState(1);
+  const [chat,setChat]=useState<RoomChatMessage[]>([]);
+  const [chatDraft,setChatDraft]=useState("");
   const roomRef=useRef<LKRoom|null>(null);
   const localRef=useRef<HTMLDivElement>(null);
   const remoteRef=useRef<HTMLDivElement>(null);
@@ -174,7 +177,8 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
       lk.on(RoomEvent.ConnectionStateChanged,state=>mounted&&setStatus(state==="connected"?"Connected · Live session":String(state)));
       lk.on(RoomEvent.ParticipantConnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
       lk.on(RoomEvent.ParticipantDisconnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
-      lk.on(RoomEvent.TrackSubscribed,(value)=>{if(!mounted)return;const track=value as LKTrack;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});\n      lk.on(RoomEvent.DataReceived,(payload,participant)=>{if(!mounted)return;try{const parsed=JSON.parse(new TextDecoder().decode(payload as Uint8Array)) as {body?:string;at?:string};if(typeof parsed.body==="string"&&parsed.body.trim())setChat(current=>[...current,{id:crypto.randomUUID(),author:(participant as {name?:string;identity?:string}|undefined)?.name||"Member",body:parsed.body.slice(0,600),at:parsed.at||new Date().toISOString()}].slice(-80));}catch{/* Ignore non-chat room data packets. */}});
+      lk.on(RoomEvent.TrackSubscribed,(value)=>{if(!mounted)return;const track=value as LKTrack;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});
+      lk.on(RoomEvent.DataReceived,(payload,participant)=>{if(!mounted)return;try{const parsed=JSON.parse(new TextDecoder().decode(payload as Uint8Array)) as {body?:string;at?:string};if(typeof parsed.body==="string"&&parsed.body.trim())setChat(current=>[...current,{id:crypto.randomUUID(),author:(participant as {name?:string;identity?:string}|undefined)?.name||"Member",body:parsed.body.slice(0,600),at:parsed.at||new Date().toISOString()}].slice(-80));}catch{/* Ignore non-chat room data packets. */}});
       lk.on(RoomEvent.TrackUnsubscribed,value=>(value as LKTrack).detach().forEach(el=>el.remove()));
       try{
         await lk.connect(room.serverUrl,room.token);
@@ -185,7 +189,8 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
     }).catch(()=>setStatus("Live video module could not load."));
     return()=>{mounted=false;void roomRef.current?.disconnect();roomRef.current=null;};
   },[room]);
-  const sendRoomMessage=async()=>{const body=chatDraft.trim();if(!body||body.length>600||!roomRef.current)return;const at=new Date().toISOString();try{await roomRef.current.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({body,at})),{reliable:true,topic:"supertech-connect-chat"});setChat(current=>[...current,{id:crypto.randomUUID(),author:"You",body,at}].slice(-80));setChatDraft("");}catch{setStatus("Could not send your message. Please retry.");}};\n  const toggleMic=async()=>{const next=!mic;setMic(next);await roomRef.current?.localParticipant.setMicrophoneEnabled(next).catch(()=>setMic(mic));};
+  const sendRoomMessage=async()=>{const body=chatDraft.trim();if(!body||body.length>600||!roomRef.current)return;const at=new Date().toISOString();try{await roomRef.current.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({body,at})),{reliable:true,topic:"supertech-connect-chat"});setChat(current=>[...current,{id:crypto.randomUUID(),author:"You",body,at}].slice(-80));setChatDraft("");}catch{setStatus("Could not send your message. Please retry.");}};
+  const toggleMic=async()=>{const next=!mic;setMic(next);await roomRef.current?.localParticipant.setMicrophoneEnabled(next).catch(()=>setMic(mic));};
   const toggleCamera=async()=>{const next=!camera;setCamera(next);await roomRef.current?.localParticipant.setCameraEnabled(next).catch(()=>setCamera(camera));};
   const toggleShare=async()=>{const next=!sharing;setSharing(next);await roomRef.current?.localParticipant.setScreenShareEnabled(next).catch(()=>setSharing(sharing));};
   return <main className="mx-auto mt-7 max-w-6xl space-y-4"><header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-surface/[.04] p-4"><div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-accent"><Radio className="h-3.5 w-3.5"/> SuperTech Live</div><h1 className="mt-1 text-lg font-semibold text-ink">{room.title}</h1><p className="mt-1 text-xs text-ink-3">{status} · {participants} participant(s)</p></div><button onClick={onLeave} className="inline-flex items-center gap-2 rounded-xl border border-down/30 px-4 py-2.5 text-xs font-bold text-down"><X className="h-4 w-4"/>Leave room</button></header>
