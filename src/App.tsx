@@ -321,7 +321,7 @@ function App() {
         {view === 'network' && <AppwriteNetworkPanel />}
         {view === 'referrals' && <AccountHub />}
         {view === 'earnings' && <IndependentFinancePanel />}
-        {view === 'finance' && isAdmin && <CompanyBusinessStatusPanel />}
+        {view === 'finance' && isAdmin && <><CompanyBusinessStatusPanel /><IndependentFinancePanel /></>}
         {view === 'admin' && isAdmin && <><AppwriteMembershipAdmin /><CompanyPaymentAddressSettings /></>}
         {view === 'marketing' && isAdmin && <MarketingStudio />}
         {view === 'governance' && isAdmin && <GovernancePanel />}
