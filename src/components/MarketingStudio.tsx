@@ -80,7 +80,7 @@ export function MarketingStudio() {
     setLoading(true); setError('');
     try {
       const result = await getMarketingCampaigns();
-      setItems(result.campaigns.map(item => ({ id:item.id, title:item.title, campaign_type:item.campaignType, headline:item.headline, details:item.details, event_date:null, event_time:null, venue:null, call_to_action:item.callToAction, caption:item.caption, creative_url:item.creativeUrl || null, status:item.status, created_at:item.createdAt })));
+      setItems(result.campaigns.map(item => ({ id:item.id, title:item.title, campaign_type:item.campaignType, headline:item.headline, details:item.details, event_date:item.eventDate || null, event_time:item.eventTime || null, venue:item.venue || null, call_to_action:item.callToAction, caption:item.caption, creative_url:item.creativeUrl || null, status:item.status, created_at:item.createdAt })));
     } catch (e) { setError(e instanceof Error ? e.message : 'Campaigns could not be loaded from Appwrite.'); }
     finally { setLoading(false); }
   }
@@ -130,7 +130,7 @@ export function MarketingStudio() {
       const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
       const url=URL.createObjectURL(blob); const a=document.createElement('a');
       a.href=url; a.download=baseName+'-'+format+'.svg'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      setNotice('Vector flyer downloaded. Generate AI artwork to create a finished PNG campaign image.'); return;
+      setNotice('Vector flyer downloaded. Download the premium branded vector flyer as SVG or PDF.'); return;
     }
     try {
       const image = new Image(); image.crossOrigin = 'anonymous';
@@ -159,7 +159,7 @@ export function MarketingStudio() {
       ctx.fillStyle='#fff';ctx.font='24px Arial';ctx.fillText('Hide the complexity. Deliver the intelligence.',margin,height-86);
       const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('PNG export failed.')),'image/png'));
       const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=baseName+'-'+format+'.png';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-      setNotice('Finished AI-designed flyer downloaded as a high-resolution PNG.');
+      setNotice('Finished branded flyer downloaded as a high-resolution PNG.');
     } catch(error) { setError(error instanceof Error?error.message:'Could not export the AI flyer.'); }
   }
   function printPdf() {
@@ -182,9 +182,9 @@ export function MarketingStudio() {
       <div className="rounded-2xl border border-line/15 bg-surface/[0.04] p-5">
         <div className="mb-5 flex items-center gap-2"><Sparkles className="h-5 w-5 text-accent"/><h3 className="font-semibold text-ink">Campaign assistant</h3></div>
         <div className="mb-5 rounded-xl border border-accent/25 bg-accent/[0.06] p-4">
-          <p className="font-semibold text-ink">Create a flyer automatically</p>
-          <p className="mt-1 text-sm text-ink-2">No brief or manual details needed. AI checks published announcements, Academy lessons and published trade reviews, then creates the strongest current campaign.</p>
-          <button onClick={()=>void generateWithAI(true)} disabled={generating} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-canvas disabled:opacity-60"><Sparkles className="h-4 w-4"/>{generating?'Creating flyer…':'Create flyer automatically'}</button>
+          <p className="font-semibold text-ink">Create a campaign from a template</p>
+          <p className="mt-1 text-sm text-ink-2">Start with an approved SuperTech AI campaign template. Review and confirm every date, price and claim before sharing.</p>
+          <button onClick={()=>void generateWithAI(true)} disabled={generating} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-canvas disabled:opacity-60"><Sparkles className="h-4 w-4"/>{generating?'Creating flyer…':'Build campaign draft'}</button>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm text-ink-2 sm:col-span-2">Campaign name<input value={form.title} onChange={e=>update('title',e.target.value)} placeholder="e.g. November member webinar" className="mt-1 w-full rounded-xl border border-line/20 bg-canvas px-3 py-2.5 text-ink"/></label>
@@ -195,7 +195,7 @@ export function MarketingStudio() {
           <label className="text-sm text-ink-2 sm:col-span-2">Call to action<input value={form.call_to_action} onChange={e=>update('call_to_action',e.target.value)} placeholder="Register now / Discover more / Join us" className="mt-1 w-full rounded-xl border border-line/20 bg-canvas px-3 py-2.5 text-ink"/></label>
         </div>
         <div className="mt-5 flex flex-wrap gap-3">
-          <button onClick={()=>void generateWithAI(false)} disabled={generating} className="inline-flex items-center gap-2 rounded-xl border border-accent/30 px-4 py-2.5 text-sm font-semibold text-accent disabled:opacity-60"><Sparkles className="h-4 w-4"/>{generating?'Writing…':'Create with AI'}</button>
+          <button onClick={()=>void generateWithAI(false)} disabled={generating} className="inline-flex items-center gap-2 rounded-xl border border-accent/30 px-4 py-2.5 text-sm font-semibold text-accent disabled:opacity-60"><Sparkles className="h-4 w-4"/>{generating?'Writing…':'Build campaign copy'}</button>
           <button onClick={()=>{setAiCaption('');setForm(autoWrite(form));}} className="inline-flex items-center gap-2 rounded-xl border border-line/20 px-4 py-2.5 text-sm font-medium text-ink"><Sparkles className="h-4 w-4"/>Use quick template</button>
           <button onClick={()=>void save()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-line/20 px-4 py-2.5 text-sm font-medium text-ink"><Plus className="h-4 w-4"/>{saving?'Saving…':'Save draft'}</button>
           <button onClick={()=>void copy(caption)} className="inline-flex items-center gap-2 rounded-xl border border-line/20 px-4 py-2.5 text-sm text-ink"><Copy className="h-4 w-4"/>Copy text</button>
@@ -207,13 +207,13 @@ export function MarketingStudio() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold text-ink">Finished flyer preview</h3><select value={format} onChange={e=>setFormat(e.target.value as typeof format)} className="rounded-lg border border-line/20 bg-canvas px-3 py-2 text-sm text-ink"><option value="portrait">Portrait flyer</option><option value="square">Square post</option><option value="story">Story / status</option></select></div>
         <div className="mx-auto max-h-[680px] overflow-auto rounded-xl bg-[#070b13] shadow-2xl" style={{maxWidth:format==='square'?'420px':'360px'}}>
           {creativeUrl ? <div className="relative flex flex-col justify-between overflow-hidden p-7 text-white" style={{aspectRatio:format==='square'?'1 / 1':format==='story'?'9 / 16':'4 / 5',minHeight:format==='story'?'620px':'480px'}}>
-            <img src={creativeUrl} alt="AI-generated SuperTech AI campaign artwork" className="absolute inset-0 h-full w-full object-cover"/><div className="absolute inset-0 bg-gradient-to-b from-[#030812]/75 via-[#030812]/20 to-[#030812]/85"/>
+            <img src={creativeUrl} alt="SuperTech AI campaign artwork" className="absolute inset-0 h-full w-full object-cover"/><div className="absolute inset-0 bg-gradient-to-b from-[#030812]/75 via-[#030812]/20 to-[#030812]/85"/>
             <div className="relative"><div className="flex items-center gap-3"><img src="/icon.svg" alt="SuperTech AI logo" className="h-12 w-12 object-contain"/><p className="text-xl font-bold tracking-[0.25em]">SUPERTECH AI</p></div><p className="mt-2 text-[10px] font-semibold tracking-[0.28em] text-[#e4b95d]">TRADING INTELLIGENCE</p><h4 className="mt-12 text-3xl font-bold leading-tight sm:text-4xl">{form.headline || 'Hide the complexity. Deliver the intelligence.'}</h4><p className="mt-5 text-sm leading-relaxed text-slate-200">{campaignDetails(form)}</p>{form.campaign_type==='offer'&&<p className="mt-4 text-sm font-bold text-[#ffe19a]">$300 promotional offer · Standard $500</p>}{(form.event_date||form.event_time||form.venue)&&<p className="mt-5 text-xs font-semibold text-[#e4b95d]">{[form.event_date,form.event_time,form.venue].filter(Boolean).join(' • ')}</p>}</div>
             <div className="relative"><div className="rounded-xl bg-gradient-to-r from-[#19c7ff] to-[#d7ad54] px-4 py-4 text-center text-sm font-extrabold uppercase tracking-wide text-[#07111c]">{form.call_to_action || 'Discover SuperTech AI'}</div><p className="mt-4 text-[10px] text-white">Hide the complexity. Deliver the intelligence.</p><p className="mt-1 text-[9px] text-slate-300">Trading involves risk. No profits are guaranteed.</p></div>
           </div> : <div dangerouslySetInnerHTML={{__html:svg}} />}
         </div>
-        <div className="mt-4 flex flex-wrap gap-3"><button onClick={()=>void generateArtwork()} disabled={generating} className="inline-flex items-center gap-2 rounded-xl border border-accent/30 px-4 py-2.5 text-sm font-semibold text-accent disabled:opacity-60"><Sparkles className="h-4 w-4"/>{generating?'Creating artwork…':creativeUrl?'Regenerate AI artwork':'Generate AI artwork'}</button><button onClick={()=>void download()} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-canvas"><Download className="h-4 w-4"/>Download PNG</button><button onClick={printPdf} className="inline-flex items-center gap-2 rounded-xl border border-line/20 px-4 py-2.5 text-sm text-ink"><Printer className="h-4 w-4"/>Save as PDF</button></div>
-        <p className="mt-3 text-xs leading-5 text-ink-2">AI creates the original visual artwork; SuperTech AI places the real campaign wording over it so headlines, dates and calls to action remain accurate. Check details before publishing.</p>
+        <div className="mt-4 flex flex-wrap gap-3"><button onClick={()=>void generateArtwork()} disabled={generating} className="inline-flex items-center gap-2 rounded-xl border border-accent/30 px-4 py-2.5 text-sm font-semibold text-accent disabled:opacity-60"><Sparkles className="h-4 w-4"/>{generating?'Creating artwork…':creativeUrl?'Rebuild branded artwork':'Create branded artwork'}</button><button onClick={()=>void download()} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-canvas"><Download className="h-4 w-4"/>Download PNG</button><button onClick={printPdf} className="inline-flex items-center gap-2 rounded-xl border border-line/20 px-4 py-2.5 text-sm text-ink"><Printer className="h-4 w-4"/>Save as PDF</button></div>
+        <p className="mt-3 text-xs leading-5 text-ink-2">The studio creates original branded vector artwork and overlays your campaign wording. Check all details before publishing.</p>
       </div>
     </div>
     <div className="rounded-2xl border border-line/15 bg-surface/[0.04] p-5"><h3 className="mb-4 font-semibold text-ink">Saved campaigns</h3>{loading?<p className="text-sm text-ink-2">Loading campaigns…</p>:items.length===0?<p className="text-sm text-ink-2">No campaign drafts yet.</p>:<div className="space-y-3">{items.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/10 p-3">{item.creative_url&&<img src={item.creative_url} alt="Saved campaign artwork" className="h-14 w-14 rounded-lg object-cover"/>}<div className="min-w-0 flex-1"><p className="font-medium text-ink">{item.title}</p><p className="text-xs text-ink-2">{item.campaign_type} · {formatLocalDateTime(item.created_at)}</p></div><div className="flex gap-2">{item.creative_url&&<button onClick={()=>{setForm({title:item.title,campaign_type:item.campaign_type,headline:item.headline,details:item.details,event_date:item.event_date||'',event_time:item.event_time||'',venue:item.venue||'',call_to_action:item.call_to_action});setAiCaption(item.caption);setCreativeUrl(item.creative_url||'');setNotice('Saved campaign loaded into the studio.');}} className="rounded-lg border border-accent/30 px-3 py-2 text-xs text-accent">Open</button>}<button onClick={()=>void copy(item.caption)} aria-label="Copy campaign copy" className="rounded-lg border border-line/20 p-2 text-ink-2"><Copy className="h-4 w-4"/></button><button onClick={()=>void remove(item.id)} aria-label="Delete campaign" className="rounded-lg border border-line/20 p-2 text-rose-400"><Trash2 className="h-4 w-4"/></button></div></div>)}</div>}</div>
