@@ -135,7 +135,7 @@ export async function handleConnectRequest(
       if (Date.now() < starts - 30 * 60_000 || Date.now() > ends + 30 * 60_000) return json({ error: "class_room_not_open", detail: "The classroom opens 30 minutes before the scheduled start." }, 409, cors);
       const host = event.host_id === account.$id || admin;
       const room = String(event.room_name || "");
-      const token = await liveKitToken(env, room, account.$id, safeText(account.name, 80) || "Member", host);
+      const token = await liveKitToken(env, room, account.$id, safeText(account.name, 80) || "Member", true);
       await createRow(env, tables.attendance!, { event_id: joinMatch[1], user_id: account.$id, joined_at: now });
       return json({ token, serverUrl: env.LIVEKIT_URL || "", roomName: room, role: host ? "host" : "participant" }, 200, cors);
     }
