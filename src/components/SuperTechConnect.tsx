@@ -179,10 +179,8 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
       lk.on(RoomEvent.TrackUnsubscribed,value=>(value as LKTrack).detach().forEach(el=>el.remove()));
       try{
         await lk.connect(room.serverUrl,room.token);
-        if(room.role==="host"){
-          const tracks=await createLocalTracks({audio:true,video:true});
-          for(const track of tracks){await lk.localParticipant.publishTrack(track);const el=track.attach();el.className="h-full w-full rounded-xl object-cover";localRef.current?.appendChild(el);}
-        }
+        const tracks=await createLocalTracks({audio:true,video:true});
+        for(const track of tracks){await lk.localParticipant.publishTrack(track);const el=track.attach();el.className="h-full w-full rounded-xl object-cover";localRef.current?.appendChild(el);}
         if(mounted)setStatus("Connected · Live session");
       }catch(e){if(mounted)setStatus(e instanceof Error?e.message:"Unable to connect to live room.");}
     }).catch(()=>setStatus("Live video module could not load."));
