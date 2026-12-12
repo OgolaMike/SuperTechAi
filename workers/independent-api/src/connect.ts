@@ -14,7 +14,7 @@ async function listRows(env: Env, table: string, queries: Array<Record<string, u
   const payload = await response.json() as { rows?: Row[] };
   return payload.rows || [];
 }
-async function createRow(env: Env, table: string, data: Record<string, unknown>): Promise<Row> {
+async function getRow(env: Env, table: string, id: string): Promise<Row | null> {\n  const response = await fetch(endpoint(env, table) + "/" + encodeURIComponent(id), { headers: headers(env), cache: "no-store" });\n  if (response.status === 404) return null;\n  if (!response.ok) throw new Error("connect_storage_read_failed");\n  return await response.json() as Row;\n}\nasync function createRow(env: Env, table: string, data: Record<string, unknown>): Promise<Row> {
   const response = await fetch(endpoint(env, table), {
     method: "POST", headers: headers(env),
     body: JSON.stringify({ rowId: crypto.randomUUID(), data, permissions: [] }),
@@ -94,7 +94,7 @@ export async function handleConnectRequest(
       return json({ comments: rows.map((row) => ({ id: row.$id, authorName: row.author_name, body: row.body, createdAt: row.created_at })) }, 200, cors);
     }
     if (commentsMatch && request.method === "POST") {
-      const post = (await listRows(env, tables.posts!, [{ method: "equal", attribute: "$id", values: [commentsMatch[1]] }, { method: "limit", values: [1] }]))[0];
+      const post = await getRow(env, tables.posts!, commentsMatch[1]);
       if (!post) return json({ error: "post_not_found" }, 404, cors);
       const body = await request.json().catch(() => null) as Record<string, unknown> | null;
       const message = safeText(body?.body, 900);
@@ -104,7 +104,7 @@ export async function handleConnectRequest(
     }
     if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
       const rows = await listRows(env, tables.events!, [{ method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
-      return json({ classes: rows.filter((row) => row.status !== "cancelled").map((row) => ({
+      const selectedType = path.endsWith("/meetings") ? "meeting" : "class";\n      return json({ [selectedType === "meeting" ? "meetings" : "classes"]: rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map((row) => ({
         id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
         durationMinutes: Number(row.duration_minutes) || 60, hostName: row.host_name, status: row.status,
         roomName: row.room_name, type: row.event_type,
@@ -128,7 +128,7 @@ export async function handleConnectRequest(
     }
     const joinMatch = path.match(/^\/api\/connect\/classes\/([A-Za-z0-9_-]{1,36})\/join$/);
     if (joinMatch && request.method === "POST") {
-      const event = (await listRows(env, tables.events!, [{ method: "equal", attribute: "$id", values: [joinMatch[1]] }, { method: "limit", values: [1] }]))[0];
+      const event = await getRow(env, tables.events!, joinMatch[1]);
       if (!event || event.status === "cancelled") return json({ error: "class_not_available" }, 404, cors);
       const starts = Date.parse(String(event.starts_at));
       const ends = starts + Math.max(15, Number(event.duration_minutes) || 60) * 60_000;
