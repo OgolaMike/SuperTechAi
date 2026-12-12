@@ -1,4 +1,5 @@
 import type { Env } from "./index";
+import { getMemberUsername } from "./member-username";
 
 type Account = { $id: string; name?: string; email: string };
 type Row = Record<string, unknown> & { $id: string };
@@ -44,11 +45,11 @@ function b64url(value: Uint8Array | string): string {
   const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-async function token(env: Env, room: string, account: Account): Promise<string> {
+async function token(env: Env, room: string, account: Account, username: string): Promise<string> {
   if (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) throw new Error("live_video_provider_not_configured");
   const now = Math.floor(Date.now() / 1000);
   const head = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const body = b64url(JSON.stringify({ iss: env.LIVEKIT_API_KEY, sub: account.$id, name: text(account.name, 80) || "Member", nbf: now - 5, iat: now, exp: now + 3600, video: { roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: true } }));
+  const body = b64url(JSON.stringify({ iss: env.LIVEKIT_API_KEY, sub: account.$id, name: username, nbf: now - 5, iat: now, exp: now + 3600, video: { roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: true } }));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(head + "." + body)));
   return head + "." + body + "." + b64url(sig);
@@ -62,7 +63,9 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
   try {
     if (path === "/api/connect/messenger/members" && request.method === "GET") {
       const rows = await list(env, tables.profiles, [{ method: "equal", attribute: "onboarding_status", values: ["approved"] }, { method: "limit", values: [100] }]);
-      return json({ members: rows.filter(row => row.user_id !== account.$id && typeof row.user_id === "string").map(row => ({ id: String(row.user_id), name: text(row.display_name, 80) || "SuperTech member" })) }, 200, cors);
+      const approved = rows.filter(row => row.user_id !== account.$id && typeof row.user_id === "string");
+      const members = await Promise.all(approved.map(async row => ({ id: String(row.user_id), name: await getMemberUsername(env, String(row.user_id)) })));
+      return json({ members: members.filter(member => member.name) }, 200, cors);
     }
     if (path === "/api/connect/messenger/conversations" && request.method === "GET") {
       const [one, two] = await Promise.all([
@@ -70,7 +73,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
         list(env, tables.conversations, [{ method: "equal", attribute: "member_two_id", values: [account.$id] }, { method: "limit", values: [100] }]),
       ]);
       const rows = [...new Map([...one, ...two].map(row => [row.$id, row])).values()].sort((a,b) => String(b.updated_at).localeCompare(String(a.updated_at)));
-      return json({ conversations: rows.map(row => ({ id: row.$id, peerId: row.member_one_id === account.$id ? row.member_two_id : row.member_one_id, peerName: row.member_one_id === account.$id ? row.member_two_name : row.member_one_name, lastMessage: row.last_message || "", updatedAt: row.updated_at })) }, 200, cors);
+      return json({ conversations: rows.map(row => ({ id: row.$id, peerId: row.member_one_id === account.$id ? row.member_two_id : row.member_one_id, peerName: await getMemberUsername(env, String(row.member_one_id === account.$id ? row.member_two_id : row.member_one_id)), lastMessage: row.last_message || "", updatedAt: row.updated_at })) }, 200, cors);
     }
     if (path === "/api/connect/messenger/conversations" && request.method === "POST") {
       const body = await request.json().catch(() => null) as Record<string, unknown> | null;
@@ -78,11 +81,14 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       if (!peerId || peerId === account.$id) return json({ error: "valid_member_required" }, 400, cors);
       const profile = await get(env, tables.profiles, peerId);
       if (!profile || profile.user_id !== peerId || profile.onboarding_status !== "approved") return json({ error: "approved_member_not_found" }, 404, cors);
+      const peerUsername = await getMemberUsername(env, peerId);
+      const ownUsername = await getMemberUsername(env, account.$id);
+      if (!peerUsername || !ownUsername) return json({ error: "username_required" }, 409, cors);
       const [first, second] = [account.$id, peerId].sort();
       const id = await conversationId(first, second);
       let row = await get(env, tables.conversations, id);
-      if (!row) row = await create(env, tables.conversations, { member_one_id: first, member_two_id: second, member_one_name: first === account.$id ? (text(account.name,80)||"Member") : (text(profile.display_name,80)||"Member"), member_two_name: second === account.$id ? (text(account.name,80)||"Member") : (text(profile.display_name,80)||"Member"), last_message: "", created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, id);
-      return json({ conversation: { id: row.$id, peerId, peerName: text(profile.display_name,80)||"SuperTech member" } }, 200, cors);
+      if (!row) row = await create(env, tables.conversations, { member_one_id: first, member_two_id: second, member_one_name: first === account.$id ? ownUsername : peerUsername, member_two_name: second === account.$id ? ownUsername : peerUsername, last_message: "", created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, id);
+      return json({ conversation: { id: row.$id, peerId, peerName: peerUsername } }, 200, cors);
     }
     const messagesMatch = path.match(/^\/api\/connect\/messenger\/conversations\/([A-Za-z0-9_-]{1,36})\/messages$/);
     if (messagesMatch) {
@@ -109,16 +115,18 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const conversation = await get(env, tables.conversations, conversationIdValue);
       if (!conversation || (conversation.member_one_id !== account.$id && conversation.member_two_id !== account.$id)) return json({ error: "conversation_not_found" }, 404, cors);
       const peerId = conversation.member_one_id === account.$id ? String(conversation.member_two_id) : String(conversation.member_one_id);
+      const username = await getMemberUsername(env, account.$id);
+      if (!username) return json({ error: "username_required" }, 409, cors);
       if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) return json({ error: "live_video_provider_not_configured" }, 503, cors);
       const callId = crypto.randomUUID().replace(/-/g, "");
       const room = "stc-call-" + callId.slice(0, 20);
       const now = new Date().toISOString();
-      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: text(account.name,80)||"SuperTech member", call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+45_000).toISOString(), accepted_at: "", ended_at: "" }, callId);
-      return json({ callId: call.$id, token: await token(env, room, account), serverUrl: env.LIVEKIT_URL || "", roomName: room, kind, status: call.status }, 201, cors);
+      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: username, call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+45_000).toISOString(), accepted_at: "", ended_at: "" }, callId);
+      return json({ callId: call.$id, token: await token(env, room, account, username), serverUrl: env.LIVEKIT_URL || "", roomName: room, kind, status: call.status }, 201, cors);
     }
     if (path === "/api/connect/messenger/calls/incoming" && request.method === "GET") {
       const rows = await list(env, tables.calls, [{ method: "equal", attribute: "callee_id", values: [account.$id] }, { method: "equal", attribute: "status", values: ["ringing"] }, { method: "limit", values: [20] }]);
-      return json({ calls: rows.filter(row => Date.parse(String(row.expires_at)) > Date.now()).map(row => ({ id: row.$id, conversationId: row.conversation_id, callerId: row.caller_id, callerName: row.caller_name || "SuperTech member", kind: row.call_type, roomName: row.room_name })) }, 200, cors);
+      return json({ calls: rows.filter(row => Date.parse(String(row.expires_at)) > Date.now()).map(row => ({ id: row.$id, conversationId: row.conversation_id, callerId: row.caller_id, callerName: await getMemberUsername(env, String(row.caller_id || "")), kind: row.call_type, roomName: row.room_name })) }, 200, cors);
     }
     const callMatch = path.match(/^\/api\/connect\/messenger\/calls\/([A-Za-z0-9_-]{1,36})\/(accept|decline|end)$/);
     if (callMatch && request.method === "POST") {
@@ -128,7 +136,9 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       if (action === "accept") {
         if (call.callee_id !== account.$id || call.status !== "ringing" || Date.parse(String(call.expires_at)) <= Date.now()) return json({ error: "call_no_longer_available" }, 409, cors);
         await patch(env, tables.calls, call.$id, { status: "accepted", accepted_at: new Date().toISOString() });
-        return json({ token: await token(env, String(call.room_name), account), serverUrl: env.LIVEKIT_URL || "", roomName: call.room_name, kind: call.call_type }, 200, cors);
+        const username = await getMemberUsername(env, account.$id);
+        if (!username) return json({ error: "username_required" }, 409, cors);
+        return json({ token: await token(env, String(call.room_name), account, username), serverUrl: env.LIVEKIT_URL || "", roomName: call.room_name, kind: call.call_type }, 200, cors);
       }
       if (action === "decline" && call.callee_id === account.$id && call.status === "ringing") await patch(env, tables.calls, call.$id, { status: "declined", ended_at: new Date().toISOString() });
       else if (action === "end") await patch(env, tables.calls, call.$id, { status: "ended", ended_at: new Date().toISOString() });
