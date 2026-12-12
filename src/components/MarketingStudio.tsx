@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatLocalDateTime } from '@/lib/localTime';
 import { CalendarDays, Copy, Download, Plus, Printer, Sparkles, Trash2 } from 'lucide-react';
-import { createMarketingCampaign, deleteMarketingCampaign, getMarketingCampaigns } from '@/lib/independentApi';
+import { askIndependentPersonalAI, createMarketingCampaign, deleteMarketingCampaign, getMarketingCampaigns } from '@/lib/independentApi';
 
 type Campaign = {
   id: string; title: string; campaign_type: string; headline: string; details: string;
@@ -88,12 +88,43 @@ export function MarketingStudio() {
 
   async function generateWithAI(_automatic = false) {
     setGenerating(true); setError(''); setNotice('');
-    const next = autoWrite(form);
-    setForm(next);
-    setAiCaption(makeCopy(next));
-    setCreativeUrl('');
-    setNotice('Campaign copy prepared using the approved SuperTech AI templates. Review all claims and event details before publishing.');
-    setGenerating(false);
+    const base = autoWrite(form);
+    try {
+      const result = await askIndependentPersonalAI({
+        question: [
+          'Create polished, accurate SuperTech AI marketing campaign copy.',
+          'Return JSON only with keys: title, headline, details, call_to_action, caption.',
+          'Do not invent product features, dates, venues, testimonials, returns, guarantees, or prices.',
+          'If this is a membership offer, use only the supplied offer details: $300 package and $500 automation package.',
+          'Campaign type: ' + base.campaign_type,
+          'User brief: ' + JSON.stringify(base),
+          'Brand: SUPERTECH AI. Slogan: Be part of the AI revolution.',
+        ].join('\\n'),
+        goal: 'Create accurate, compliant SuperTech AI marketing material. Never promise trading profits.',
+        assets: [], signalsCount: 0, signalContext: [], history: [],
+      });
+      const raw = result.answer.trim();
+      const match = raw.match(/\\{[\\s\\S]*\\}/);
+      let generated: Partial<FormState> = {};
+      if (match) {
+        try {
+          const parsed = JSON.parse(match[0]) as Record<string, unknown>;
+          generated = {
+            title: typeof parsed.title === 'string' ? parsed.title : base.title,
+            headline: typeof parsed.headline === 'string' ? parsed.headline : base.headline,
+            details: typeof parsed.details === 'string' ? parsed.details : base.details,
+            call_to_action: typeof parsed.call_to_action === 'string' ? parsed.call_to_action : base.call_to_action,
+          };
+        } catch { /* Keep the verified template values if the model response is not valid JSON. */ }
+      }
+      const completed = { ...base, ...generated };
+      setForm(completed);
+      setAiCaption(typeof generated.caption === 'string' ? generated.caption : makeCopy(completed));
+      setCreativeUrl('');
+      setNotice('AI campaign copy generated with the Appwrite-connected Gemini service. Review every claim and event detail before sharing.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'AI campaign generation is unavailable. You can still use the approved templates.');
+    } finally { setGenerating(false); }
   }
 
   async function generateArtwork() {
