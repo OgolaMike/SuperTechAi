@@ -1,5 +1,6 @@
 import type { Env } from "./index";
 import { handleConnectMessengerRequest } from "./connect-messenger";
+import { getMemberUsername } from "./member-username";
 
 type Account = { $id: string; name?: string; email: string };
 type Row = Record<string, unknown> & { $id: string };
@@ -70,6 +71,8 @@ export async function handleConnectRequest(
     events: env.CONNECT_EVENTS_TABLE_ID, attendance: env.CONNECT_ATTENDANCE_TABLE_ID,
   };
   if (!path.startsWith("/api/connect/")) return null;
+  const memberUsername = await getMemberUsername(env, account.$id);
+  if (!memberUsername) return json({ error: "username_required" }, 409, cors);
   if (!env.APPWRITE_API_KEY || Object.values(tables).some((value) => !value)) {
     return json({ error: "connect_backend_not_configured", detail: "SuperTech Connect storage is not provisioned yet." }, 503, cors);
   }
@@ -78,7 +81,7 @@ export async function handleConnectRequest(
     if (path === "/api/connect/posts" && request.method === "GET") {
       const rows = await listRows(env, tables.posts!, [{ method: "orderDesc", attribute: "created_at" }, { method: "limit", values: [50] }]);
       return json({ posts: rows.map((row) => ({
-        id: row.$id, authorId: row.author_id, authorName: row.author_name, body: row.body,
+        id: row.$id, authorId: row.author_id, authorName: await getMemberUsername(env, String(row.author_id || "")) || "Member", body: row.body,
         category: row.category, createdAt: row.created_at, commentsCount: Number(row.comments_count) || 0,
       })) }, 200, cors);
     }
@@ -88,7 +91,7 @@ export async function handleConnectRequest(
       const category = safeText(body?.category, 32) || "Experience";
       if (message.length < 3 || !["Experience", "Question", "Lesson", "Milestone"].includes(category)) return json({ error: "valid_post_required" }, 400, cors);
       const row = await createRow(env, tables.posts!, {
-        author_id: account.$id, author_name: safeText(account.name, 80) || "SuperTech member",
+        author_id: account.$id, author_name: memberUsername,
         body: message, category, created_at: now, comments_count: 0, status: "published",
       });
       return json({ post: { id: row.$id, authorId: account.$id, authorName: row.author_name, body: message, category, createdAt: now, commentsCount: 0 } }, 201, cors);
@@ -99,7 +102,7 @@ export async function handleConnectRequest(
         { method: "equal", attribute: "post_id", values: [commentsMatch[1]] },
         { method: "orderAsc", attribute: "created_at" }, { method: "limit", values: [100] },
       ]);
-      return json({ comments: rows.map((row) => ({ id: row.$id, authorName: row.author_name, body: row.body, createdAt: row.created_at })) }, 200, cors);
+      return json({ comments: rows.map((row) => ({ id: row.$id, authorName: await getMemberUsername(env, String(row.author_id || "")) || "Member", body: row.body, createdAt: row.created_at })) }, 200, cors);
     }
     if (commentsMatch && request.method === "POST") {
       const post = await getRow(env, tables.posts!, commentsMatch[1]);
@@ -107,7 +110,7 @@ export async function handleConnectRequest(
       const body = await request.json().catch(() => null) as Record<string, unknown> | null;
       const message = safeText(body?.body, 900);
       if (message.length < 2) return json({ error: "comment_required" }, 400, cors);
-      const row = await createRow(env, tables.comments!, { post_id: commentsMatch[1], author_id: account.$id, author_name: safeText(account.name, 80) || "SuperTech member", body: message, created_at: now });
+      const row = await createRow(env, tables.comments!, { post_id: commentsMatch[1], author_id: account.$id, author_name: memberUsername, body: message, created_at: now });
       await updateRow(env, tables.posts!, commentsMatch[1], { comments_count: (Number(post.comments_count) || 0) + 1 });
       return json({ comment: { id: row.$id, authorName: row.author_name, body: message, createdAt: now } }, 201, cors);
     }
@@ -116,7 +119,7 @@ export async function handleConnectRequest(
       const rows = await listRows(env, tables.events!, [{ method: "equal", attribute: "event_type", values: [selectedType] }, { method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
       return json({ [selectedType === "meeting" ? "meetings" : "classes"]: rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map((row) => ({
         id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
-        durationMinutes: Number(row.duration_minutes) || 60, hostName: row.host_name, status: row.status,
+        durationMinutes: Number(row.duration_minutes) || 60, hostName: await getMemberUsername(env, String(row.host_id || "")) || "Member", status: row.status,
         roomName: row.room_name, type: row.event_type,
       })) }, 200, cors);
     }
@@ -131,10 +134,10 @@ export async function handleConnectRequest(
       const roomName = "stc-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
       const row = await createRow(env, tables.events!, {
         title, description, starts_at: new Date(startsAt).toISOString(), duration_minutes: duration,
-        host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech instructor", event_type: "class",
+        host_id: account.$id, host_name: memberUsername, event_type: "class",
         room_name: roomName, status: "scheduled", created_at: now,
       });
-      return json({ class: { id: row.$id, title, description, startsAt: row.starts_at, durationMinutes: duration, hostName: row.host_name, status: row.status, roomName, isClass: true } }, 201, cors);
+      return json({ class: { id: row.$id, title, description, startsAt: row.starts_at, durationMinutes: duration, hostName: memberUsername, status: row.status, roomName, isClass: true } }, 201, cors);
     }
     const joinMatch = path.match(/^\/api\/connect\/classes\/([A-Za-z0-9_-]{1,36})\/join$/);
     if (joinMatch && request.method === "POST") {
@@ -145,7 +148,7 @@ export async function handleConnectRequest(
       if (Date.now() < starts - 30 * 60_000 || Date.now() > ends + 30 * 60_000) return json({ error: "class_room_not_open", detail: "The classroom opens 30 minutes before the scheduled start." }, 409, cors);
       const host = event.host_id === account.$id || admin;
       const room = String(event.room_name || "");
-      const token = await liveKitToken(env, room, account.$id, safeText(account.name, 80) || "Member", host);
+      const token = await liveKitToken(env, room, account.$id, memberUsername, host);
       await createRow(env, tables.attendance!, { event_id: joinMatch[1], user_id: account.$id, joined_at: now });
       return json({ token, serverUrl: env.LIVEKIT_URL || "", roomName: room, role: host ? "host" : "participant" }, 200, cors);
     }
@@ -156,8 +159,8 @@ export async function handleConnectRequest(
       const startsAt = safeText(body?.startsAt, 40);
       if (title.length < 3 || !Number.isFinite(Date.parse(startsAt)) || Date.parse(startsAt) < Date.now() - 60_000) return json({ error: "valid_future_meeting_required" }, 400, cors);
       const roomName = "stm-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
-      const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: safeText(account.name, 80) || "SuperTech host", event_type: "meeting", room_name: roomName, status: "scheduled", created_at: now });
-      return json({ meeting: { id: row.$id, title, description: row.description, startsAt: row.starts_at, durationMinutes: 60, hostName: row.host_name, status: row.status, roomName } }, 201, cors);
+      const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: memberUsername, event_type: "meeting", room_name: roomName, status: "scheduled", created_at: now });
+      return json({ meeting: { id: row.$id, title, description: row.description, startsAt: row.starts_at, durationMinutes: 60, hostName: memberUsername, status: row.status, roomName } }, 201, cors);
     }
     if (path === "/api/connect/classes" || path === "/api/connect/posts" || path === "/api/connect/meetings") return json({ error: "method_not_allowed" }, 405, cors);
     return json({ error: "connect_route_not_found" }, 404, cors);
