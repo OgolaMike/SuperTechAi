@@ -45,6 +45,6 @@ Before enabling production meetings:
 
 ## Current feature scope
 
-This first implementation provides member-authenticated community posts and comments, admin-scheduled classes/meetings, room-scoped LiveKit tokens, live audio/video, screen sharing, and attendance records.
+This first implementation provides member-authenticated community posts and comments, admin-scheduled classes/meetings, room-scoped LiveKit tokens, live audio/video, screen sharing, ephemeral in-room text chat, and attendance records.
 
-Recording/egress, replay publishing, media attachments, reactions, moderation queues, and in-room text chat are not included in this first implementation and must not be advertised as available until separately built and tested.
+Recording/egress, replay publishing, media attachments, reactions, persistent chat history, moderation queues and must not be advertised as available until separately built and tested.
