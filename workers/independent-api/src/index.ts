@@ -3,12 +3,14 @@ import { handleCompanyOwnerRequest, handleReferralRequest } from "./referrals";
 import { handleAdminPaymentOrders, handleBusinessFinanceRequest } from "./business-finance";
 import { handleNewsIntelligence } from "./news-intelligence";
 import { handleConnectRequest } from "./connect";
+import { getMemberUsername, setMemberUsername } from "./member-username";
 
 export interface Env {
   APPWRITE_ENDPOINT: string;
   APPWRITE_PROJECT_ID: string;
   APPWRITE_DATABASE_ID: string;
   MEMBER_PROFILES_TABLE_ID: string;
+  MEMBER_USERNAMES_TABLE_ID?: string;
   SIGNAL_RECORDS_TABLE_ID?: string;
   ALERT_PREFERENCES_TABLE_ID?: string;
   SUPER_SIGNAL_RECORDS_TABLE_ID?: string;
@@ -188,6 +190,7 @@ async function profileRequest(
         id: created.$id,
         displayName: created.display_name || "",
         onboardingStatus: created.onboarding_status || "pending",
+        username: await getMemberUsername(env, account.$id),
       });
     }
     if (!response.ok) return json({ error: "profile_read_failed" }, 503);
@@ -197,6 +200,7 @@ async function profileRequest(
       id: row.$id,
       displayName: row.display_name || "",
       onboardingStatus: row.onboarding_status || "not_started",
+      username: await getMemberUsername(env, account.$id),
     });
   }
 
@@ -1375,12 +1379,24 @@ export default {
         }
 
         const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-        if (!body || typeof body.displayName !== "string") {
+        if (!body || (typeof body.displayName !== "string" && typeof body.username !== "string")) {
           return json({ error: "invalid_profile_payload" }, 400, cors);
         }
-        const displayName = body.displayName.trim();
-        if (displayName.length > 120) return json({ error: "display_name_too_long" }, 400, cors);
-        return withCors(await profileRequest(env, account, "PATCH", { display_name: displayName }), cors);
+        if (typeof body.displayName === "string") {
+          const displayName = body.displayName.trim();
+          if (displayName.length > 120) return json({ error: "display_name_too_long" }, 400, cors);
+          const updated = await profileRequest(env, account, "PATCH", { display_name: displayName });
+          if (!updated.ok) return withCors(updated, cors);
+        }
+        if (typeof body.username === "string") {
+          try { await setMemberUsername(env, account.$id, body.username); }
+          catch (error) {
+            const reason = error instanceof Error ? error.message : "username_service_unavailable";
+            const status = reason === "username_taken" ? 409 : reason === "username_invalid" ? 400 : 503;
+            return json({ error: reason }, status, cors);
+          }
+        }
+        return withCors(await profileRequest(env, account, "GET"), cors);
       } catch {
         return json({ error: "profile_service_unavailable" }, 503, cors);
       }
