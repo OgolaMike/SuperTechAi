@@ -1,6 +1,7 @@
 import { handleCompanyPaymentAddress } from "./company-payment-address";
 import { handleCompanyOwnerRequest, handleReferralRequest } from "./referrals";
 import { handleAdminPaymentOrders, handleBusinessFinanceRequest } from "./business-finance";
+import { handleBusinessWorkspaceRequest } from "./business-workspaces";
 import { handleNewsIntelligence } from "./news-intelligence";
 import { handleConnectRequest } from "./connect";
 import { getMemberUsername, setMemberUsername } from "./member-username";
@@ -26,6 +27,7 @@ export interface Env {
   COMMISSION_EVENTS_TABLE_ID?: string;
   MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID?: string;
   MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID?: string;
+  MARKETING_CAMPAIGNS_TABLE_ID?: string;
   TRONGRID_API_KEY?: string;
   OPENAI_API_KEY?: string;
   OPENAI_NEWS_MODEL?: string;
@@ -88,7 +90,7 @@ function corsHeaders(origin: string, allowedOrigin: string): HeadersInit {
   if (!origin || !allowedOrigins.includes(origin)) return {};
   return {
     "access-control-allow-origin": origin,
-    "access-control-allow-methods": "GET, POST, PUT, PATCH, OPTIONS",
+    "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "access-control-allow-headers": "authorization, content-type",
     "access-control-max-age": "600",
     "vary": "Origin",
@@ -1858,6 +1860,16 @@ export default {
       const account = await authenticate(request, env);
       if (!account) return json({ error: "unauthorized" }, 401, cors);
       const response = await handleBusinessFinanceRequest(request, env, account.$id);
+      if (response) return withCors(response, cors);
+    }
+
+    if (url.pathname.startsWith("/api/marketing/") || url.pathname.startsWith("/api/company/teams")) {
+      const account = await authenticate(request, env);
+      if (!account) return json({ error: "unauthorized" }, 401, cors);
+      try {
+        if (!(await isApprovedMember(account, env))) return json({ error: "membership_approval_required" }, 403, cors);
+      } catch { return json({ error: "membership_verification_unavailable" }, 503, cors); }
+      const response = await handleBusinessWorkspaceRequest(request, env, account, isConfiguredAdmin(account, env));
       if (response) return withCors(response, cors);
     }
 

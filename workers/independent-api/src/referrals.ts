@@ -11,7 +11,7 @@ type NetworkRow = {
   sponsor_user_id: string;
   team_owner_id: string;
   role: "member" | "owner";
-  status: "active";
+  status: string;
   created_at: string;
 };
 
@@ -142,6 +142,14 @@ export async function handleCompanyOwnerRequest(request: Request, env: Env, acco
       return json({ error: "owner_account_must_be_verified_and_active" }, 400);
     }
     await ensureGenesisRootRow(env);
+    const ownerQuery = new URL(endpoint(env));
+    ownerQuery.searchParams.append("queries[]", JSON.stringify({ method: "equal", attribute: "role", values: ["owner"] }));
+    ownerQuery.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [100] }));
+    const ownerResponse = await fetch(ownerQuery, { headers: headers(env) });
+    if (!ownerResponse.ok) return json({ error: "company_owner_capacity_check_failed" }, 503);
+    const ownerRows = await ownerResponse.json() as { rows?: NetworkRow[] };
+    const designatedOwners = (ownerRows.rows || []).filter(row => row.role === "owner" && row.user_id !== env.GENESIS_ACCOUNT_ID);
+    if (designatedOwners.length >= 5) return json({ error: "five_company_teams_already_assigned" }, 409);
     const row = await createRow(env, userId, {
       row_type: "member", user_id: userId, email: user.email.toLowerCase(),
       referral_code: code(), sponsor_user_id: env.GENESIS_ACCOUNT_ID,

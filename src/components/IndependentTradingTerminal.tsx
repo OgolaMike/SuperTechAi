@@ -29,6 +29,8 @@ import { IndependentBrokerConnections } from '@/components/IndependentBrokerConn
 import { PersonalAIExperience } from '@/components/PersonalAIExperience';
 import { IndependentAcademy } from '@/components/IndependentAcademy';
 import { SuperTechConnect } from '@/components/SuperTechConnect';
+import { AppwriteOwnersWorkspace } from '@/components/AppwriteOwnersWorkspace';
+import { MarketingStudio } from '@/components/MarketingStudio';
 import { IndependentAlertSettings } from '@/components/IndependentAlertSettings';
 import { MarketStructureSarPanel } from '@/components/MarketStructureSarPanel';
 import { StrategyConfluencePanel } from '@/components/StrategyConfluencePanel';
@@ -144,7 +146,9 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {view==='referrals'&&<AccountHub/>}
       {view==='earnings'&&<IndependentFinancePanel/>}
       {view==='network'&&<AppwriteNetworkPanel/>}
-      {['finance','marketing','governance'].includes(view)&&<section className="mt-8 rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h2 className="text-lg font-semibold">{view.replace(/-/g,' ')}</h2><p className="mt-2 text-sm text-ink-2">This member/business module is being connected separately from the trading engines.</p></section>}
+      {view==='governance'&&isAdmin&&<AppwriteOwnersWorkspace/>}
+       {view==='marketing'&&isAdmin&&<MarketingStudio/>}
+       {view==='finance'&&<section className="mt-8 space-y-4"><div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4"><p className="text-xs font-bold uppercase tracking-[.18em] text-accent">Company finance</p><h2 className="mt-1 text-xl font-semibold text-ink">Financial records</h2><p className="mt-2 text-sm text-ink-2">Member ledger and commission records are displayed below. Payment verification is managed in Approvals. Commission distribution and withdrawals remain disabled until the company finance rules and reconciliation controls are fully implemented.</p></div><IndependentFinancePanel/></section>}
      </div>
     </Suspense>
     <footer className="mt-10 rounded-2xl border border-line/10 bg-surface/[.03] p-5 text-xs leading-relaxed text-ink-2"><p className="font-medium text-ink">Trading involves risk. Past signals do not guarantee future results.</p><p className="mt-1">Signals and tracked ideas are not proof of broker execution.</p></footer>

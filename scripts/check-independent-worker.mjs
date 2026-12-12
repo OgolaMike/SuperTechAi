@@ -99,7 +99,7 @@ for (const [label, condition] of [
   ['cTrader and Deriv OAuth redirects are bound to an allowed initiating origin', worker.includes('redirect_origin: redirectOrigin') && worker.includes('new URL(safePath, redirectOrigin)') && !worker.includes('new URL(safePath, env.ALLOWED_ORIGIN)')],
   ['cTrader OAuth writes to the configured state and grant tables', worker.includes('"/tables/" + CTRADER_OAUTH_STATES_TABLE_ID + "/rows"') && worker.includes('"/tables/" + CTRADER_GRANTS_TABLE_ID + "/rows"')],
   ['broker execution remains disabled by capability response', worker.includes('executionEnabled: false')],
-  ['broker POST routes are allowed by CORS', worker.includes('GET, POST, PUT, PATCH, OPTIONS')],
+  ['broker POST routes are allowed by CORS', worker.includes('GET, POST, PUT, PATCH, DELETE, OPTIONS')],
   ['cTrader status endpoint returns no token material', worker.includes('/api/brokers/ctrader/status') && worker.includes('tokenExpiresAt: grant.token_expires_at')],
   ['cTrader discovery uses outbound JSON WebSocket on port 5036', worker.includes('new WebSocket(`wss://${host}:5036`)')],
   ['cTrader discovery follows official application and account-list message IDs', worker.includes('sendCTraderJsonMessage(socket, 2100') && worker.includes('sendCTraderJsonMessage(socket, 2149')],

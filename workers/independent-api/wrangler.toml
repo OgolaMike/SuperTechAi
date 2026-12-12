@@ -22,6 +22,7 @@ COMPANY_SETTINGS_TABLE_ID = "company_settings"
 MEMBER_NETWORK_TABLE_ID = "member_network"
 MEMBERSHIP_PAYMENT_ORDERS_TABLE_ID = "membership_payment_orders"
 MEMBERSHIP_PAYMENT_AUDIT_TABLE_ID = "membership_payment_audit"
+MARKETING_CAMPAIGNS_TABLE_ID = "marketing_campaigns"
 DERIV_CLIENT_ID = "354lArYQUnmF00jAhkCu3"
 DERIV_REDIRECT_URI = "https://supertechai-independent-api.mikedavid45.workers.dev/api/brokers/deriv/callback"
 CTRADER_REDIRECT_URI = "https://supertechai-independent-api.mikedavid45.workers.dev/api/brokers/ctrader/callback"
@@ -34,8 +35,8 @@ DERIV_OAUTH_STATES_TABLE_ID = "deriv_oauth_states"
 DERIV_GRANTS_TABLE_ID = "deriv_account_grants"
 
 # Configure these IDs only after the private financial tables have been provisioned and verified.
-# FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
-# COMMISSION_EVENTS_TABLE_ID = "commission_events"
+FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
+COMMISSION_EVENTS_TABLE_ID = "commission_events"
 
 # Keep OPENAI_API_KEY separate for News/Academy. Personal AI uses the server-only Gemini secret.
 # Set with: npx wrangler secret put GEMINI_API_KEY --config workers/independent-api/wrangler.toml
