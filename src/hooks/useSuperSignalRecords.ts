@@ -45,7 +45,6 @@ export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,price
  // the highest reached target determines the visible status.
  useEffect(()=>{
   if(!Object.keys(prices).length||!records.length)return;
-  const now=Math.floor(Date.now()/1000);
   let changed=false;
   const next=records.map(record=>{
    const price=prices[record.symbol];
