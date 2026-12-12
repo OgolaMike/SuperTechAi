@@ -2,6 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Camera, CheckCircle2, Clock3, GraduationCap, MessageCircle, Mic, MonitorUp, Radio, Send, ShieldCheck, Users, Video, X } from "lucide-react";
 import { connectRequest } from "@/lib/connectApi";
 
+type LKTrack = { attach(): HTMLMediaElement; detach(): HTMLElement[] };
+type LKRoom = {
+  remoteParticipants: Map<string, unknown>;
+  localParticipant: { publishTrack(track: LKTrack): Promise<void>; setMicrophoneEnabled(value: boolean): Promise<void>; setCameraEnabled(value: boolean): Promise<void>; setScreenShareEnabled(value: boolean): Promise<void> };
+  on(event: string, callback: (...args: unknown[]) => void): void;
+  connect(url: string, token: string): Promise<void>;
+  disconnect(): Promise<void>;
+};
 type Post = { id: string; authorName: string; body: string; category: string; createdAt: string; commentsCount: number };
 type ClassItem = { id: string; title: string; description: string; startsAt: string; durationMinutes: number; hostName: string; status: string };
 type CommentItem = { id: string; authorName: string; body: string; createdAt: string };
@@ -148,20 +156,20 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
   const [mic,setMic]=useState(true);
   const [sharing,setSharing]=useState(false);
   const [participants,setParticipants]=useState(1);
-  const roomRef=useRef<import("livekit-client").Room|null>(null);
+  const roomRef=useRef<LKRoom|null>(null);
   const localRef=useRef<HTMLDivElement>(null);
   const remoteRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     let mounted=true;
-    void import("livekit-client").then(async({Room,RoomEvent,Track,createLocalTracks})=>{
+    const livekitModuleUrl = "https://esm.sh/livekit-client@2.15.6";\n    void import(/* @vite-ignore */ livekitModuleUrl).then(async(moduleValue)=>{\n      const { Room, RoomEvent, createLocalTracks } = moduleValue as unknown as { Room: new (options: Record<string, unknown>) => LKRoom; RoomEvent: Record<string, string>; createLocalTracks: (options: { audio: boolean; video: boolean }) => Promise<LKTrack[]> };
       if(!mounted)return;
       const lk=new Room({adaptiveStream:true,dynacast:true});
       roomRef.current=lk;
       lk.on(RoomEvent.ConnectionStateChanged,state=>mounted&&setStatus(state==="connected"?"Connected · Live session":String(state)));
       lk.on(RoomEvent.ParticipantConnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
       lk.on(RoomEvent.ParticipantDisconnected,()=>mounted&&setParticipants(lk.remoteParticipants.size+1));
-      lk.on(RoomEvent.TrackSubscribed,(track)=>{if(!mounted)return;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});
-      lk.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()));
+      lk.on(RoomEvent.TrackSubscribed,(value)=>{if(!mounted)return;const track=value as LKTrack;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});
+      lk.on(RoomEvent.TrackUnsubscribed,value=>(value as LKTrack).detach().forEach(el=>el.remove()));
       try{
         await lk.connect(room.serverUrl,room.token);
         if(room.role==="host"){
