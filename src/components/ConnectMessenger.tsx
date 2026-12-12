@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { connectRequest, connectRequestBlob } from "@/lib/connectApi";
-import { MessageCircle, Phone, Search, Send, Video, PhoneCall, PhoneOff, UserRound, Paperclip, Mic, Square, FileText, CheckCheck, Loader2 } from "lucide-react";
+import { MessageCircle, Phone, Search, Send, Video, PhoneCall, PhoneOff, UserRound, Paperclip, Mic, Square, FileText, CheckCheck, Loader2, Bell, BellRing } from "lucide-react";
 
 type Member={id:string;name:string};
 type Conversation={id:string;peerId:string;peerName:string;lastMessage:string;updatedAt:string};
@@ -19,6 +19,9 @@ export function ConnectMessenger({onStartRoom}:{onStartRoom:(room:Room)=>void}) 
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [recording,setRecording]=useState(false);
+ const [pushEnabled,setPushEnabled]=useState(false);
+ const [pushSupported,setPushSupported]=useState(false);
+ const [pushBusy,setPushBusy]=useState(false);
  const fileInputRef=useRef<HTMLInputElement|null>(null);
  const recorderRef=useRef<MediaRecorder|null>(null);
  const streamRef=useRef<MediaStream|null>(null);
@@ -45,6 +48,36 @@ export function ConnectMessenger({onStartRoom}:{onStartRoom:(room:Room)=>void}) 
   void check();const timer=window.setInterval(()=>void check(),3500);
   return()=>{alive=false;window.clearInterval(timer);};
  },[]);
+ useEffect(()=>{
+  const supported="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window&&window.isSecureContext;
+  setPushSupported(supported);
+  if(!supported)return;
+  let active=true;
+  void navigator.serviceWorker.ready.then(registration=>registration.pushManager.getSubscription()).then(subscription=>{if(active)setPushEnabled(Boolean(subscription));}).catch(()=>{});
+  return()=>{active=false;};
+ },[]);
+ const togglePush=async()=>{
+  if(!pushSupported||pushBusy)return;
+  setPushBusy(true);setError("");
+  try{
+   const registration=await navigator.serviceWorker.ready;
+   const existing=await registration.pushManager.getSubscription();
+   if(existing){
+    await connectRequest("/api/connect/messenger/push/unsubscribe",{method:"POST",body:JSON.stringify({endpoint:existing.endpoint})});
+    await existing.unsubscribe();setPushEnabled(false);
+   }else{
+    const permission=await Notification.requestPermission();
+    if(permission!=="granted")throw new Error("Allow notifications in your browser settings to receive call alerts.");
+    const keyResult=await connectRequest<{publicKey:string}>("/api/connect/messenger/push/public-key");
+    const padded=keyResult.publicKey.padEnd(Math.ceil(keyResult.publicKey.length/4)*4,"=").replace(/-/g,"+").replace(/_/g,"/");
+    const applicationServerKey=Uint8Array.from(atob(padded),char=>char.charCodeAt(0));
+    const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+    await connectRequest("/api/connect/messenger/push/subscribe",{method:"POST",body:JSON.stringify(subscription.toJSON())});
+    setPushEnabled(true);
+   }
+  }catch(e){setError(e instanceof Error?e.message:"Notification settings could not be updated.");}
+  finally{setPushBusy(false);}
+ };
  const openMember=async(member:Member)=>{
   setBusy(true);setError("");
   try{const r=await connectRequest<{conversation:Conversation}>("/api/connect/messenger/conversations",{method:"POST",body:JSON.stringify({memberId:member.id})});const c=r.conversation;const item={...c,lastMessage:"",updatedAt:new Date().toISOString()};setSelected(item);await load();}
@@ -100,7 +133,7 @@ export function ConnectMessenger({onStartRoom}:{onStartRoom:(room:Room)=>void}) 
  const decline=async()=>{if(!incoming)return;try{await connectRequest(`/api/connect/messenger/calls/${incoming.id}/decline`,{method:"POST",body:JSON.stringify({})});}catch{}setIncoming(null);};
  const filtered=members.filter(m=>m.name.toLowerCase().includes(search.toLowerCase()));
  return <section className="mx-auto mt-6 max-w-6xl space-y-4">
-  <header className="rounded-2xl border border-accent/25 bg-[linear-gradient(120deg,rgba(11,20,34,.98),rgba(8,13,24,.96))] p-5 text-white"><div className="flex items-center gap-2 text-accent"><MessageCircle className="h-5 w-5"/><span className="text-xs font-bold uppercase tracking-[.2em]">SuperTech Messenger</span></div><h1 className="mt-2 text-2xl font-semibold">Private conversations</h1><p className="mt-1 text-sm text-slate-300">Message members and start an instant audio or video call.</p></header>
+  <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-[linear-gradient(120deg,rgba(11,20,34,.98),rgba(8,13,24,.96))] p-5 text-white"><div><div className="flex items-center gap-2 text-accent"><MessageCircle className="h-5 w-5"/><span className="text-xs font-bold uppercase tracking-[.2em]">SuperTech Messenger</span></div><h1 className="mt-2 text-2xl font-semibold">Private conversations</h1><p className="mt-1 text-sm text-slate-300">Message members, share media and start audio, video or screen-share calls.</p></div>{pushSupported&&<button type="button" onClick={()=>void togglePush()} disabled={pushBusy} className="inline-flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2.5 text-xs font-semibold text-accent disabled:opacity-50">{pushBusy?<Loader2 className="h-4 w-4 animate-spin"/>:pushEnabled?<BellRing className="h-4 w-4"/>:<Bell className="h-4 w-4"/>}{pushEnabled?"Call alerts on":"Enable call alerts"}</button>}</header>
   {error&&<div role="alert" className="rounded-xl border border-down/25 bg-down/10 px-4 py-3 text-sm text-down">{error}</div>}
   <div className="grid min-h-[65vh] overflow-hidden rounded-2xl border border-line/20 bg-surface/[.025] md:grid-cols-[290px_minmax(0,1fr)]">
    <aside className="border-b border-line/15 p-3 md:border-b-0 md:border-r">
