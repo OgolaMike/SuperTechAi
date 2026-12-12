@@ -462,3 +462,12 @@ export function fetchAdminPaymentOrders(): Promise<{ orders: AdminPaymentOrder[]
 export function reviewAdminPaymentOrder(orderId: string, action: "verify" | "reject", reason = ""): Promise<{ reviewed: boolean; orderId: string; status: string; membershipActivated: false; commissionsReleased: false; message: string }> {
   return authenticatedRequest("/api/admin/payment-orders", { method: "POST", body: JSON.stringify({ orderId, action, reason }) });
 }
+
+
+export type AdminOwnerTeam = { slot: number; userId: string; email: string; referralCode: string; createdAt: string };
+export function fetchAdminOwnerTeams(): Promise<{ slots: AdminOwnerTeam[]; configuredCount: number; capacity: 5 }> {
+  return authenticatedRequest("/api/admin/owner-teams");
+}
+export function assignAdminOwnerTeam(userId: string): Promise<{ assigned: boolean; slot: number; userId: string; teamOwnerId: string }> {
+  return authenticatedRequest("/api/admin/owner-teams", { method: "POST", body: JSON.stringify({ userId }) });
+}
