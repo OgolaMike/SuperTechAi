@@ -21,6 +21,7 @@ type Props = {
   symbol: string;
   anchorId: string;
   livePrice?: number;
+  targetHitEpochs?: { tp1?: number | null; tp2?: number | null; tp3?: number | null };
 };
 
 const WIDTH = 1440;
@@ -50,7 +51,7 @@ function timeLabel(epoch: number, granularity: number) {
     : formatLocalTime(date);
 }
 
-export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice }: Props) {
+export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const styleStorageKey = `supertechai-chart-style-v1:${granularity}`;
@@ -153,16 +154,16 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         drawMeta('SIGNAL TIME', signalTimeText, 1051, 20, 361, 72, '#f8fafc', 17);
 
         const priceCards = [
-          { label: 'ENTRY PRICE', value: levels?.entry?.toFixed(digits) ?? '—', color: '#bfdbfe' },
-          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', color: '#4ade80' },
-          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', color: '#22c55e' },
-          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', color: '#16a34a' },
-          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', color: '#fb7185' },
+          { label: 'ENTRY PRICE', value: levels?.entry?.toFixed(digits) ?? '—', hit: false, color: '#bfdbfe' },
+          { label: 'TAKE PROFIT 1', value: levels?.tp1?.toFixed(digits) ?? '—', hit: targetHitEpochs?.tp1 != null || (livePrice != null && levels?.tp1 != null && (direction === 'BUY' ? livePrice >= levels.tp1 : direction === 'SELL' ? livePrice <= levels.tp1 : false)), color: '#4ade80' },
+          { label: 'TAKE PROFIT 2', value: levels?.tp2?.toFixed(digits) ?? '—', hit: targetHitEpochs?.tp2 != null || (livePrice != null && levels?.tp2 != null && (direction === 'BUY' ? livePrice >= levels.tp2 : direction === 'SELL' ? livePrice <= levels.tp2 : false)), color: '#22c55e' },
+          { label: 'TAKE PROFIT 3', value: levels?.tp3?.toFixed(digits) ?? '—', hit: targetHitEpochs?.tp3 != null || (livePrice != null && levels?.tp3 != null && (direction === 'BUY' ? livePrice >= levels.tp3 : direction === 'SELL' ? livePrice <= levels.tp3 : false)), color: '#16a34a' },
+          { label: 'STOP LOSS', value: levels?.stopLoss?.toFixed(digits) ?? '—', hit: false, color: '#fb7185' },
         ];
         const cardGap = 12;
         const cardWidth = (WIDTH - 56 - cardGap * 4) / 5;
         priceCards.forEach((card, index) => {
-          drawMeta(card.label, card.value, 28 + index * (cardWidth + cardGap), 108, cardWidth, 82, card.color, 25);
+          drawMeta(card.hit ? `✓ ${card.label} · HIT` : card.label, card.value, 28 + index * (cardWidth + cardGap), 108, cardWidth, 82, card.hit ? '#86efac' : card.color, 25);
         });
 
         context.fillStyle = '#1c2d45';
