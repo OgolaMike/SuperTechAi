@@ -15,6 +15,7 @@ type ApiIdentity = {
 export type IndependentProfile = {
   id: string;
   displayName: string;
+  username: string;
   onboardingStatus: string;
 };
 
@@ -64,6 +65,13 @@ export function updateIndependentProfile(displayName: string): Promise<Independe
   return authenticatedRequest<IndependentProfile>('/api/profile', {
     method: 'PATCH',
     body: JSON.stringify({ displayName }),
+  });
+}
+
+export function updateIndependentUsername(username: string): Promise<IndependentProfile> {
+  return authenticatedRequest<IndependentProfile>('/api/profile', {
+    method: 'PATCH',
+    body: JSON.stringify({ username }),
   });
 }
 
