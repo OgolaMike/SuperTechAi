@@ -48,5 +48,6 @@ CONNECT_ATTENDANCE_TABLE_ID = "connect_attendance"
 CONNECT_CONVERSATIONS_TABLE_ID = "connect_conversations"
 CONNECT_MESSAGES_TABLE_ID = "connect_messages"
 CONNECT_CALLS_TABLE_ID = "connect_calls"
+CONNECT_MEDIA_BUCKET_ID = "connect-media"
 LIVEKIT_URL = ""
 # Set LIVEKIT_URL to the LiveKit Cloud or self-hosted WebSocket URL.
