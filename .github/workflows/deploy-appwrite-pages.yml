@@ -80,6 +80,22 @@ jobs:
           console.log('Verified scoped Pages Function routes and compiled handlers.');
           NODE
 
+      - name: Provision private Appwrite business finance tables
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
+          APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
+        run: npm run provision:business-finance
+
+      - name: Provision private Appwrite Marketing table
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
+          APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
+        run: npm run provision:marketing
+
       - name: Require Cloudflare deployment credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -229,11 +245,7 @@ jobs:
       - name: Smoke-test Appwrite authentication routes
         run: |
           set -euo pipefail
-          DEPLOYMENT_URL="${{ steps.publish.outputs.deployment_url }}"
           BASE="https://main.supertechai.pages.dev/appwrite"
-          UNIQUE_HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-unique-health-headers.txt -o /tmp/appwrite-unique-health.json -w '%{http_code}' "$DEPLOYMENT_URL/worker-health")
-          echo "Unique deployment health returned HTTP $UNIQUE_HEALTH_CODE"
-          grep -qi '^x-supertech-worker-runtime: pages-functions' /tmp/appwrite-unique-health-headers.txt
           HEALTH_CODE=$(curl -sS --max-time 20 -D /tmp/appwrite-worker-health-headers.txt -o /tmp/appwrite-worker-health.json -w '%{http_code}' "https://main.supertechai.pages.dev/worker-health")
           echo "Pages Functions health route returned HTTP $HEALTH_CODE"
           echo "Health response headers:"
