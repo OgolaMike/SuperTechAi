@@ -130,7 +130,8 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
     }
     if (path === "/api/connect/messenger/calls/incoming" && request.method === "GET") {
       const rows = await list(env, tables.calls, [{ method: "equal", attribute: "callee_id", values: [account.$id] }, { method: "equal", attribute: "status", values: ["ringing"] }, { method: "limit", values: [20] }]);
-      return json({ calls: rows.filter(row => Date.parse(String(row.expires_at)) > Date.now()).map(row => ({ id: row.$id, conversationId: row.conversation_id, callerId: row.caller_id, callerName: await getMemberUsername(env, String(row.caller_id || "")), kind: row.call_type, roomName: row.room_name })) }, 200, cors);
+      const calls = await Promise.all(rows.filter(row => Date.parse(String(row.expires_at)) > Date.now()).map(async row => ({ id: row.$id, conversationId: row.conversation_id, callerId: row.caller_id, callerName: await getMemberUsername(env, String(row.caller_id || "")), kind: row.call_type, roomName: row.room_name })));
+      return json({ calls }, 200, cors);
     }
     const callMatch = path.match(/^\/api\/connect\/messenger\/calls\/([A-Za-z0-9_-]{1,36})\/(accept|decline|end)$/);
     if (callMatch && request.method === "POST") {
