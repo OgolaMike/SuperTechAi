@@ -15,7 +15,8 @@
     "provision:company-settings": "node scripts/provision-appwrite-company-settings.mjs",
     "provision:member-network": "node scripts/provision-appwrite-member-network.mjs",
     "provision:business-finance": "node scripts/provision-appwrite-business-finance.mjs",
-    "provision:academy": "node scripts/provision-appwrite-academy.mjs",\n    "provision:connect": "node scripts/provision-appwrite-connect.mjs",
+    "provision:academy": "node scripts/provision-appwrite-academy.mjs",
+    "provision:connect": "node scripts/provision-appwrite-connect.mjs",
     "provision:signal-tables": "node scripts/provision-signal-tables.mjs"
   },
   "dependencies": {
