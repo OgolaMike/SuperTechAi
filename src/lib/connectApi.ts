@@ -10,7 +10,8 @@ export async function connectRequest<T = Record<string, unknown>>(path: string, 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = [payload.detail, payload.error].find((value): value is string => typeof value === "string" && value.length > 0);
-    throw new Error(message || "SuperTech Connect could not complete that request.");
+    const friendly = message === "username_required" ? "Set your unique username in My Account before using SuperTech Connect." : message;
+    throw new Error(friendly || "SuperTech Connect could not complete that request.");
   }
   return payload as T;
 }
