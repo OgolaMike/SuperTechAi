@@ -80,10 +80,11 @@ export async function handleConnectRequest(
   try {
     if (path === "/api/connect/posts" && request.method === "GET") {
       const rows = await listRows(env, tables.posts!, [{ method: "orderDesc", attribute: "created_at" }, { method: "limit", values: [50] }]);
-      return json({ posts: rows.map((row) => ({
+      const posts = await Promise.all(rows.map(async (row) => ({
         id: row.$id, authorId: row.author_id, authorName: await getMemberUsername(env, String(row.author_id || "")) || "Member", body: row.body,
         category: row.category, createdAt: row.created_at, commentsCount: Number(row.comments_count) || 0,
-      })) }, 200, cors);
+      })));
+      return json({ posts }, 200, cors);
     }
     if (path === "/api/connect/posts" && request.method === "POST") {
       const body = await request.json().catch(() => null) as Record<string, unknown> | null;
@@ -102,7 +103,8 @@ export async function handleConnectRequest(
         { method: "equal", attribute: "post_id", values: [commentsMatch[1]] },
         { method: "orderAsc", attribute: "created_at" }, { method: "limit", values: [100] },
       ]);
-      return json({ comments: rows.map((row) => ({ id: row.$id, authorName: await getMemberUsername(env, String(row.author_id || "")) || "Member", body: row.body, createdAt: row.created_at })) }, 200, cors);
+      const comments = await Promise.all(rows.map(async (row) => ({ id: row.$id, authorName: await getMemberUsername(env, String(row.author_id || "")) || "Member", body: row.body, createdAt: row.created_at })));
+      return json({ comments }, 200, cors);
     }
     if (commentsMatch && request.method === "POST") {
       const post = await getRow(env, tables.posts!, commentsMatch[1]);
@@ -117,11 +119,12 @@ export async function handleConnectRequest(
     if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
       const selectedType = path.endsWith("/meetings") ? "meeting" : "class";
       const rows = await listRows(env, tables.events!, [{ method: "equal", attribute: "event_type", values: [selectedType] }, { method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
-      return json({ [selectedType === "meeting" ? "meetings" : "classes"]: rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map((row) => ({
+      const events = await Promise.all(rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map(async (row) => ({
         id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
         durationMinutes: Number(row.duration_minutes) || 60, hostName: await getMemberUsername(env, String(row.host_id || "")) || "Member", status: row.status,
         roomName: row.room_name, type: row.event_type,
-      })) }, 200, cors);
+      })));
+      return json({ [selectedType === "meeting" ? "meetings" : "classes"]: events }, 200, cors);
     }
     if (path === "/api/connect/classes" && request.method === "POST") {
       if (!admin) return json({ error: "admin_required" }, 403, cors);
