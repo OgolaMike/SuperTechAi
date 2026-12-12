@@ -38,7 +38,7 @@ for(const schema of schemas){
  for(const [key,type,size] of schema.columns){
   let columns=await list(path+"/columns?limit=100","columns");let col=columns.find(x=>x.key===key);
   if(col){if(col.type!==type&&!(type==="string"&&col.type==="varchar"))throw new Error(schema.id+"."+key+" has unexpected type "+col.type);if(size&&col.size<size)throw new Error(schema.id+"."+key+" is undersized.");if(col.status!=="available")await waitFor(async()=>{columns=await list(path+"/columns?limit=100","columns");return columns.find(x=>x.key===key&&x.status==="available");},key);continue;}
-  await request(path+"/columns/"+type,"POST",{key,required:true,array:false,...(size?{size}:{})});
+  await request(path+"/columns/"+type,"POST",{key,required:!["attachment_id","attachment_name","attachment_mime","attachment_size","message_type"].includes(key),array:false,...(size?{size}:{})});
   await waitFor(async()=>{columns=await list(path+"/columns?limit=100","columns");return columns.find(x=>x.key===key&&x.status==="available");},key);
  }
  for(const [key,type,columns] of schema.indexes){
