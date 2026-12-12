@@ -73,7 +73,11 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
         list(env, tables.conversations, [{ method: "equal", attribute: "member_two_id", values: [account.$id] }, { method: "limit", values: [100] }]),
       ]);
       const rows = [...new Map([...one, ...two].map(row => [row.$id, row])).values()].sort((a,b) => String(b.updated_at).localeCompare(String(a.updated_at)));
-      return json({ conversations: rows.map(row => ({ id: row.$id, peerId: row.member_one_id === account.$id ? row.member_two_id : row.member_one_id, peerName: await getMemberUsername(env, String(row.member_one_id === account.$id ? row.member_two_id : row.member_one_id)), lastMessage: row.last_message || "", updatedAt: row.updated_at })) }, 200, cors);
+      const conversations = await Promise.all(rows.map(async row => {
+        const peerId = String(row.member_one_id === account.$id ? row.member_two_id : row.member_one_id);
+        return { id: row.$id, peerId, peerName: await getMemberUsername(env, peerId), lastMessage: row.last_message || "", updatedAt: row.updated_at };
+      }));
+      return json({ conversations }, 200, cors);
     }
     if (path === "/api/connect/messenger/conversations" && request.method === "POST") {
       const body = await request.json().catch(() => null) as Record<string, unknown> | null;
