@@ -45,6 +45,10 @@ export interface Env {
   CONNECT_MESSAGES_TABLE_ID?: string;
   CONNECT_CALLS_TABLE_ID?: string;
   CONNECT_MEDIA_BUCKET_ID?: string;
+  CONNECT_PUSH_SUBSCRIPTIONS_TABLE_ID?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
   LIVEKIT_URL?: string;
   LIVEKIT_API_KEY?: string;
   LIVEKIT_API_SECRET?: string;
