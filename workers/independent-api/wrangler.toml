@@ -44,5 +44,8 @@ CONNECT_POSTS_TABLE_ID = "connect_posts"
 CONNECT_COMMENTS_TABLE_ID = "connect_comments"
 CONNECT_EVENTS_TABLE_ID = "connect_events"
 CONNECT_ATTENDANCE_TABLE_ID = "connect_attendance"
+CONNECT_CONVERSATIONS_TABLE_ID = "connect_conversations"
+CONNECT_MESSAGES_TABLE_ID = "connect_messages"
+CONNECT_CALLS_TABLE_ID = "connect_calls"
 LIVEKIT_URL = ""
 # Set LIVEKIT_URL to the LiveKit Cloud or self-hosted WebSocket URL.
