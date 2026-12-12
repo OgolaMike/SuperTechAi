@@ -34,7 +34,14 @@ export interface Env {
   ACADEMY_DISCUSSIONS_TABLE_ID?: string;
   ACADEMY_PROGRESS_TABLE_ID?: string;
   ACADEMY_VIDEOS_TABLE_ID?: string;
-  ACADEMY_VIDEO_BUCKET_ID?: string;\n  CONNECT_POSTS_TABLE_ID?: string;\n  CONNECT_COMMENTS_TABLE_ID?: string;\n  CONNECT_EVENTS_TABLE_ID?: string;\n  CONNECT_ATTENDANCE_TABLE_ID?: string;\n  LIVEKIT_URL?: string;\n  LIVEKIT_API_KEY?: string;\n  LIVEKIT_API_SECRET?: string;
+  ACADEMY_VIDEO_BUCKET_ID?: string;
+  CONNECT_POSTS_TABLE_ID?: string;
+  CONNECT_COMMENTS_TABLE_ID?: string;
+  CONNECT_EVENTS_TABLE_ID?: string;
+  CONNECT_ATTENDANCE_TABLE_ID?: string;
+  LIVEKIT_URL?: string;
+  LIVEKIT_API_KEY?: string;
+  LIVEKIT_API_SECRET?: string;\n  CONNECT_POSTS_TABLE_ID?: string;\n  CONNECT_COMMENTS_TABLE_ID?: string;\n  CONNECT_EVENTS_TABLE_ID?: string;\n  CONNECT_ATTENDANCE_TABLE_ID?: string;\n  LIVEKIT_URL?: string;\n  LIVEKIT_API_KEY?: string;\n  LIVEKIT_API_SECRET?: string;
 }
 
 type AppwriteAccount = {
