@@ -110,8 +110,8 @@ export async function handleConnectRequest(
       return json({ comment: { id: row.$id, authorName: row.author_name, body: message, createdAt: now } }, 201, cors);
     }
     if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
-      const rows = await listRows(env, tables.events!, [{ method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
       const selectedType = path.endsWith("/meetings") ? "meeting" : "class";
+      const rows = await listRows(env, tables.events!, [{ method: "equal", attribute: "event_type", values: [selectedType] }, { method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
       return json({ [selectedType === "meeting" ? "meetings" : "classes"]: rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map((row) => ({
         id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
         durationMinutes: Number(row.duration_minutes) || 60, hostName: row.host_name, status: row.status,
