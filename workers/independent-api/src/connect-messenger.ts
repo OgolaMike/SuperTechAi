@@ -1,5 +1,6 @@
 import type { Env } from "./index";
 import { getMemberUsername } from "./member-username";
+import { handleMessengerPushRequest, sendMessengerPush } from "./messenger-push";
 
 type Account = { $id: string; name?: string; email: string };
 type Row = Record<string, unknown> & { $id: string };
@@ -61,6 +62,8 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
   const tables = { profiles: env.MEMBER_PROFILES_TABLE_ID, conversations: env.CONNECT_CONVERSATIONS_TABLE_ID, messages: env.CONNECT_MESSAGES_TABLE_ID, calls: env.CONNECT_CALLS_TABLE_ID };
   if (!env.APPWRITE_API_KEY || !tables.profiles || !tables.conversations || !tables.messages || !tables.calls) return json({ error: "messenger_not_provisioned" }, 503, cors);
   try {
+    const pushResponse = await handleMessengerPushRequest(request, env, account, cors);
+    if (pushResponse) return pushResponse;
     if (path === "/api/connect/messenger/members" && request.method === "GET") {
       const rows = await list(env, tables.profiles, [{ method: "equal", attribute: "onboarding_status", values: ["approved"] }, { method: "limit", values: [100] }]);
       const approved = rows.filter(row => row.user_id !== account.$id && typeof row.user_id === "string");
@@ -145,6 +148,8 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
         const now = new Date().toISOString();
         const row = await create(env, tables.messages, { conversation_id: conversation.$id, sender_id: account.$id, body: message, created_at: now, read_at: "", message_type: "text", attachment_id: "", attachment_name: "", attachment_mime: "", attachment_size: 0 });
         await patch(env, tables.conversations, conversation.$id, { last_message: message.slice(0, 180), updated_at: now });
+        const peerId = conversation.member_one_id === account.$id ? String(conversation.member_two_id) : String(conversation.member_one_id);
+        await sendMessengerPush(env, peerId, { title: "New SuperTech message", body: "@" + (await getMemberUsername(env, account.$id) || "member") + " sent you a message.", tag: "message-" + conversation.$id, url: "/?connect=messenger" }).catch(() => undefined);
         return json({ message: { id: row.$id, senderId: account.$id, body: message, createdAt: now, readAt: "", messageType: "text" } }, 201, cors);
       }
     }
