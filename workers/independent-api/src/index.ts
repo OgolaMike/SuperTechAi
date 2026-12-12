@@ -1026,7 +1026,7 @@ export default {
             JSON.stringify(body || {}).slice(0, 5000),
           ].join("\n\n");
           const generated = await callGemini(env, [{ role: "user", content: prompt }]);
-          const raw = generated.answer.replace(/^\\s*```(?:json)?/i, "").replace(/```\\s*$/, "").trim();
+          const raw = generated.answer.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim();
           const parsed = JSON.parse(raw) as { campaign?: Record<string, unknown> };
           if (!parsed.campaign || typeof parsed.campaign.headline !== "string") return json({ error: "marketing_ai_invalid_response" }, 502, cors);
           return json({ campaign: parsed.campaign, model: generated.model }, 200, cors);
