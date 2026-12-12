@@ -21,7 +21,8 @@ async function listPushRows(env:Env,userId:string):Promise<PushRow[]>{
  return ((await response.json()) as {rows?:PushRow[]}).rows||[];
 }
 async function removePushRow(env:Env,id:string):Promise<void>{
- const response=await fetch(rowsUrl(env)+"/"+encodeURIComponent(id),{method:"DELETE",headers:appwriteHeaders(env)});\n if(!response.ok&&response.status!==404)throw new Error("push_subscription_delete_failed");
+ const response=await fetch(rowsUrl(env)+"/"+encodeURIComponent(id),{method:"DELETE",headers:appwriteHeaders(env)});
+ if(!response.ok&&response.status!==404)throw new Error("push_subscription_delete_failed");
 }
 async function hmac(rawKey:Uint8Array,data:Uint8Array):Promise<Uint8Array>{
  const key=await crypto.subtle.importKey("raw",rawKey,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
