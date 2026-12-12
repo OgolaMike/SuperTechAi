@@ -16,7 +16,7 @@ The idempotent provisioner creates/verifies private, row-secured tables for:
 - Unique member usernames.
 - Browser push subscriptions.
 
-It also creates/verifies the private `connect-media` Storage bucket. The bucket accepts common image, video, audio and document formats up to 20 MiB. Existing messages are preserved; new attachment metadata columns are optional for backward compatibility. The provisioner does not create, edit or delete member content.
+It also creates/verifies the private `connect-media` Storage bucket. The bucket accepts common image, video, audio and document formats up to 20 MiB. Profile photos use the same private bucket with per-member file permissions and are limited in the UI to JPG, PNG or WebP images up to 5 MiB. Existing messages are preserved; new attachment metadata columns are optional for backward compatibility. The provisioner does not create, edit or delete member content.
 
 After merge, the GitHub Actions workflow **Provision Appwrite SuperTech Connect** can run with the explicit confirmation input set to `yes`. It uses the repository's `APPWRITE_API_KEY` secret.
 
