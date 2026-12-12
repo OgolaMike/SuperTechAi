@@ -19,7 +19,7 @@ type RoomChatMessage = { id: string; author: string; body: string; at: string };
 const dateLabel = (value: string) => new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
-  const [tab, setTab] = useState<"community" | "classes" | "meetings" | "messenger">("community");
+  const [tab, setTab] = useState<"community" | "classes" | "meetings" | "messenger">(() => new URLSearchParams(window.location.search).get("connect") === "messenger" ? "messenger" : "community");
   const [posts, setPosts] = useState<Post[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [meetings, setMeetings] = useState<ClassItem[]>([]);
