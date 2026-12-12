@@ -35,10 +35,10 @@ for(const schema of schemas){
   await request(path+"/columns/"+type,"POST",{key,required:true,array:false,...(size?{size}:{})});
   await waitFor(async()=>{columns=await list(path+"/columns?limit=100","columns");return columns.find(x=>x.key===key&&x.status==="available");},key);
  }
- for(const [key,type,attributes] of schema.indexes){
+ for(const [key,type,columns] of schema.indexes){
   let indexes=await list(path+"/indexes?limit=100","indexes");const existing=indexes.find(x=>x.key===key);
-  if(existing){if(existing.type!==type||JSON.stringify(existing.attributes||[])!==JSON.stringify(attributes))throw new Error(schema.id+" index "+key+" differs from expected.");if(existing.status!=="available")await waitFor(async()=>{indexes=await list(path+"/indexes?limit=100","indexes");return indexes.find(x=>x.key===key&&x.status==="available");},key);continue;}
-  await request(path+"/indexes","POST",{key,type,attributes,orders:attributes.map(()=>"ASC")});
+  if(existing){if(existing.type!==type||JSON.stringify(existing.columns||[])!==JSON.stringify(columns))throw new Error(schema.id+" index "+key+" differs from expected.");if(existing.status!=="available")await waitFor(async()=>{indexes=await list(path+"/indexes?limit=100","indexes");return indexes.find(x=>x.key===key&&x.status==="available");},key);continue;}
+  await request(path+"/indexes","POST",{key,type,columns,orders:columns.map(()=>"ASC")});
   await waitFor(async()=>{indexes=await list(path+"/indexes?limit=100","indexes");return indexes.find(x=>x.key===key&&x.status==="available");},key);
  }
  const verified=await request(path);if((verified.$permissions||[]).length||verified.rowSecurity!==true)throw new Error(schema.id+" is not private and row-secured.");
