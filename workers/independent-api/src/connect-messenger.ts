@@ -111,7 +111,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const callId = crypto.randomUUID().replace(/-/g, "");
       const room = "stc-call-" + callId.slice(0, 20);
       const now = new Date().toISOString();
-      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+45_000).toISOString() }, callId);
+      const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: text(account.name,80)||"SuperTech member", call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+45_000).toISOString() }, callId);
       return json({ callId: call.$id, token: await token(env, room, account), serverUrl: env.LIVEKIT_URL || "", roomName: room, kind, status: call.status }, 201, cors);
     }
     if (path === "/api/connect/messenger/calls/incoming" && request.method === "GET") {
