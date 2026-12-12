@@ -39,6 +39,9 @@ export interface Env {
   CONNECT_COMMENTS_TABLE_ID?: string;
   CONNECT_EVENTS_TABLE_ID?: string;
   CONNECT_ATTENDANCE_TABLE_ID?: string;
+  CONNECT_CONVERSATIONS_TABLE_ID?: string;
+  CONNECT_MESSAGES_TABLE_ID?: string;
+  CONNECT_CALLS_TABLE_ID?: string;
   LIVEKIT_URL?: string;
   LIVEKIT_API_KEY?: string;
   LIVEKIT_API_SECRET?: string;
