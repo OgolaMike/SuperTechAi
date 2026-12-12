@@ -86,13 +86,14 @@ export function MarketingStudio() {
   }
   useEffect(()=>{void load();},[]);
 
-  async function generateWithAI(_automatic = false) {
+  async function generateWithAI(automatic = false) {
     setGenerating(true); setError(''); setNotice('');
     const base = autoWrite(form);
     try {
       const result = await askIndependentPersonalAI({
         question: [
           'Create polished, accurate SuperTech AI marketing campaign copy.',
+          automatic ? 'Create an evergreen campaign from confirmed brand facts; avoid time-sensitive claims.' : 'Follow the supplied campaign brief closely.',
           'Return JSON only with keys: title, headline, details, call_to_action, caption.',
           'Do not invent product features, dates, venues, testimonials, returns, guarantees, or prices.',
           'If this is a membership offer, use only the supplied offer details: $300 package and $500 automation package.',
