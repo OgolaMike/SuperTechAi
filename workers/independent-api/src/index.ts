@@ -971,7 +971,7 @@ export default {
         if (!account) return json({ error: "unauthorized" }, 401, cors);
         if (!isConfiguredAdmin(account, env)) return json({ error: "admin_required" }, 403, cors);
         if (!env.APPWRITE_API_KEY || !env.MARKETING_CAMPAIGNS_TABLE_ID) return json({ error: "marketing_storage_not_configured" }, 503, cors);
-        const base = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MARKETING_CAMPAIGNS_TABLE_ID}/rows`;
+        const base = `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${env.MARKETING_CAMPAIGNS_TABLE_ID}/rows`;
         const requestHeaders = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
         if (url.pathname === "/api/marketing/campaigns" && request.method === "GET") {
           const query = new URL(base);
@@ -1006,7 +1006,7 @@ export default {
           if (!saved.ok) return json({ error: "marketing_campaign_save_failed" }, 503, cors);
           return json({ campaign: { id: rowId, ...data } }, 201, cors);
         }
-        const deleteMatch = url.pathname.match(/^\\/api\\/marketing\\/campaigns\\/([a-f0-9-]{36})$/i);
+        const deleteMatch = url.pathname.match(/^\/api\/marketing\/campaigns\/([a-f0-9-]{36})$/i);
         if (deleteMatch && request.method === "DELETE") {
           const rowUrl = `${base}/${encodeURIComponent(deleteMatch[1])}`;
           const read = await fetch(rowUrl, { headers: requestHeaders });
@@ -1024,7 +1024,7 @@ export default {
             "You are the SuperTech AI marketing copywriter. Create accurate, responsible marketing copy. Never promise profits or guaranteed trading outcomes. Return ONLY valid JSON with a campaign object containing title,campaign_type,headline,details,event_date,event_time,venue,call_to_action,caption.",
             "If auto_mode is true, create an evergreen introduction to SuperTech AI and its tools without inventing events, current offers or performance statistics.",
             JSON.stringify(body || {}).slice(0, 5000),
-          ].join("\\n\\n");
+          ].join("\n\n");
           const generated = await callGemini(env, [{ role: "user", content: prompt }]);
           const raw = generated.answer.replace(/^\\s*```(?:json)?/i, "").replace(/```\\s*$/, "").trim();
           const parsed = JSON.parse(raw) as { campaign?: Record<string, unknown> };
