@@ -44,6 +44,7 @@ export interface Env {
   CONNECT_CONVERSATIONS_TABLE_ID?: string;
   CONNECT_MESSAGES_TABLE_ID?: string;
   CONNECT_CALLS_TABLE_ID?: string;
+  CONNECT_MEDIA_BUCKET_ID?: string;
   LIVEKIT_URL?: string;
   LIVEKIT_API_KEY?: string;
   LIVEKIT_API_SECRET?: string;
