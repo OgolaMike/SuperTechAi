@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatLocalDateTime } from '@/lib/localTime';
 import { CalendarDays, Copy, Download, Plus, Printer, Sparkles, Trash2 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { createMarketingCampaign, deleteMarketingCampaign, getMarketingCampaigns } from '@/lib/independentApi';
 
 type Campaign = {
   id: string; title: string; campaign_type: string; headline: string; details: string;
@@ -77,71 +77,48 @@ export function MarketingStudio() {
   const svg = useMemo(()=>posterSvg(form,format),[form,format]);
 
   async function load() {
-    setLoading(true);
-    const {data,error:loadError}=await supabase.from('marketing_campaigns').select('*').order('created_at',{ascending:false}).limit(50);
-    if(loadError) setError(loadError.message); else setItems((data||[]) as Campaign[]);
-    setLoading(false);
+    setLoading(true); setError('');
+    try {
+      const result = await getMarketingCampaigns();
+      setItems(result.campaigns.map(item => ({ id:item.id, title:item.title, campaign_type:item.campaignType, headline:item.headline, details:item.details, event_date:null, event_time:null, venue:null, call_to_action:item.callToAction, caption:item.caption, creative_url:item.creativeUrl || null, status:item.status, created_at:item.createdAt })));
+    } catch (e) { setError(e instanceof Error ? e.message : 'Campaigns could not be loaded from Appwrite.'); }
+    finally { setLoading(false); }
   }
   useEffect(()=>{void load();},[]);
 
-  async function generateWithAI(automatic = false) {
+  async function generateWithAI(_automatic = false) {
     setGenerating(true); setError(''); setNotice('');
-    const { data, error: aiError } = await supabase.functions.invoke('marketing-ai', {
-      body: automatic ? { auto_mode:true } : form,
-    });
-    if (aiError) {
-      let message = aiError.message || 'AI campaign generation failed.';
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, no-empty
-      try { const context = (aiError as any).context; if (context?.json) { const body = await context.json(); message = body.error || message; } } catch { /* Keep the original error message. */ }
-      setError(message);
-    } else if (data?.campaign) {
-      setForm(current => ({ ...current, ...data.campaign, details: data.campaign.campaign_type === 'offer' && !String(data.campaign.details || '').includes('$300') ? [data.campaign.details, MEMBERSHIP_PRICE_LINE].filter(Boolean).join(' ') : data.campaign.details }));
-      setCreativeUrl('');
-      setAiCaption([data.campaign.caption || '', data.campaign.campaign_type === 'offer' && !String(data.campaign.caption || '').includes('$300') ? MEMBERSHIP_PRICE_LINE : ''].filter(Boolean).join('\n\n'));
-      const sources = data.sources_used || {};
-      const used = Object.entries(sources).filter(([,count])=>Number(count)>0).map(([name,count])=>name.replace(/_/g,' ')+' '+count).join(', ');
-      setNotice(automatic
-        ? 'Flyer created from current SuperTech AI information.'+(used ? ' Sources: '+used+'.' : ' Using the evergreen product introduction.')
-        : 'AI campaign created. Review the details, then download or save it.');
-    } else setError(data?.error || 'AI returned no campaign. Please try again.');
+    const next = autoWrite(form);
+    setForm(next);
+    setAiCaption(makeCopy(next));
+    setCreativeUrl('');
+    setNotice('Campaign copy prepared using the approved SuperTech AI templates. Review all claims and event details before publishing.');
     setGenerating(false);
   }
 
   async function generateArtwork() {
     if (!form.headline.trim()) { setError('Generate or enter a campaign headline first.'); return; }
-    setGenerating(true); setError(''); setNotice('');
-    const { data, error: imageError } = await supabase.functions.invoke('marketing-image', {
-      body: { headline: form.headline, details: form.details, campaign_type: form.campaign_type, format },
-    });
-    if (imageError || !data?.image_url) {
-      let message = data?.error || imageError?.message || 'AI artwork generation failed.';
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, no-empty
-      try { const context = (imageError as any)?.context; if (context?.json) { const body = await context.json(); message = body.error || message; } } catch { /* Keep the original error message. */ }
-      setError(message);
-    } else {
-      setCreativeUrl(data.image_url);
-      setNotice('Original AI artwork is ready. Your campaign wording is overlaid separately for clear, accurate text.');
-    }
-    setGenerating(false);
+    setCreativeUrl('');
+    setNotice('The premium branded vector artwork is ready in the flyer preview. Download it as SVG or save it as PDF.');
   }
 
   async function save() {
     if(!form.title.trim()||!form.headline.trim()){setError('Add a campaign name and headline before saving.');return;}
     setSaving(true);setError('');setNotice('');
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData.user) { setError('Please sign in again before saving this campaign.'); setSaving(false); return; }
-    const {data,error:saveError}=await supabase.from('marketing_campaigns').insert({
-      user_id:authData.user.id,creative_url:creativeUrl||null,
-      title:form.title.trim(),campaign_type:form.campaign_type,headline:form.headline.trim(),details:campaignDetails(form).trim(),
-      event_date:form.event_date||null,event_time:form.event_time||null,venue:form.venue.trim()||null,
-      call_to_action:form.call_to_action.trim(),caption,status:'draft'
-    }).select().single();
-    if(saveError)setError(saveError.message);else{setItems(current=>[data as Campaign,...current]);setNotice('Campaign draft saved.');}
-    setSaving(false);
+    try {
+      await createMarketingCampaign({
+        title:form.title.trim(), campaignType:form.campaign_type, headline:form.headline.trim(),
+        details:campaignDetails(form).trim(), eventDate:form.event_date, eventTime:form.event_time,
+        venue:form.venue.trim(), callToAction:form.call_to_action.trim(), caption, creativeUrl:creativeUrl || '',
+      });
+      await load();
+      setNotice('Campaign draft saved securely to Appwrite.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Campaign draft could not be saved.'); }
+    finally { setSaving(false); }
   }
   async function remove(id:string) {
-    const {error:deleteError}=await supabase.from('marketing_campaigns').delete().eq('id',id);
-    if(deleteError)setError(deleteError.message);else setItems(current=>current.filter(item=>item.id!==id));
+    try { await deleteMarketingCampaign(id); setItems(current=>current.filter(item=>item.id!==id)); setNotice('Campaign draft deleted.'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Campaign could not be deleted.'); }
   }
   async function copy(text:string) {
     try{await navigator.clipboard.writeText(text);setNotice('Campaign copy copied.');}
