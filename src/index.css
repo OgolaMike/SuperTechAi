@@ -1064,3 +1064,100 @@ body, #root { touch-action: pan-y pinch-zoom; }
 @media (prefers-reduced-motion: reduce) {
   .brand-assembly--large, .brand-assembly__artwork { animation: none !important; filter: none !important; opacity: 1 !important; transform: none !important; }
 }
+
+
+/* SUPERTECH AI — unified premium intelligence-terminal finish */
+:root, .dark {
+  --canvas: 5 8 17;
+  --surface: 17 25 39;
+  --line: 212 175 55;
+  --ink: 241 246 255;
+  --ink-2: 168 184 204;
+  --ink-3: 119 139 163;
+  --accent: 54 164 255;
+  --warn: 230 190 83;
+}
+.light {
+  --canvas: 245 247 251;
+  --surface: 255 255 255;
+  --line: 170 132 37;
+  --ink: 17 27 44;
+  --ink-2: 57 72 94;
+  --ink-3: 91 108 130;
+  --accent: 0 113 220;
+  --warn: 155 112 20;
+}
+body {
+  background-image:
+    radial-gradient(ellipse at 8% -8%, rgb(212 175 55 / .105), transparent 34rem),
+    radial-gradient(ellipse at 96% 8%, rgb(var(--accent) / .105), transparent 38rem),
+    linear-gradient(180deg, rgb(var(--canvas)), rgb(var(--canvas)));
+  background-attachment: fixed;
+  letter-spacing: .005em;
+}
+.dark body { background-color: #050811; }
+::selection { background: rgb(var(--accent) / .28); color: rgb(var(--ink)); }
+.header-brand-link { filter: drop-shadow(0 0 13px rgb(212 175 55 / .22)); }
+.status-ribbon {
+  border-color: rgb(212 175 55 / .28) !important;
+  background: linear-gradient(105deg, rgb(212 175 55 / .075), rgb(var(--surface) / .48) 42%, rgb(var(--accent) / .065)) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 16px 42px -34px rgb(212 175 55 / .5);
+}
+.hud-panel {
+  border-color: rgb(212 175 55 / .3) !important;
+  background-image: linear-gradient(145deg, rgb(255 255 255 / .035), transparent 42%) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 16px 42px -34px rgb(0 0 0 / .75);
+}
+.hud-panel::before {
+  background: linear-gradient(115deg, rgb(212 175 55 / .88), rgb(var(--accent) / .7), transparent 42%, rgb(212 175 55 / .55)) !important;
+  background-size: 240% 240% !important;
+  opacity: .42 !important;
+}
+.hud-panel:hover::before { opacity: .82 !important; }
+nav[aria-label="Main navigation"] {
+  border-color: rgb(212 175 55 / .22) !important;
+  background: linear-gradient(120deg, rgb(212 175 55 / .045), rgb(var(--surface) / .4), rgb(var(--accent) / .035)) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 12px 34px -30px rgb(var(--accent) / .7);
+}
+nav[aria-label="Main navigation"] button[aria-current="page"] {
+  color: rgb(var(--accent)) !important;
+  background: linear-gradient(145deg, rgb(var(--accent) / .15), rgb(212 175 55 / .07)) !important;
+  border: 1px solid rgb(212 175 55 / .34);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 0 22px -13px rgb(var(--accent) / .9);
+}
+nav[aria-label="Main navigation"] button:not([aria-current="page"]):hover {
+  border-color: rgb(var(--accent) / .22);
+}
+.view-transition h1, .view-transition h2, .view-transition h3 {
+  text-wrap: balance;
+  letter-spacing: -.025em;
+}
+.view-transition h1, .view-transition h2 {
+  text-shadow: 0 1px 22px rgb(var(--accent) / .08);
+}
+.view-transition :where(input, select, textarea) {
+  border-color: rgb(212 175 55 / .22);
+  border-radius: .85rem;
+  background-color: rgb(var(--surface) / .72);
+}
+.view-transition :where(input, select, textarea):focus {
+  outline: 2px solid rgb(var(--accent) / .6);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px rgb(var(--accent) / .08);
+}
+.view-transition button:not(.slider-arrow) {
+  -webkit-tap-highlight-color: transparent;
+}
+.view-transition button:focus-visible {
+  outline: 2px solid rgb(var(--accent) / .85);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  body { background-attachment: scroll; }
+  nav[aria-label="Main navigation"] { border-radius: 1.15rem; }
+  .status-ribbon { padding: .85rem 1rem; }
+  .view-transition .hud-panel { border-radius: 1.05rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-panel::before { animation: none !important; }
+}
