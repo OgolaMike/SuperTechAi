@@ -69,7 +69,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const [now,setNow]=useState(epoch);
  const [aiModel,setAiModel]=useState<SignalLearningModel>(()=>trainSignalLearningModel([]));
  const {theme,toggle:toggleTheme}=useTheme();
- const {assets,states,status,lastTick,prices,loaded}=useDerivSignals(selectedSymbols);
+ const {assets,states,status,lastTick,prices,priceTickEpochs,loaded}=useDerivSignals(selectedSymbols);
  const pendingIdeas=useMemo(()=>buildStopOrderIdeas(assets,states,prices,aiModel,now),[assets,states,prices,aiModel,now]);
  const pendingAlerts=usePendingOrderAlerts(pendingIdeas,loaded&&alertReady,soundsEnabled);
  useEffect(()=>{let cancelled=false;loadMemberAlertModes(userId).finally(()=>{if(!cancelled)setAlertReady(true)});return()=>{cancelled=true}},[userId]);
@@ -81,7 +81,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const unifiedViews=useMemo(()=>views.filter(item=>item.granularity===14400&&superSignals.some(signal=>signal.symbol===item.symbol&&signal.direction===item.signal.direction&&signal.signalEpoch===item.signal.signalEpoch)),[views,superSignals]);
  const signalAlerts=useSignalAlerts(unifiedViews,loaded&&alertReady,soundsEnabled);
  const breakAlerts=useBreakRetestAlerts(assets,states,prices,loaded&&alertReady,soundsEnabled);
- const superHistory=useSuperSignalRecords(superSignals,loaded);
+ const superHistory=useSuperSignalRecords(superSignals,loaded,prices,priceTickEpochs);
  const sync=useSignalRecordSync(views,loaded);
  useEffect(()=>{let cancelled=false;fetchSignalRecords().then(rows=>{if(!cancelled)setAiModel(trainSignalLearningModel(rows))}).catch(()=>{if(!cancelled)setAiModel(trainSignalLearningModel([]))});return()=>{cancelled=true}},[sync.version]);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(epoch()),3000);return()=>window.clearInterval(timer)},[]);
