@@ -38,12 +38,14 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [p, c] = await Promise.all([
+      const [p, c, m] = await Promise.all([
         connectRequest<{ posts: Post[] }>("/api/connect/posts"),
         connectRequest<{ classes: ClassItem[] }>("/api/connect/classes"),
+        connectRequest<{ meetings: ClassItem[] }>("/api/connect/meetings"),
       ]);
       setPosts(p.posts || []);
       setClasses(c.classes || []);
+      setMeetings(m.meetings || []);
     } catch (e) { setError(e instanceof Error ? e.message : "Connect could not load."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
