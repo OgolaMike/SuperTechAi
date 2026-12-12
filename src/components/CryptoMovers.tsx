@@ -55,7 +55,7 @@ export function CryptoMovers({ aiModel = EMPTY_AI_MODEL }: { aiModel?: SignalLea
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [reloadKey]);
 
-  const dates = useMemo(() => [...new Set(load.movers.map((mover) => mover.tradeDate))], [load.movers]);
+  const dates = useMemo(() => [...new Set(load.movers.map((mover) => mover.tradeDate))].sort((a, b) => b.localeCompare(a)), [load.movers]);
   const activeDate = selectedDate && dates.includes(selectedDate) ? selectedDate : dates[0] ?? null;
   const dayMovers = useMemo(
     () => load.movers.filter((mover) => mover.tradeDate === activeDate).sort((a, b) => a.volumeRank - b.volumeRank),
@@ -83,7 +83,7 @@ export function CryptoMovers({ aiModel = EMPTY_AI_MODEL }: { aiModel?: SignalLea
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Crypto watch list</p>
           <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">Crypto market movers</h2>
           <p className="mt-1 max-w-2xl text-sm text-ink-2">
-            Explore live gainers and losers, historical market days, and a full interactive live chart with timeframe selection and band analysis.
+            Explore live market leaders plus seven separate completed daily gainers and losers, with a full interactive chart and band analysis.
           </p>
         </div>
         <button
@@ -139,8 +139,8 @@ export function CryptoMovers({ aiModel = EMPTY_AI_MODEL }: { aiModel?: SignalLea
       ) : (
         <>
           <div className="flex items-center justify-between gap-3 text-xs text-ink-3">
-            <span>{dates.length} of 7 daily snapshots available</span>
-            <span>Select a date to view that day's rankings</span>
+            <span>{dates.length} completed daily snapshots · 7-day history</span>
+            <span>Newest day first · select any of the last 7 completed days</span>
           </div>
           <div role="tablist" className="flex flex-wrap gap-2">
             {dates.map((date) => (
@@ -162,8 +162,8 @@ export function CryptoMovers({ aiModel = EMPTY_AI_MODEL }: { aiModel?: SignalLea
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Leaderboard title="Top gainers" tone="up" movers={gainers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
-            <Leaderboard title="Top losers" tone="down" movers={losers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
+            <Leaderboard title={`Top gainers · ${activeDate}`} tone="up" movers={gainers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
+            <Leaderboard title={`Top losers · ${activeDate}`} tone="down" movers={losers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
           </div>
           <WatchListTable movers={dayMovers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
         </>
