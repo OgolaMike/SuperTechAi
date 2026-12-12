@@ -162,8 +162,8 @@ export function CryptoMovers({ aiModel = EMPTY_AI_MODEL }: { aiModel?: SignalLea
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Leaderboard title="Top gainers · {activeDate}" tone="up" movers={gainers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
-            <Leaderboard title="Top losers · {activeDate}" tone="down" movers={losers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
+            <Leaderboard title={`Top gainers · ${activeDate}`} tone="up" movers={gainers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
+            <Leaderboard title={`Top losers · ${activeDate}`} tone="down" movers={losers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
           </div>
           <WatchListTable movers={dayMovers} selectedSymbol={selectedSymbol} onSelect={setSelectedSymbol} />
         </>
