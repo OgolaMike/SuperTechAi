@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Camera, CheckCircle2, ImagePlus, Loader2, ShieldCheck, UserRound, X } from 'lucide-react';
+import { Camera, CheckCircle2, Loader2, ShieldCheck, UserRound, X } from 'lucide-react';
 import { appwriteAccount, appwriteFilePreviewUrl, appwriteUploadFile } from '@/lib/appwrite';
 import { getIndependentProfile, updateIndependentProfile } from '@/lib/independentApi';
 
@@ -101,7 +101,7 @@ export function MemberProfileDialBox({ email }: { email: string }) {
       const previous = avatarFileId;
       setAvatarFileId(newFileId);
       setAvatarUrl(appwriteFilePreviewUrl(AVATAR_BUCKET, newFileId) + '&v=' + Date.now());
-      setNotice('Your profile photo is updated.');
+      setNotice('Your profile photo is updated.');\n      window.dispatchEvent(new Event('supertech:profile-updated'));
       if (previous && previous !== newFileId) await appwriteAccount.deleteFile(AVATAR_BUCKET, previous).catch(() => undefined);
     } catch (e) {
       if (newFileId) await appwriteAccount.deleteFile(AVATAR_BUCKET, newFileId).catch(() => undefined);
@@ -117,7 +117,7 @@ export function MemberProfileDialBox({ email }: { email: string }) {
       const next = { ...prefs }; delete next[AVATAR_PREF];
       await appwriteAccount.updatePrefs(next);
       await appwriteAccount.deleteFile(AVATAR_BUCKET, avatarFileId).catch(() => undefined);
-      setAvatarFileId(''); setAvatarUrl(''); setNotice('Your profile photo has been removed.');
+      setAvatarFileId(''); setAvatarUrl(''); setNotice('Your profile photo has been removed.');\n      window.dispatchEvent(new Event('supertech:profile-updated'));
     } catch (e) { setError(e instanceof Error ? e.message : 'Your profile photo could not be removed.'); }
     finally { setUploading(false); }
   };
