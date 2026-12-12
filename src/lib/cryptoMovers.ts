@@ -79,12 +79,12 @@ async function loadSevenDayHistory():Promise<CryptoMover[]>{
  for(let offset=0;offset<symbols.length;offset+=concurrency){
   const batch=symbols.slice(offset,offset+concurrency);
   const results=await Promise.allSettled(batch.map(async ticker=>{
-   const candles=await proxyJson<BinanceKline[]>(`${host}/api/v3/klines?symbol=${ticker.symbol}&interval=1d&limit=7`);
+   const candles=await proxyJson<BinanceKline[]>(`${host}/api/v3/klines?symbol=${ticker.symbol}&interval=1d&limit=8`);
    if(!Array.isArray(candles))return [];
    return candles.map(candle=>{
     const open=Number(candle[1]),close=Number(candle[4]),quoteVolume=Number(candle[7]);
     return {tradeDate:new Date(Number(candle[0])).toISOString().slice(0,10),symbol:ticker.symbol,base:ticker.symbol.slice(0,-4),open,close,changePct:open>0?(close-open)/open*100:0,quoteVolume,volumeRank:0,source:'Binance 1D candles'};
-   }).filter(row=>row.open>0&&row.close>0&&row.quoteVolume>0);
+   }).filter(row=>row.open>0&&row.close>0&&row.quoteVolume>0&&row.tradeDate<new Date().toISOString().slice(0,10));
   }));
   for(const result of results)if(result.status==='fulfilled')rows.push(...result.value);
  }
