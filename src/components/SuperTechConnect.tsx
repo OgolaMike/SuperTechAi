@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Camera, CheckCircle2, Clock3, GraduationCap, MessageCircle, Mic, MonitorUp, Radio, Send, ShieldCheck, Users, Video, X } from "lucide-react";
-import { connectRequest } from "@/lib/independentApi";
+import { connectRequest } from "@/lib/connectApi";
 
 type Post = { id: string; authorName: string; body: string; category: string; createdAt: string; commentsCount: number };
 type ClassItem = { id: string; title: string; description: string; startsAt: string; durationMinutes: number; hostName: string; status: string };
