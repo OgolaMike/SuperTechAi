@@ -128,16 +128,60 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       if (!conversation || (conversation.member_one_id !== account.$id && conversation.member_two_id !== account.$id)) return json({ error: "conversation_not_found" }, 404, cors);
       if (request.method === "GET") {
         const rows = await list(env, tables.messages, [{ method: "equal", attribute: "conversation_id", values: [conversation.$id] }, { method: "orderAsc", attribute: "created_at" }, { method: "limit", values: [100] }]);
-        return json({ messages: rows.map(row => ({ id: row.$id, senderId: row.sender_id, body: row.body, createdAt: row.created_at })) }, 200, cors);
+        const now = new Date().toISOString();
+        await Promise.all(rows.filter(row => row.sender_id !== account.$id && !row.read_at).map(row => patch(env, tables.messages, row.$id, { read_at: now })));
+        return json({ messages: rows.map(row => ({
+          id: row.$id, senderId: row.sender_id, body: row.body, createdAt: row.created_at,
+          readAt: row.sender_id !== account.$id ? (row.read_at || now) : (row.read_at || ""),
+          messageType: row.message_type || "text", attachmentId: row.attachment_id || "",
+          attachmentName: row.attachment_name || "", attachmentMime: row.attachment_mime || "",
+          attachmentSize: Number(row.attachment_size) || 0,
+        })) }, 200, cors);
       }
       if (request.method === "POST") {
         const body = await request.json().catch(() => null) as Record<string, unknown> | null;
         const message = text(body?.body, 4000);
         if (!message) return json({ error: "message_required" }, 400, cors);
         const now = new Date().toISOString();
-        const row = await create(env, tables.messages, { conversation_id: conversation.$id, sender_id: account.$id, body: message, created_at: now, read_at: "" });
+        const row = await create(env, tables.messages, { conversation_id: conversation.$id, sender_id: account.$id, body: message, created_at: now, read_at: "", message_type: "text", attachment_id: "", attachment_name: "", attachment_mime: "", attachment_size: 0 });
         await patch(env, tables.conversations, conversation.$id, { last_message: message.slice(0, 180), updated_at: now });
-        return json({ message: { id: row.$id, senderId: account.$id, body: message, createdAt: now } }, 201, cors);
+        return json({ message: { id: row.$id, senderId: account.$id, body: message, createdAt: now, readAt: "", messageType: "text" } }, 201, cors);
+      }
+    }
+    const uploadMatch = path.match(/^\\/api\\/connect\\/messenger\\/conversations\\/([A-Za-z0-9_-]{1,36})\\/attachments$/);
+    if (uploadMatch && request.method === "POST") {
+      const conversation = await get(env, tables.conversations, uploadMatch[1]);
+      if (!conversation || (conversation.member_one_id !== account.$id && conversation.member_two_id !== account.$id)) return json({ error: "conversation_not_found" }, 404, cors);
+      if (!env.CONNECT_MEDIA_BUCKET_ID) return json({ error: "messenger_media_not_configured" }, 503, cors);
+      const form = await request.formData();
+      const file = form.get("file");
+      if (!(file instanceof File) || !file.size) return json({ error: "attachment_file_required" }, 400, cors);
+      if (file.size > 20 * 1024 * 1024) return json({ error: "attachment_too_large" }, 413, cors);
+      const allowed = new Set(["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime","audio/mpeg","audio/mp4","audio/wav","audio/ogg","audio/webm","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/zip"]);
+      const mime = (file.type || "application/octet-stream").toLowerCase();
+      if (!allowed.has(mime)) return json({ error: "attachment_type_not_allowed" }, 415, cors);
+      const originalName = text(file.name, 180).replace(/[\\/\\r\\n\\0]/g, "_") || "shared-file";
+      const extension = originalName.includes(".") ? originalName.split(".").pop()!.toLowerCase() : "";
+      const allowedExtensions = new Set(["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]);
+      if (!allowedExtensions.has(extension)) return json({ error: "attachment_extension_not_allowed" }, 415, cors);
+      const bucket = env.APPWRITE_ENDPOINT.replace(/\\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
+      const fileId = crypto.randomUUID().replace(/-/g, "");
+      const uploadForm = new FormData();
+      uploadForm.append("fileId", fileId);
+      uploadForm.append("file", file, originalName);
+      const uploaded = await fetch(bucket, { method: "POST", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, body: uploadForm });
+      if (!uploaded.ok) return json({ error: "attachment_upload_failed", detail: "Appwrite Storage could not accept this file." }, 502, cors);
+      const now = new Date().toISOString();
+      const caption = text(form.get("caption"), 1000);
+      const messageType = mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "file";
+      try {
+        const row = await create(env, tables.messages, { conversation_id: conversation.$id, sender_id: account.$id, body: caption, created_at: now, read_at: "", message_type: messageType, attachment_id: fileId, attachment_name: originalName, attachment_mime: mime, attachment_size: file.size });
+        const summary = caption || (messageType === "image" ? "📷 Photo" : messageType === "video" ? "🎬 Video" : messageType === "audio" ? "🎤 Voice message" : "📎 " + originalName);
+        await patch(env, tables.conversations, conversation.$id, { last_message: summary.slice(0, 180), updated_at: now });
+        return json({ message: { id: row.$id, senderId: account.$id, body: caption, createdAt: now, readAt: "", messageType, attachmentId: fileId, attachmentName: originalName, attachmentMime: mime, attachmentSize: file.size } }, 201, cors);
+      } catch (error) {
+        await fetch(bucket + "/" + encodeURIComponent(fileId), { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
+        throw error;
       }
     }
     if (path === "/api/connect/messenger/calls" && request.method === "POST") {
