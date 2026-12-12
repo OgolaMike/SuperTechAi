@@ -63,15 +63,15 @@ try { bucket=await storageRequest(mediaBucketUrl); }
 catch(error) {
  if(error.status!==404)throw error;
  try { bucket=await storageRequest(endpoint+"/storage/buckets","POST",{
-  bucketId:mediaBucketId,name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,
+  bucketId:mediaBucketId,name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,
   maximumFileSize:20971520,
   allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]
  }); } catch(createError) { if(createError.status!==409)throw createError;bucket=await storageRequest(mediaBucketUrl); }
 }
-if((bucket.$permissions||[]).length||bucket.fileSecurity!==true) {
- await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
+if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true) {
+ await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
  bucket=await storageRequest(mediaBucketUrl);
 }
-if((bucket.$permissions||[]).length||bucket.fileSecurity!==true)throw new Error("Messenger media bucket must be private and file-secured.");
+if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true)throw new Error("Messenger media bucket must be private, file-secured and encrypted at rest.");
 console.log("Verified private media bucket:",mediaBucketId);
 console.log("SUCCESS: Connect schema provisioned. No member content was created or modified.");
