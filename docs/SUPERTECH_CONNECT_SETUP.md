@@ -1,50 +1,77 @@
-# SuperTech Connect deployment setup (Appwrite edition)
+# SuperTech Connect and Messenger deployment setup (Appwrite edition)
 
-SuperTech Connect is isolated to the Appwrite edition. It uses the authenticated independent Worker and private Appwrite TablesDB rows; it does not use Supabase.
+SuperTech Connect and SuperTech Messenger run on the Appwrite edition only. Authenticated requests use the independent Cloudflare Worker and private Appwrite TablesDB/Storage resources. The Messenger does not use Supabase.
 
-## 1. Provision the private Appwrite schema
+## 1. Provision private Appwrite resources
 
-Run from the repository root with an Appwrite server API key that has TablesDB schema permissions:
+Run from the repository root with an Appwrite server API key that has TablesDB and Storage permissions:
 
 ```bash
 APPWRITE_API_KEY=... npm run provision:connect
 ```
 
-The provisioner creates four private, row-secured tables: `connect_posts`, `connect_comments`, `connect_events`, and `connect_attendance`. It is idempotent and creates schema only. After this PR is merged, the repository Actions workflow named “Provision Appwrite SuperTech Connect” can run it with the explicit confirmation input set to yes. That workflow uses the existing APPWRITE_API_KEY repository secret and does not write member content.
+The idempotent provisioner creates/verifies private, row-secured tables for:
+- Community posts, comments, classes/meetings and attendance.
+- Private one-to-one conversations, messages and calls.
+- Unique member usernames.
+- Browser push subscriptions.
 
-## 2. Configure LiveKit Cloud
+It also creates/verifies the private `connect-media` Storage bucket. The bucket accepts common image, video, audio and document formats up to 20 MiB. Existing messages are preserved; new attachment metadata columns are optional for backward compatibility. The provisioner does not create, edit or delete member content.
 
-Create a LiveKit project and copy its WebSocket URL, API key, and API secret. The API secret must remain server-side.
+After merge, the GitHub Actions workflow **Provision Appwrite SuperTech Connect** can run with the explicit confirmation input set to `yes`. It uses the repository's `APPWRITE_API_KEY` secret.
 
-Set the public endpoint in `workers/independent-api/wrangler.toml`:
+## 2. Configure LiveKit audio, video and screen sharing
 
-```toml
-LIVEKIT_URL = "wss://YOUR_PROJECT.livekit.cloud"
-```
-
-Set secrets for the Worker (never commit these values):
+Create a LiveKit project and copy its WebSocket URL, API key and API secret. Configure:
+- `LIVEKIT_URL` as the project's `wss://...` endpoint in `workers/independent-api/wrangler.toml`.
+- `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` as Cloudflare Worker secrets.
 
 ```bash
 npx wrangler secret put LIVEKIT_API_KEY --config workers/independent-api/wrangler.toml
 npx wrangler secret put LIVEKIT_API_SECRET --config workers/independent-api/wrangler.toml
 ```
 
-The client loads the LiveKit browser SDK at runtime from esm.sh. The browser receives only short-lived, room-scoped participant tokens minted by the authenticated Worker. Member IDs are used as opaque participant identities; display names are separate.
+The browser receives only short-lived, room-scoped tokens. Screen sharing is available in LiveKit rooms, including one-to-one Messenger calls. The operating system/browser controls the share picker; users can select a screen or supported app/window such as MT5. Screen capture availability depends on browser and OS support. Android and iOS browsers may restrict app/window sharing; latest Chrome on a supported desktop provides the broadest support.
 
-## 3. Release gates
+## 3. Configure background call and message notifications
 
-Before enabling production meetings:
+The service worker already handles Web Push notifications. Messenger uses VAPID and an Appwrite subscription registry; it does not use the Supabase push service.
 
-- Provision and verify the four private Appwrite tables.
-- Configure LiveKit URL, API key, and API secret in the Worker.
-- Deploy the Worker and the Appwrite Pages build.
-- Test two approved member accounts in separate browsers/devices.
-- Verify camera, microphone, screen sharing, host moderation, room isolation, class start-window enforcement, and attendance writes.
-- Confirm denied access for pending/suspended members and non-admin attempts to schedule classes.
-- Test on Android Chrome and Safari/iOS.
+Generate a fresh VAPID key pair on a trusted local machine:
 
-## Current feature scope
+```bash
+node scripts/generate-messenger-vapid.mjs
+```
 
-This first implementation provides member-authenticated community posts and comments, admin-scheduled classes/meetings, room-scoped LiveKit tokens, live audio/video, screen sharing, ephemeral in-room text chat, and attendance records.
+The script prints three values. Store them in the Cloudflare Worker environment (never commit the private JWK):
 
-Recording/egress, replay publishing, media attachments, reactions, persistent chat history, moderation queues and must not be advertised as available until separately built and tested.
+```bash
+npx wrangler secret put VAPID_PRIVATE_KEY --config workers/independent-api/wrangler.toml
+npx wrangler secret put VAPID_PUBLIC_KEY --config workers/independent-api/wrangler.toml
+npx wrangler secret put VAPID_SUBJECT --config workers/independent-api/wrangler.toml
+```
+
+Paste the matching generated value at each prompt. The subject should be a valid contact URI such as `mailto:supertechai.254@gmail.com`. Deploy the Worker after setting all three. Members then open Messenger and select **Enable call alerts**, granting browser notification permission. Incoming calls and new messages can then wake the installed PWA through the browser's push service, subject to OS/browser battery and notification settings. A browser permission prompt alone is not enough; all three VAPID values must be configured.
+
+## 4. Release validation
+
+Before production use:
+- Verify every Appwrite table and the private media bucket.
+- Configure and verify LiveKit and VAPID Worker secrets.
+- Test unique usernames and duplicate rejection with two separate approved accounts.
+- Test text, photo, video, audio/voice-note and document uploads, including denied file types and files over 20 MiB.
+- Verify private attachment downloads are denied to non-participants.
+- Verify sent/read receipts on both accounts.
+- Test incoming call notifications with the PWA closed, then accept and end calls.
+- Test camera, microphone, screen sharing, room isolation and reconnect behaviour on Android Chrome and desktop Chrome.
+- Verify denied access for pending/suspended members.
+
+## Security and feature scope
+
+- All API routes require a valid Appwrite session JWT and approved membership.
+- Message and attachment records are private server-side Appwrite data; media is streamed only after verifying the requesting account is a conversation participant.
+- The Worker keeps Appwrite and LiveKit server credentials out of the browser.
+- Web Push is opt-in and requires the VAPID configuration above.
+- Current chat transport is authenticated and private, but it is **not yet end-to-end encrypted**. Server-side access controls are not a substitute for E2EE. Do not describe Messenger as having WhatsApp-level E2EE until client-side key exchange, multi-device key recovery, identity verification and independent cryptographic review are complete.
+- Group conversations, group calls, encrypted backups, message editing/deletion, disappearing messages and full call history are not part of this release.
+- Recording/egress and replay publishing are not enabled.
