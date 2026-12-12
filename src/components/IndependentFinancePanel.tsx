@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getIndependentFinancialLedger, getIndependentCommissions, type IndependentLedgerEntry, type IndependentCommission } from '@/lib/independentApi';
+import { useSession } from '@/lib/sessionContext';
+import { getIndependentFinancialLedger, getIndependentCommissions, fetchAdminPaymentOrders, reviewAdminPaymentOrder, type AdminPaymentOrder, type IndependentLedgerEntry, type IndependentCommission } from '@/lib/independentApi';
 
 const CATEGORIES = [
   { key: 'direct', label: 'Direct Referrals', description: 'Earnings from your personally referred members' },
@@ -30,6 +31,9 @@ function formatType(type: string) {
 }
 
 export function IndependentFinancePanel() {
+  const { isAdmin } = useSession();
+  const [paymentOrders, setPaymentOrders] = useState<AdminPaymentOrder[]>([]);
+  const [reviewBusy, setReviewBusy] = useState('');
   const [entries, setEntries] = useState<IndependentLedgerEntry[]>([]);
   const [commissions, setCommissions] = useState<IndependentCommission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,14 +61,33 @@ export function IndependentFinancePanel() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getIndependentFinancialLedger(), getIndependentCommissions()])
-      .then(([ledger, earned]) => {
-        if (active) { setEntries(ledger.entries); setCommissions(earned.commissions); }
+    void Promise.all([
+      getIndependentFinancialLedger(), getIndependentCommissions(),
+      ...(isAdmin ? [fetchAdminPaymentOrders()] : []),
+    ])
+      .then(([ledger, earned, admin]) => {
+        if (active) {
+          setEntries(ledger.entries); setCommissions(earned.commissions);
+          if (admin && 'orders' in admin) setPaymentOrders(admin.orders);
+        }
       })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : 'Financial records are unavailable.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [isAdmin]);
+
+  const reviewPayment = async (orderId: string, action: "verify" | "reject") => {
+    const reason = action === "reject" ? window.prompt("Enter the reason for rejecting this payment:") || "" : "";
+    if (action === "reject" && reason.trim().length < 5) return;
+    setReviewBusy(orderId); setError('');
+    try {
+      const result = await reviewAdminPaymentOrder(orderId, action, reason);
+      setPaymentOrders(current => current.map(order => order.id === orderId ? { ...order, status: result.status, reviewReason: action === "reject" ? reason : "Verified against confirmed TRON USDT TRC20 transfer." } : order));
+      setNotice(result.message);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Payment review failed.'); }
+    finally { setReviewBusy(''); }
+  };
+
 
   return <section className="mt-8 space-y-5">
     <div>
@@ -92,6 +115,17 @@ export function IndependentFinancePanel() {
         </article>;
       })}
     </div>
+    {isAdmin && <div className="space-y-3 pt-4">
+      <div><p className="text-xs font-bold uppercase tracking-[.18em] text-accent">Company control</p><h3 className="mt-1 text-lg font-semibold text-ink">Membership payment review</h3><p className="mt-1 text-sm text-ink-2">Submitted payment hashes are checked against confirmed USDT TRC20 transfers. Verification does not automatically activate membership or release commissions.</p></div>
+      {paymentOrders.map(order => <article key={order.id} className="space-y-2 rounded-xl border border-line/15 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-ink">{order.packageCode === 'automation_500' ? 'Automation membership' : 'Standard membership'} · {order.amount.toFixed(2)} {order.currency}</p><span className="rounded-full border border-line/20 px-2 py-1 text-xs capitalize text-ink-2">{order.status}</span></div>
+        <p className="break-all text-xs text-ink-3">Member: {order.userId} · TX: {order.transactionHash}</p>
+        <p className="text-xs text-ink-3">Submitted: {new Date(order.createdAt).toLocaleString()}</p>
+        {order.reviewReason && <p className="text-xs text-ink-2">Review: {order.reviewReason}</p>}
+        {order.status === 'submitted' && <div className="flex flex-wrap gap-2"><button disabled={!!reviewBusy} onClick={() => void reviewPayment(order.id,'verify')} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-canvas disabled:opacity-50">{reviewBusy === order.id ? 'Checking…' : 'Verify on TRON'}</button><button disabled={!!reviewBusy} onClick={() => void reviewPayment(order.id,'reject')} className="rounded-lg border border-down/30 px-3 py-2 text-xs text-down disabled:opacity-50">Reject with reason</button></div>}
+      </article>)}
+      {!loading && paymentOrders.length === 0 && <p className="rounded-xl border border-line/15 p-4 text-sm text-ink-2">No membership payment submissions are available for review.</p>}
+    </div>}
     {earnings.other > 0 && <p className="rounded-xl border border-line/15 p-3 text-xs text-ink-2">Other recorded commission types: {earnings.other.toFixed(2)} USDT. They are not included in the four category cards.</p>}
     {error && <p role="alert" className="rounded-xl border border-down/20 p-3 text-sm text-down">{error}</p>}
     {loading && <p className="text-sm text-ink-2">Loading your records…</p>}
