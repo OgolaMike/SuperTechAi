@@ -94,6 +94,34 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       if (!row) row = await create(env, tables.conversations, { member_one_id: first, member_two_id: second, member_one_name: first === account.$id ? ownUsername : peerUsername, member_two_name: second === account.$id ? ownUsername : peerUsername, last_message: "", created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, id);
       return json({ conversation: { id: row.$id, peerId, peerName: peerUsername } }, 200, cors);
     }
+    const attachmentMatch = path.match(/^\/api\/connect\/messenger\/conversations\/([A-Za-z0-9_-]{1,36})\/attachments\/([A-Za-z0-9_-]{1,36})$/);
+    if (attachmentMatch && request.method === "GET") {
+      const conversation = await get(env, tables.conversations, attachmentMatch[1]);
+      if (!conversation || (conversation.member_one_id !== account.$id && conversation.member_two_id !== account.$id)) return json({ error: "conversation_not_found" }, 404, cors);
+      if (!env.CONNECT_MEDIA_BUCKET_ID) return json({ error: "messenger_media_not_configured" }, 503, cors);
+      const rows = await list(env, tables.messages, [
+        { method: "equal", attribute: "conversation_id", values: [conversation.$id] },
+        { method: "equal", attribute: "attachment_id", values: [attachmentMatch[2]] },
+        { method: "limit", values: [1] },
+      ]);
+      const message = rows[0];
+      if (!message) return json({ error: "attachment_not_found" }, 404, cors);
+      const fileUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files/" + encodeURIComponent(attachmentMatch[2]) + "/view";
+      const range = request.headers.get("range");
+      const upstream = await fetch(fileUrl, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, ...(range ? { Range: range } : {}) }, cache: "no-store" });
+      if (!upstream.ok) return json({ error: "attachment_download_failed" }, upstream.status, cors);
+      const responseHeaders = new Headers(cors);
+      responseHeaders.set("Content-Type", String(message.attachment_mime || "application/octet-stream"));
+      responseHeaders.set("Content-Disposition", "inline; filename*=UTF-8''" + encodeURIComponent(String(message.attachment_name || "attachment")));
+      responseHeaders.set("Cache-Control", "private, no-store");
+      responseHeaders.set("X-Content-Type-Options", "nosniff");
+      const contentLength = upstream.headers.get("content-length");
+      if (contentLength) responseHeaders.set("Content-Length", contentLength);
+      const contentRange = upstream.headers.get("content-range");
+      if (contentRange) responseHeaders.set("Content-Range", contentRange);
+      responseHeaders.set("Accept-Ranges", upstream.headers.get("accept-ranges") || "bytes");
+      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+    }
     const messagesMatch = path.match(/^\/api\/connect\/messenger\/conversations\/([A-Za-z0-9_-]{1,36})\/messages$/);
     if (messagesMatch) {
       const conversation = await get(env, tables.conversations, messagesMatch[1]);
