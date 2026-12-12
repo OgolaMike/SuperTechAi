@@ -2,7 +2,7 @@ import type { Env } from "./index";
 
 type Account = { $id: string; email: string; name?: string };
 type Row = { $id: string; user_id?: string; email?: string; sponsor_user_id?: string; team_owner_id?: string; role?: string; status?: string; referral_code?: string; created_at?: string };
-type CampaignRow = { $id: string; owner_user_id: string; title: string; campaign_type: string; headline: string; details: string; call_to_action: string; caption: string; creative_url: string; status: string; created_at: string; updated_at: string };
+type CampaignRow = { $id: string; owner_user_id: string; title: string; campaign_type: string; headline: string; details: string; event_date?: string; event_time?: string; venue?: string; call_to_action: string; caption: string; creative_url: string; status: string; created_at: string; updated_at: string };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const root = (env: Env, table: string) => `${env.APPWRITE_ENDPOINT.replace(/\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${encodeURIComponent(table)}/rows`;
 const headers = (env: Env) => ({ "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY!, "Content-Type": "application/json" });
