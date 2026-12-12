@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { academyVideoStreamUrl, fetchAcademyVideos, fetchAcademyProgress, saveAcademyProgress } from '@/lib/independentApi';
 import { AcademyAIHub } from './AcademyAIHub';
 import { BookOpen, CheckCircle2, ChevronRight, Clock3, GraduationCap, PlayCircle, Search, ShieldCheck, Video } from 'lucide-react';
 
@@ -124,33 +124,50 @@ export function SuperTechAcademy({ isAdmin }: { isAdmin: boolean }) {
   useEffect(() => {
     let active = true;
     const loadPublishedVideos = async () => {
-      const { data, error } = await supabase.from('academy_videos')
-        .select('id,lesson_id,lesson_title,status,video_url,thumbnail_url,screenshots,created_at,failure_reason')
-        .order('created_at', { ascending: false });
-      if (!active) return;
-      if (error) {
-        setVideoError('Published Academy videos could not be loaded.');
-        return;
-      }
-      const withLinks = await Promise.all((data || []).map(async (video) => {
-        if (video.status !== 'completed' || !video.video_url) return video;
-        const { data: signed, error: signedError } = await supabase.storage
-          .from('academy-videos').createSignedUrl(video.video_url, 60 * 60 * 24 * 7);
-        const screenshotRows = Array.isArray(video.screenshots) ? video.screenshots : [];
-        const screenshots = await Promise.all(screenshotRows.map(async (shot) => {
-          const { data: imageLink } = await supabase.storage.from('academy-videos').createSignedUrl(shot.path, 60 * 60 * 24 * 7);
-          return { ...shot, url: imageLink?.signedUrl || '' };
+      try {
+        const { videos: publishedVideos } = await fetchAcademyVideos(false);
+        const withLinks = await Promise.all(publishedVideos.map(async (video) => {
+          let streamUrl: string | null = null;
+          try {
+            streamUrl = await academyVideoStreamUrl(video.streamUrl);
+          } catch {
+            streamUrl = null;
+          }
+          return {
+            id: video.id,
+            lesson_id: video.lessonId,
+            lesson_title: video.title,
+            status: video.status === 'published' ? 'completed' as const : 'processing' as const,
+            video_url: streamUrl,
+            thumbnail_url: null,
+            screenshots: [],
+            created_at: '',
+          };
         }));
-        return { ...video, video_url: signedError ? null : signed?.signedUrl || null, screenshots };
-      }));
-      if (active) {
-        setVideos(withLinks as AcademyVideo[]);
-        setVideoError('');
+        if (active) {
+          setVideos(withLinks);
+          setVideoError('');
+        }
+      } catch {
+        if (active) setVideoError('Appwrite Academy videos could not be loaded. Please check your approved membership and try again.');
       }
     };
     void loadPublishedVideos();
     const refreshId = window.setInterval(() => { void loadPublishedVideos(); }, 60_000);
     return () => { active = false; window.clearInterval(refreshId); };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchAcademyProgress().then((progress) => {
+      if (active && Array.isArray(progress.completedIds)) {
+        setCompleted(progress.completedIds);
+        localStorage.setItem('supertech-academy-completed', JSON.stringify(progress.completedIds));
+      }
+    }).catch(() => {
+      // Keep the locally cached progress available if the Appwrite service is temporarily unavailable.
+    });
+    return () => { active = false; };
   }, []);
 
   const selected = LESSONS.find((lesson) => lesson.id === selectedId) ?? LESSONS[0];
@@ -164,6 +181,9 @@ export function SuperTechAcademy({ isAdmin }: { isAdmin: boolean }) {
     const next = completed.includes(selected.id) ? completed : [...completed, selected.id];
     setCompleted(next);
     localStorage.setItem('supertech-academy-completed', JSON.stringify(next));
+    void saveAcademyProgress(next).catch(() => {
+      setVideoError('Your progress is saved on this device. Cloud sync will retry when the Academy service is available.');
+    });
   };
 
 
