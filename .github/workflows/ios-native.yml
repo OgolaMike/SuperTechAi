@@ -1,0 +1,33 @@
+name: Native iOS companion validation
+
+on:
+  pull_request:
+    paths:
+      - "ios-native/**"
+      - ".github/workflows/ios-native.yml"
+  push:
+    branches:
+      - "feat/ios-supertech-app"
+    paths:
+      - "ios-native/**"
+      - ".github/workflows/ios-native.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios-native
+        run: xcodegen generate
+      - name: Resolve Swift packages
+        working-directory: ios-native
+        run: xcodebuild -resolvePackageDependencies -project SuperTechAI.xcodeproj -scheme SuperTechAI
+      - name: Build iOS simulator app
+        working-directory: ios-native
+        run: xcodebuild -project SuperTechAI.xcodeproj -scheme SuperTechAI -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
