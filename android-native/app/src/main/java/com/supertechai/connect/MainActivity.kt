@@ -76,8 +76,8 @@ class MainActivity : ComponentActivity() {
                 var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
                 var pendingWebPermission by remember { mutableStateOf<PermissionRequest?>(null) }
 
-                val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-                    fileChooserCallback?.onReceiveValue(uri?.let { arrayOf(it) })
+                val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+                    fileChooserCallback?.onReceiveValue(uris.toTypedArray())
                     fileChooserCallback = null
                 }
                 val webPermissionLauncher = rememberLauncherForActivityResult(
@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
                                             ): Boolean {
                                                 fileChooserCallback?.onReceiveValue(null)
                                                 fileChooserCallback = callback
-                                                filePicker.launch("*/*")
+                                                filePicker.launch(arrayOf("*/*"))
                                                 return true
                                             }
 
