@@ -183,6 +183,7 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
       lk.on(RoomEvent.TrackSubscribed,(value)=>{if(!mounted)return;const track=value as LKTrack;const el=track.attach();el.className="h-full w-full rounded-xl object-cover";remoteRef.current?.appendChild(el);});
       lk.on(RoomEvent.DataReceived,(payload,participant,...rest)=>{const topic=rest[1];if(!mounted||topic!=="supertech-connect-chat")return;try{const parsed=JSON.parse(new TextDecoder().decode(payload as Uint8Array)) as {body?:string;at?:string};const messageBody=typeof parsed.body==="string"?parsed.body:"";if(messageBody.trim())setChat(current=>[...current,{id:crypto.randomUUID(),author:(participant as {name?:string;identity?:string}|undefined)?.name||"Member",body:messageBody.slice(0,600),at:parsed.at||new Date().toISOString()}].slice(-80));}catch{/* Ignore non-chat room data packets. */}});
       lk.on(RoomEvent.TrackUnsubscribed,value=>(value as LKTrack).detach().forEach(el=>el.remove()));
+      lk.on(RoomEvent.LocalTrackUnpublished,publication=>{if((publication as {source?:string}).source==="screen_share"&&mounted){setSharing(false);setStatus("Screen sharing stopped.");}});
       try{
         await lk.connect(room.serverUrl,room.token);
         const tracks=await createLocalTracks({audio:true,video:room.kind!=="audio"});
