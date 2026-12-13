@@ -246,10 +246,12 @@ export async function handleConnectRequest(
       if (!admin) return json({ error: "admin_required", detail: "Only administrators can schedule official meetings in this release." }, 403, cors);
       const body = await request.json().catch(() => null) as Record<string, unknown> | null;
       const title = safeText(body?.title, 120);
-      const startsAt = safeText(body?.startsAt, 40);
-      if (title.length < 3 || !Number.isFinite(Date.parse(startsAt)) || Date.parse(startsAt) < Date.now() - 60_000) return json({ error: "valid_future_meeting_required" }, 400, cors);
+      const instant = body?.instant === true;
+      const startsAt = instant ? now : safeText(body?.startsAt, 40);
+      if (title.length < 3 || (!instant && (!Number.isFinite(Date.parse(startsAt)) || Date.parse(startsAt) < Date.now() - 60_000))) return json({ error: instant ? "valid_meeting_title_required" : "valid_future_meeting_required" }, 400, cors);
       const roomName = "stm-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
-      const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: memberUsername, event_type: "meeting", room_name: roomName, status: "scheduled", created_at: now });
+      const status = instant ? "live" : "scheduled";
+      const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: instant ? now : new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: memberUsername, event_type: "meeting", room_name: roomName, status, created_at: now });
       return json({ meeting: { id: row.$id, title, description: row.description, startsAt: row.starts_at, durationMinutes: 60, hostName: memberUsername, status: row.status, roomName } }, 201, cors);
     }
     if (path === "/api/connect/classes" || path === "/api/connect/posts" || path === "/api/connect/meetings") return json({ error: "method_not_allowed" }, 405, cors);
