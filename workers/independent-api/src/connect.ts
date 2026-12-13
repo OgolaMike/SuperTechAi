@@ -227,9 +227,14 @@ export async function handleConnectRequest(
         if (event.status !== "live") return json({ error: "meeting_not_live", detail: "This meeting has not started yet." }, 409, cors);
         if (!env.LIVEKIT_URL) return json({ error: "live_video_provider_not_configured" }, 503, cors);
         const host = event.host_id === account.$id || admin;
-        const token = await liveKitToken(env, String(event.room_name || ""), account.$id, memberUsername, host);
-        await createRow(env, tables.attendance!, { event_id: event.$id, user_id: account.$id, joined_at: new Date().toISOString() });
-        return json({ token, serverUrl: env.LIVEKIT_URL, roomName: event.room_name, role: host ? "host" : "participant" }, 200, cors);
+        const screenShare = new URL(request.url).searchParams.get("screen") === "1";
+        // Android publishes the captured display as a companion participant, using
+        // the same authenticated member session but a distinct LiveKit identity.
+        const identity = screenShare ? account.$id + "-screen" : account.$id;
+        const displayName = screenShare ? memberUsername + " (screen)" : memberUsername;
+        const token = await liveKitToken(env, String(event.room_name || ""), identity, displayName, host);
+        if (!screenShare) await createRow(env, tables.attendance!, { event_id: event.$id, user_id: account.$id, joined_at: new Date().toISOString() });
+        return json({ token, serverUrl: env.LIVEKIT_URL, roomName: event.room_name, role: host ? "host" : "participant", screenShare }, 200, cors);
       }
       if (action === "end") {
         if (!admin && event.host_id !== account.$id) return json({ error: "admin_required" }, 403, cors);
