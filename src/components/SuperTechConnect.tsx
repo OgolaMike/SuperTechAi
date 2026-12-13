@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, Camera, CheckCircle2, Clock3, GraduationCap, MessageCircle, Mic, MonitorUp, Radio, Send, ShieldCheck, Users, Video, X } from "lucide-react";
-import { connectRequest } from "@/lib/connectApi";
+import { CalendarDays, Camera, CheckCircle2, Clock3, GraduationCap, ImagePlus, MessageCircle, Mic, MonitorUp, Radio, Send, ShieldCheck, Users, Video, X } from "lucide-react";
+import { connectRequest, connectRequestBlob } from "@/lib/connectApi";
 import { ConnectMessenger } from "@/components/ConnectMessenger";
 
 type LKTrack = { attach(): HTMLMediaElement; detach(): HTMLElement[] };
@@ -11,7 +11,7 @@ type LKRoom = {
   connect(url: string, token: string): Promise<void>;
   disconnect(): Promise<void>;
 };
-type Post = { id: string; authorName: string; body: string; category: string; createdAt: string; commentsCount: number };
+type Post = { id: string; authorName: string; body: string; category: string; createdAt: string; commentsCount: number; attachmentId?: string; attachmentName?: string; attachmentMime?: string; attachmentSize?: number };
 type ClassItem = { id: string; title: string; description: string; startsAt: string; durationMinutes: number; hostName: string; status: string; roomName?: string };
 type CommentItem = { id: string; authorName: string; body: string; createdAt: string };
 type RoomChatMessage = { id: string; author: string; body: string; at: string };
@@ -24,6 +24,9 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [meetings, setMeetings] = useState<ClassItem[]>([]);
   const [draft, setDraft] = useState("");
+  const [postImage, setPostImage] = useState<File | null>(null);
+  const [postImagePreview, setPostImagePreview] = useState("");
+  const postImageInputRef = useRef<HTMLInputElement | null>(null);
   const [category, setCategory] = useState("Experience");
   const [classTitle, setClassTitle] = useState("");
   const [classDescription, setClassDescription] = useState("");
@@ -52,11 +55,21 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
   useEffect(() => { void load(); const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 12000); return () => window.clearInterval(timer); }, [load]);
 
   const publish = async () => {
-    if (draft.trim().length < 3) return;
+    if (draft.trim().length < 3 && !postImage) return;
     setBusy(true); setNotice(""); setError("");
     try {
-      await connectRequest("/api/connect/posts", { method: "POST", body: JSON.stringify({ body: draft.trim(), category }) });
-      setDraft(""); setNotice("Your experience has been shared with the community."); await load();
+      if (!draft.trim() && !postImage) throw new Error("Write a message or choose an image to share.");
+      if (postImage) {
+        const form = new FormData();
+        form.append("body", draft.trim());
+        form.append("category", category);
+        form.append("file", postImage, postImage.name);
+        await connectRequest("/api/connect/posts", { method: "POST", body: form });
+      } else {
+        await connectRequest("/api/connect/posts", { method: "POST", body: JSON.stringify({ body: draft.trim(), category }) });
+      }
+      setDraft(""); setPostImage(null); setPostImagePreview("");
+      setNotice("Your experience has been shared with the community."); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not publish your post."); }
     finally { setBusy(false); }
   };
@@ -156,11 +169,13 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
         <section className="rounded-2xl border border-accent/25 bg-surface/[.04] p-5 shadow-[0_12px_35px_rgba(0,0,0,.12)]">
           <div className="mb-3 flex items-center gap-2"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent"><Send className="h-4 w-4"/></div><div><h2 className="text-sm font-semibold text-ink">Share your experience</h2><p className="text-xs text-ink-3">A lesson, a question, a milestone or a story.</p></div></div>
           <textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={2400} rows={4} placeholder="What have you learned, experienced or discovered?" className="w-full resize-y rounded-xl border border-line/20 bg-canvas/60 p-3 text-sm text-ink outline-none transition focus:border-accent/50 focus:ring-2 focus:ring-accent/10"/>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><select value={category} onChange={e=>setCategory(e.target.value)} className="rounded-lg border border-line/20 bg-canvas px-3 py-2 text-xs text-ink"><option>Experience</option><option>Question</option><option>Lesson</option><option>Milestone</option></select><button disabled={busy||draft.trim().length<3} onClick={()=>void publish()} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-40"><Send className="h-3.5 w-3.5"/>Share with members</button></div>
+          <input ref={postImageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="hidden" onChange={e=>{const file=e.currentTarget.files?.[0]||null;e.currentTarget.value="";if(!file)return;if(file.size>10*1024*1024){setError("Choose an image smaller than 10 MB.");return;}if(!["image/jpeg","image/png","image/webp","image/gif","image/avif"].includes(file.type)){setError("Choose a JPG, PNG, WEBP, GIF or AVIF image.");return;}setError("");setPostImage(file);setPostImagePreview(URL.createObjectURL(file));}}/>
+          {postImagePreview&&<div className="relative mt-3 inline-block"><img src={postImagePreview} alt="Image ready to share" className="max-h-56 max-w-full rounded-xl object-contain"/><button type="button" onClick={()=>{URL.revokeObjectURL(postImagePreview);setPostImage(null);setPostImagePreview("");}} className="absolute -right-2 -top-2 rounded-full bg-down px-2 py-1 text-xs font-bold text-white" aria-label="Remove selected image">×</button></div>}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><button type="button" onClick={()=>postImageInputRef.current?.click()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-line/20 px-3 py-2 text-xs font-semibold text-ink-2 hover:border-accent/40 hover:text-accent disabled:opacity-40"><ImagePlus className="h-4 w-4"/> Add image</button><span className="max-w-[130px] truncate text-[10px] text-ink-3">{postImage?.name||"Optional photo"}</span></div><select value={category} onChange={e=>setCategory(e.target.value)} className="rounded-lg border border-line/20 bg-canvas px-3 py-2 text-xs text-ink"><option>Experience</option><option>Question</option><option>Lesson</option><option>Milestone</option></select><button disabled={busy||(!draft.trim()&&!postImage)} onClick={()=>void publish()} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-40"><Send className="h-3.5 w-3.5"/>Share with members</button></div>
         </section>
         {posts.length===0 ? <Empty title="Your community starts here" text="Share the first experience, ask a thoughtful question or celebrate a learning milestone."/> : posts.map(post=><article key={post.id} className="rounded-2xl border border-line/15 bg-surface/[.035] p-5 transition hover:border-accent/25">
           <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-sm font-bold text-accent">{post.authorName.slice(0,1).toUpperCase()}</div><div><div className="text-sm font-semibold text-ink">{post.authorName}</div><div className="mt-0.5 text-[11px] text-ink-3">{dateLabel(post.createdAt)}</div></div></div><span className="rounded-full border border-accent/20 bg-accent/[.07] px-2.5 py-1 text-[10px] font-semibold text-accent">{post.category}</span></div>
-          <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-ink-2">{post.body}</p>
+          <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-ink-2">{post.body}</p>{post.attachmentId&&post.attachmentMime?.startsWith("image/")&&<CommunityPostImage post={post}/>}
           <button onClick={()=>void openComments(post.id)} className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-accent hover:underline"><MessageCircle className="h-4 w-4"/> {post.commentsCount} comments · Join conversation</button>
           {commentsFor===post.id && <div className="mt-4 space-y-3 rounded-xl border border-line/15 bg-canvas/50 p-3">{comments.map(comment=><div key={comment.id} className="text-xs"><span className="font-semibold text-ink">{comment.authorName}</span><p className="mt-1 text-ink-2">{comment.body}</p></div>)}<div className="flex gap-2"><input value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Write a reply..." className="min-w-0 flex-1 rounded-lg border border-line/20 bg-surface/10 px-3 py-2 text-xs text-ink"/><button onClick={()=>void sendComment()} className="rounded-lg bg-accent px-3 text-slate-950"><Send className="h-4 w-4"/></button></div></div>}
         </article>)}
@@ -235,4 +250,13 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
     <div className="grid min-h-[55vh] gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px]"><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={remoteRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">Other participants</span></div><div className="relative overflow-hidden rounded-2xl border border-line/20 bg-[#080d17]"><div ref={localRef} className="grid h-full min-h-[280px] content-center gap-2 p-2"/><span className="absolute bottom-3 left-3 rounded-lg bg-black/55 px-2 py-1 text-[10px] text-white">You · {room.role}</span></div><section className="flex min-h-[320px] flex-col rounded-2xl border border-line/20 bg-surface/[.035] p-3"><h2 className="border-b border-line/15 pb-3 text-sm font-semibold text-ink">Live room chat</h2><div className="flex-1 space-y-3 overflow-y-auto py-3">{chat.length===0?<p className="pt-8 text-center text-xs text-ink-3">Say hello to everyone in the room.</p>:chat.map(message=><div key={message.id} className="rounded-xl bg-canvas/60 p-2.5"><div className="flex justify-between gap-2 text-[10px]"><span className="font-semibold text-accent">{message.author}</span><span className="text-ink-3">{new Date(message.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-ink-2">{message.body}</p></div>)}</div><div className="flex gap-2 border-t border-line/15 pt-3"><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength={600} onKeyDown={e=>{if(e.key==="Enter")void sendRoomMessage();}} placeholder="Message everyone…" className="min-w-0 flex-1 rounded-lg border border-line/20 bg-canvas px-3 py-2.5 text-xs text-ink"/><button onClick={()=>void sendRoomMessage()} disabled={!chatDraft.trim()} className="rounded-lg bg-accent px-3 text-slate-950 disabled:opacity-40" aria-label="Send message"><Send className="h-4 w-4"/></button></div></section></div>
     <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-line/15 bg-surface/[.035] p-4"><button onClick={()=>void toggleMic()} className={`rounded-xl p-3 ${mic?"bg-surface/10 text-ink":"bg-down/15 text-down"}`} aria-label="Toggle microphone"><Mic className="h-5 w-5"/></button>{room.kind!=="audio"&&<button onClick={()=>void toggleCamera()} className={`rounded-xl p-3 ${camera?"bg-surface/10 text-ink":"bg-down/15 text-down"}`} aria-label="Toggle camera"><Camera className="h-5 w-5"/></button>}<button onClick={()=>void toggleShare()} className={`inline-flex items-center gap-2 rounded-xl px-3 py-3 text-xs font-semibold ${sharing?"bg-accent/20 text-accent":"bg-surface/10 text-ink"}`} aria-label="Share screen or MT5" title="Share your screen or MT5 trading app"><MonitorUp className="h-5 w-5"/><span>{sharing?"Stop sharing":"Share screen / MT5"}</span></button><button onClick={onLeave} className="rounded-xl bg-down px-5 py-3 text-xs font-bold text-white">End / leave</button></div>
   </main>;
+}
+
+function CommunityPostImage({post}:{post:Post}) {
+  const [url,setUrl]=useState("");
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{let active=true;let objectUrl="";void connectRequestBlob(`/api/connect/posts/${post.id}/attachments/${post.attachmentId}`).then(blob=>{objectUrl=URL.createObjectURL(blob);if(active)setUrl(objectUrl);else URL.revokeObjectURL(objectUrl);}).catch(()=>{if(active)setFailed(true);});return()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};},[post.id,post.attachmentId]);
+  if(failed)return <p className="mt-3 text-xs text-ink-3">Image unavailable.</p>;
+  if(!url)return <p className="mt-3 text-xs text-ink-3">Loading image…</p>;
+  return <a href={url} target="_blank" rel="noreferrer" className="mt-3 block"><img src={url} alt={post.attachmentName||"Community shared image"} loading="lazy" className="max-h-[480px] max-w-full rounded-xl object-contain"/></a>;
 }
