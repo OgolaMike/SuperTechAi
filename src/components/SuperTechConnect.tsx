@@ -23,6 +23,7 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [meetings, setMeetings] = useState<ClassItem[]>([]);
+  const seenLiveMeetingIdsRef = useRef<Set<string> | null>(null);
   const [draft, setDraft] = useState("");
   const [postImage, setPostImage] = useState<File | null>(null);
   const [postImagePreview, setPostImagePreview] = useState("");
@@ -49,7 +50,17 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
       ]);
       setPosts(p.posts || []);
       setClasses(c.classes || []);
-      setMeetings(m.meetings || []);
+      const nextMeetings = m.meetings || [];
+      const nextLiveIds = new Set(nextMeetings.filter(item => item.status === "live").map(item => item.id));
+      if (seenLiveMeetingIdsRef.current) {
+        const newlyLive = [...nextLiveIds].filter(id => !seenLiveMeetingIdsRef.current!.has(id));
+        if (newlyLive.length) {
+          const newMeeting = nextMeetings.find(item => item.id === newlyLive[0]);
+          setNotice(newMeeting ? `A community meeting is live: ${newMeeting.title}. Open Meetings to join.` : "A community meeting is now live. Open Meetings to join.");
+        }
+      }
+      seenLiveMeetingIdsRef.current = nextLiveIds;
+      setMeetings(nextMeetings);
     } catch (e) { setError(e instanceof Error ? e.message : "Connect could not load."); }
   }, []);
   useEffect(() => { void load(); const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 12000); return () => window.clearInterval(timer); }, [load]);
@@ -137,6 +148,24 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
     finally { setBusy(false); }
   };
 
+  const createInstantMeeting = async () => {
+    if (!classTitle.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await connectRequest<{ meeting: ClassItem }>("/api/connect/meetings", {
+        method: "POST",
+        body: JSON.stringify({ title: classTitle, description: classDescription, instant: true }),
+      });
+      if (!response.meeting?.id || response.meeting.status !== "live") throw new Error("The meeting was created but did not become live. Refresh Meetings and try again.");
+      setClassTitle(""); setClassDescription(""); setClassDate("");
+      setNotice("Your meeting is live. Members will see it in Meetings and can join.");
+      await load();
+      setTab("meetings");
+      await joinMeeting(response.meeting);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start an instant meeting."); }
+    finally { setBusy(false); }
+  };
+
   const sessionItems = tab === "classes" ? classes : meetings;
 
   if (activeRoom) return <LiveRoom room={activeRoom} onLeave={() => { if(activeRoom.callId) void connectRequest(`/api/connect/messenger/calls/${activeRoom.callId}/end`,{method:"POST",body:JSON.stringify({})}); setActiveRoom(null); }} />;
@@ -187,7 +216,7 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
       <div className="space-y-3">{sessionItems.length===0?<Empty title={tab==="classes"?"No classes scheduled yet":"No meetings scheduled yet"} text={tab==="classes"?"New live classes and learning sessions will appear here when they are scheduled.":"Official community meetings will appear here when an administrator schedules them. This page refreshes automatically."}/>:sessionItems.map(item=><article key={item.id} className={`flex flex-col justify-between gap-4 rounded-2xl border ${tab==="meetings"&&item.status==="live"?"border-up/40 bg-up/[.045]":"border-line/15 bg-surface/[.035]"} p-5 sm:flex-row sm:items-center`}><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-accent"><CalendarDays className="h-3.5 w-3.5"/>{tab==="meetings"?(item.status==="live"?"LIVE NOW":"Community meeting"):"Live learning"}{tab==="meetings"&&item.status==="live"&&<span className="rounded-full bg-up/15 px-2 py-1 text-up">Members can join</span>}</div><h3 className="text-base font-semibold text-ink">{item.title}</h3><p className="mt-1 text-xs leading-5 text-ink-3">{item.description}</p><div className="mt-3 flex flex-wrap gap-3 text-[11px] text-ink-3"><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5"/>{dateLabel(item.startsAt)}</span><span>{item.durationMinutes} min</span><span>With {item.hostName}</span></div></div>{tab==="classes"?<button disabled={busy} onClick={()=>void joinClass(item)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-accent/35 bg-accent/10 px-4 py-3 text-xs font-bold text-accent hover:bg-accent/15 disabled:opacity-40"><Video className="h-4 w-4"/>Join classroom</button>:item.status==="live"?<button disabled={busy} onClick={()=>void joinMeeting(item)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-up px-4 py-3 text-xs font-bold text-white hover:brightness-110 disabled:opacity-40"><Video className="h-4 w-4"/>Join live meeting</button>:isAdmin?<button disabled={busy} onClick={()=>void startMeeting(item)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-accent/35 bg-accent/10 px-4 py-3 text-xs font-bold text-accent hover:bg-accent/15 disabled:opacity-40"><Radio className="h-4 w-4"/>Start meeting now</button>:<span className="inline-flex items-center gap-2 rounded-xl border border-line/15 px-4 py-3 text-xs text-ink-3"><Clock3 className="h-4 w-4"/>Waiting for host</span>}</article>)}</div>
       <aside className="rounded-2xl border border-accent/20 bg-surface/[.035] p-5">
         <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><GraduationCap className="h-5 w-5"/></div><h2 className="text-base font-semibold text-ink">{tab==="classes"?"Create a masterclass":"Schedule a community meeting"}</h2><p className="mt-1 text-xs leading-5 text-ink-3">{isAdmin?"Plan a session for members. The live room is protected by member authentication.":"Explore upcoming sessions. Administrators can schedule official classes and meetings."}</p>
-        {isAdmin && <div className="mt-4 space-y-3"><input value={classTitle} onChange={e=>setClassTitle(e.target.value)} placeholder="Session title" className="w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/><textarea value={classDescription} onChange={e=>setClassDescription(e.target.value)} placeholder="What will members learn?" rows={3} className="w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/><label className="block text-[11px] text-ink-3">Start date and time<input type="datetime-local" value={classDate} onChange={e=>setClassDate(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/></label><button disabled={busy||!classTitle.trim()||!classDate} onClick={()=>void (tab==="classes"?publishClass():createMeeting())} className="w-full rounded-xl bg-accent px-4 py-3 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-40">{tab==="classes"?"Schedule masterclass":"Schedule meeting"}</button></div>}
+        {isAdmin && <div className="mt-4 space-y-3"><input value={classTitle} onChange={e=>setClassTitle(e.target.value)} placeholder="Session title" className="w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/><textarea value={classDescription} onChange={e=>setClassDescription(e.target.value)} placeholder="What will members learn?" rows={3} className="w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/><label className="block text-[11px] text-ink-3">Start date and time<input type="datetime-local" value={classDate} onChange={e=>setClassDate(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/></label>{tab==="meetings"&&<button disabled={busy||!classTitle.trim()} onClick={()=>void createInstantMeeting()} className="w-full rounded-xl border border-up/35 bg-up/10 px-4 py-3 text-xs font-bold text-up hover:bg-up/15 disabled:opacity-40"><Radio className="mr-2 inline h-4 w-4"/>Start meeting now</button>}<button disabled={busy||!classTitle.trim()||(tab==="classes"||tab==="meetings")&&!classDate} onClick={()=>void (tab==="classes"?publishClass():createMeeting())} className="w-full rounded-xl bg-accent px-4 py-3 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-40">{tab==="classes"?"Schedule masterclass":"Schedule meeting"}</button></div>}
       </aside>
     </div>}
   </main>;
@@ -247,12 +276,13 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
     try{
       if(!roomRef.current)throw new Error("The call is not connected yet.");
       const nativeBridge=(window as Window & {SuperTechNative?:{startScreenShare:(serverUrl:string,token:string)=>void;stopScreenShare:()=>void}}).SuperTechNative;
-      if(nativeBridge){
-        if(!room.meetingId)throw new Error("Native screen sharing is currently available for scheduled SuperTech meetings.");
+      if(nativeBridge && typeof nativeBridge.startScreenShare === "function"){
+        if(!room.meetingId)throw new Error("Join a live SuperTech meeting before sharing your screen. Screen sharing is currently enabled in meeting rooms.");
         if(next){
           setStatus("Preparing secure Android screen sharing…");
           const credentials=await connectRequest<{token:string;serverUrl:string}>(`/api/connect/meetings/${room.meetingId}/join?screen=1`,{method:"POST",body:JSON.stringify({})});
           if(!credentials.serverUrl||!credentials.token)throw new Error("Could not prepare the screen-sharing connection.");
+          setStatus("Android is opening its screen-capture permission prompt. Choose Start now to share your screen.");
           nativeBridge.startScreenShare(credentials.serverUrl,credentials.token);
         }else nativeBridge.stopScreenShare();
         return;

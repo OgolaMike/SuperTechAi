@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private val captureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null) {
+            pendingServerUrl = ""
+            pendingToken = ""
             notifyPage(false, "Android screen-capture permission was declined.")
             return@registerForActivityResult
         }
@@ -50,10 +52,14 @@ class MainActivity : ComponentActivity() {
                     ScreenCaptureParams(mediaProjectionPermissionResultData = data)
                 )
                 if (!started) throw IllegalStateException("LiveKit could not publish the screen.")
+                pendingServerUrl = ""
+                pendingToken = ""
                 notifyPage(true, "Screen sharing is live. You can switch to MT5.")
             } catch (error: Exception) {
                 liveRoom?.disconnect()
                 liveRoom = null
+                pendingServerUrl = ""
+                pendingToken = ""
                 notifyPage(false, error.message ?: "Could not start Android screen sharing.")
             }
         }
@@ -148,8 +154,15 @@ class MainActivity : ComponentActivity() {
                 }
                 pendingServerUrl = serverUrl
                 pendingToken = token
-                val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                captureLauncher.launch(manager.createScreenCaptureIntent())
+                try {
+                    val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    notifyPage(false, "Android is opening the screen-capture permission prompt. Choose Start now to share.")
+                    captureLauncher.launch(manager.createScreenCaptureIntent())
+                } catch (error: Exception) {
+                    pendingServerUrl = ""
+                    pendingToken = ""
+                    notifyPage(false, error.message ?: "Android could not open the screen-capture permission prompt.")
+                }
             }
         }
 
