@@ -17,6 +17,7 @@ export function ConnectMessenger({onStartRoom}:{onStartRoom:(room:Room)=>void}) 
  const [search,setSearch]=useState("");
  const [incoming,setIncoming]=useState<Incoming|null>(null);
  const [busy,setBusy]=useState(false);
+ const [uploadStatus,setUploadStatus]=useState("");
  const [error,setError]=useState("");
  const [recording,setRecording]=useState(false);
  const [pushEnabled,setPushEnabled]=useState(false);
@@ -91,13 +92,13 @@ export function ConnectMessenger({onStartRoom}:{onStartRoom:(room:Room)=>void}) 
   catch(e){setDraft(body);setError(e instanceof Error?e.message:"Message could not be sent.");}
  };
  const uploadAttachment=async(file:File,caption="")=>{
-  if(!selected)return;setBusy(true);setError("");
+  if(!selected)return;setBusy(true);setError("");setUploadStatus(`Uploading ${file.name}…`);
   try{
    const form=new FormData();form.append("file",file,file.name);form.append("caption",caption);
    await connectRequest(`/api/connect/messenger/conversations/${selected.id}/attachments`,{method:"POST",body:form});
    const r=await connectRequest<{messages:Message[]}>(`/api/connect/messenger/conversations/${selected.id}/messages`);
-   setMessages(r.messages||[]);void load();
-  }catch(e){setError(e instanceof Error?e.message:"Media could not be shared.");}
+   setMessages(r.messages||[]);void load();setUploadStatus(`Sent ${file.name}`);
+  }catch(e){setError(e instanceof Error?e.message:"Media could not be shared.");setUploadStatus("");}
   finally{setBusy(false);}
  };
  const startVoiceNote=async()=>{
@@ -147,11 +148,12 @@ export function ConnectMessenger({onStartRoom}:{onStartRoom:(room:Room)=>void}) 
     {selected?<><header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/15 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/10 font-bold text-accent">{selected.peerName.slice(0,1).toUpperCase()}</span><div><h2 className="text-sm font-semibold text-ink">@{selected.peerName}</h2><p className="text-[11px] text-ink-3">Private chat</p></div></div><div className="flex gap-2"><button disabled={busy} onClick={()=>void call("audio")} aria-label="Start audio call" className="rounded-xl border border-line/20 p-3 text-ink hover:border-accent/40 hover:text-accent"><Phone className="h-4 w-4"/></button><button disabled={busy} onClick={()=>void call("video")} aria-label="Start video call" className="rounded-xl bg-accent p-3 text-slate-950 hover:brightness-110"><Video className="h-4 w-4"/></button></div></header>
      <div className="flex-1 space-y-3 overflow-y-auto bg-canvas/25 p-4">{messages.length===0?<div className="pt-16 text-center text-sm text-ink-3">Say hello to @{selected.peerName}.</div>:messages.map(m=><div key={m.id} className={`flex ${m.senderId===selected.peerId?"justify-start":"justify-end"}`}><div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm ${m.senderId===selected.peerId?"bg-surface/10 text-ink":"bg-accent text-slate-950"}`}>{m.attachmentId&&<MessageAttachment conversationId={selected.id} message={m}/>}{m.body&&<p className="mt-1 whitespace-pre-wrap break-words">{m.body}</p>}<time className="mt-1 flex items-center justify-end gap-1 text-[9px] opacity-65">{new Date(m.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}{m.senderId!==selected.peerId&&<span aria-label={m.readAt?"Read":"Sent"}>{m.readAt?<CheckCheck className="h-3 w-3"/>:"✓"}</span>}</time></div></div>)}</div>
      <form onSubmit={e=>{e.preventDefault();void send();}} className="flex flex-wrap items-center gap-2 border-t border-line/15 p-3">
-      <input ref={fileInputRef} type="file" accept="image/*,video/*,audio/*,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip" className="hidden" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadAttachment(file);e.currentTarget.value="";}}/>
+      <input ref={fileInputRef} type="file" accept="image/*,video/*,audio/*,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip" multiple className="hidden" onChange={e=>{const files=Array.from(e.target.files||[]);e.currentTarget.value="";void (async()=>{for(const file of files)await uploadAttachment(file);})();}}/>
       <button type="button" disabled={busy} onClick={()=>fileInputRef.current?.click()} className="rounded-xl border border-line/20 p-3 text-ink-2 hover:border-accent/40 hover:text-accent disabled:opacity-40" aria-label="Attach photo video or file"><Paperclip className="h-4 w-4"/></button>
       <button type="button" disabled={busy} onClick={()=>recording?stopVoiceNote():void startVoiceNote()} className={`rounded-xl p-3 ${recording?"bg-down text-white":"border border-line/20 text-ink-2 hover:text-accent"} disabled:opacity-40`} aria-label={recording?"Stop voice note":"Record voice note"}>{recording?<Square className="h-4 w-4"/>:<Mic className="h-4 w-4"/>}</button>
       <input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder={recording?"Recording voice note…":"Write a message…"} disabled={recording||busy} className="min-w-[120px] flex-1 rounded-xl border border-line/20 bg-canvas px-3 py-3 text-sm text-ink"/>
       <button disabled={!draft.trim()||busy} className="rounded-xl bg-accent px-4 py-3 text-slate-950 disabled:opacity-40" aria-label="Send message">{busy?<Loader2 className="h-4 w-4 animate-spin"/>:<Send className="h-4 w-4"/>}</button>
+      {uploadStatus&&<p role="status" className="w-full px-1 text-[11px] text-ink-3">{uploadStatus}</p>}
      </form>
     </>:<div className="flex flex-1 flex-col items-center justify-center p-8 text-center"><MessageCircle className="h-12 w-12 text-accent/50"/><h2 className="mt-4 text-lg font-semibold text-ink">Your private inbox</h2><p className="mt-1 max-w-sm text-sm text-ink-3">Choose a conversation or select a member to send your first message.</p></div>}
    </div>
