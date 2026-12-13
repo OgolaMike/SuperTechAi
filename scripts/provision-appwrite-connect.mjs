@@ -65,11 +65,11 @@ catch(error) {
  try { bucket=await storageRequest(endpoint+"/storage/buckets","POST",{
   bucketId:mediaBucketId,name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,
   maximumFileSize:20971520,
-  allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]
+  allowedFileExtensions:["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]
  }); } catch(createError) { if(createError.status!==409)throw createError;bucket=await storageRequest(mediaBucketUrl); }
 }
-if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true) {
- await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
+if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true||JSON.stringify(bucket.allowedFileExtensions||[])!==JSON.stringify(["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"])) {
+ await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
  bucket=await storageRequest(mediaBucketUrl);
 }
 if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true)throw new Error("Messenger media bucket must be private, file-secured and encrypted at rest.");

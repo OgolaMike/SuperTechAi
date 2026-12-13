@@ -162,12 +162,12 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const file = form.get("file");
       if (!(file instanceof File) || !file.size) return json({ error: "attachment_file_required" }, 400, cors);
       if (file.size > 20 * 1024 * 1024) return json({ error: "attachment_too_large" }, 413, cors);
-      const allowed = new Set(["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime","audio/mpeg","audio/mp4","audio/wav","audio/ogg","audio/webm","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/zip"]);
+      const allowed = new Set(["image/jpeg","image/png","image/webp","image/gif","image/avif","image/heic","image/heif","image/bmp","image/tiff","video/mp4","video/webm","video/quicktime","audio/mpeg","audio/mp4","audio/wav","audio/ogg","audio/webm","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/zip"]);
       const mime = (file.type || "application/octet-stream").split(";")[0].trim().toLowerCase();
       if (!allowed.has(mime)) return json({ error: "attachment_type_not_allowed" }, 415, cors);
       const originalName = text(file.name, 180).replace(/[\\/\\r\\n\\0]/g, "_") || "shared-file";
       const extension = originalName.includes(".") ? originalName.split(".").pop()!.toLowerCase() : "";
-      const allowedExtensions = new Set(["jpg","jpeg","png","webp","gif","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]);
+      const allowedExtensions = new Set(["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]);
       if (!allowedExtensions.has(extension)) return json({ error: "attachment_extension_not_allowed" }, 415, cors);
       const bucket = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
       const fileId = crypto.randomUUID().replace(/-/g, "");
