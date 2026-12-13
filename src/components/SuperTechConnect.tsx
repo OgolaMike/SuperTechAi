@@ -55,7 +55,7 @@ export function SuperTechConnect({ isAdmin }: { isAdmin: boolean }) {
   useEffect(() => { void load(); const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 12000); return () => window.clearInterval(timer); }, [load]);
 
   const publish = async () => {
-    if (draft.trim().length < 3) return;
+    if (draft.trim().length < 3 && !postImage) return;
     setBusy(true); setNotice(""); setError("");
     try {
       if (!draft.trim() && !postImage) throw new Error("Write a message or choose an image to share.");
