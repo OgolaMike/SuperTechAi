@@ -71,7 +71,6 @@ export function evaluateUnifiedSignal(
   primaryGranularity: number,
   nowEpoch: number,
 ): UnifiedSignal | null {
-  const primaryLabel = timeframes.find((frame) => frame.granularity === primaryGranularity)!.label;
   const primaryCandles = (candlesByFrame.get(primaryGranularity) ?? [])
     .filter((candle) => candle.epoch + primaryGranularity <= nowEpoch)
     .sort((a, b) => a.epoch - b.epoch);
