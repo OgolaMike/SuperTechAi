@@ -51,5 +51,5 @@ CONNECT_MESSAGES_TABLE_ID = "connect_messages"
 CONNECT_CALLS_TABLE_ID = "connect_calls"
 CONNECT_MEDIA_BUCKET_ID = "connect-media"
 CONNECT_PUSH_SUBSCRIPTIONS_TABLE_ID = "connect_push_subscriptions"
-LIVEKIT_URL = ""
+LIVEKIT_URL = "wss://supertech-ai-dgocg7hy.livekit.cloud"
 # Set LIVEKIT_URL to the LiveKit Cloud or self-hosted WebSocket URL.
