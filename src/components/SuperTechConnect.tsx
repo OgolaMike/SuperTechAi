@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Camera, CheckCircle2, Clock3, GraduationCap, ImagePlus, MessageCircle, Mic, MonitorUp, Radio, Send, ShieldCheck, Users, Video, X } from "lucide-react";
-import { connectRequest } from "@/lib/connectApi";
+import { connectRequest, connectRequestBlob } from "@/lib/connectApi";
 import { ConnectMessenger } from "@/components/ConnectMessenger";
 
 type LKTrack = { attach(): HTMLMediaElement; detach(): HTMLElement[] };
