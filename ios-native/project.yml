@@ -1,0 +1,47 @@
+name: SuperTechAI
+options:
+  bundleIdPrefix: com.supertechai
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  LiveKit:
+    url: https://github.com/livekit/client-sdk-swift
+    from: 2.18.0
+targets:
+  SuperTechAI:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: LiveKit
+        product: LiveKit
+      - target: SuperTechBroadcast
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.supertechai.app
+        PRODUCT_NAME: SuperTech AI
+        INFOPLIST_KEY_CFBundleDisplayName: SuperTech AI
+        INFOPLIST_KEY_NSCameraUsageDescription: SuperTech AI uses your camera during meetings.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: SuperTech AI uses your microphone during meetings.
+        INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: App/SuperTechAI.entitlements
+        SWIFT_VERSION: 5.9
+  SuperTechBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Broadcast
+    dependencies:
+      - package: LiveKit
+        product: LiveKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.supertechai.app.broadcast
+        PRODUCT_NAME: SuperTechBroadcast
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+        INFOPLIST_KEY_NSExtension_NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+        CODE_SIGN_ENTITLEMENTS: Broadcast/SuperTechBroadcast.entitlements
+        SWIFT_VERSION: 5.9
