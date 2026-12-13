@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Activity, Award, BookOpen, Brain, Check, CircleDollarSign,
-  Compass, Crosshair, FlaskConical, Gauge, LineChart, LockKeyhole,
+  Compass, Crosshair, FlaskConical, LineChart, LockKeyhole,
   RotateCcw, ShieldCheck, Sparkles, Target, Trophy, Waves,
 } from 'lucide-react';
 type ChallengeTask = { id: string; label: string; detail: string };
@@ -183,21 +183,7 @@ const CHALLENGES: Challenge[] = [
     ],
     mastery: 'A documented event protocol and 20 observations, including a clear decision to stand aside when conditions are unsuitable.',
   },
-  {
-    id: 'consistency', number: '12', title: 'Consistency & Drawdown Resilience',
-    subtitle: 'Build a process you can repeat through different conditions.',
-    category: 'Professional habits', level: 'Advanced', icon: Gauge,
-    mission: 'Develop a sustainable operating routine. Consistency means repeating a sound process and controlling downside—not forcing daily profits or trading every day.',
-    learn: ['Understand losing streaks and drawdown mathematically.', 'Use daily and weekly stop rules.', 'Review performance over a meaningful sample.', 'Know when to pause, reduce activity or return to demo.'],
-    tasks: [
-      { id: 'co-1', label: 'Create a weekly trading operating plan', detail: 'Set analysis time, eligible sessions, review time, rest days and conditions for no trading.' },
-      { id: 'co-2', label: 'Simulate 10-loss and 15-loss sequences', detail: 'Model account impact under your risk policy and write the rule for pausing or reassessing.' },
-      { id: 'co-3', label: 'Complete a 20-session process scorecard', detail: 'Score preparation, setup quality, risk compliance, execution and review—not daily profit.' },
-      { id: 'co-4', label: 'Run four weekly performance reviews', detail: 'Review expectancy, drawdown, rule adherence, market regime and one improvement per week.' },
-      { id: 'co-5', label: 'Write your personal trading constitution', detail: 'Document what you trade, when you trade, risk limits, stop conditions and reasons to stay out.' },
-    ],
-    mastery: 'Twenty session scorecards, four weekly reviews and a written risk-first operating plan.',
-  },
+
 ];
 const TOTAL_TASKS = COMPOUNDING_STEPS.length + CHALLENGES.reduce((sum, challenge) => sum + challenge.tasks.length, 0);
 const TOTAL_TARGET = COMPOUNDING_STEPS.reduce((sum, step) => sum + step.target, 0);
