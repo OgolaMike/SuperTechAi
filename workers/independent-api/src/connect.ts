@@ -83,19 +83,75 @@ export async function handleConnectRequest(
       const posts = await Promise.all(rows.map(async (row) => ({
         id: row.$id, authorId: row.author_id, authorName: await getMemberUsername(env, String(row.author_id || "")) || "Member", body: row.body,
         category: row.category, createdAt: row.created_at, commentsCount: Number(row.comments_count) || 0,
+        attachmentId: row.attachment_id || "", attachmentName: row.attachment_name || "", attachmentMime: row.attachment_mime || "", attachmentSize: Number(row.attachment_size) || 0,
       })));
       return json({ posts }, 200, cors);
     }
     if (path === "/api/connect/posts" && request.method === "POST") {
-      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-      const message = safeText(body?.body, 2400);
-      const category = safeText(body?.category, 32) || "Experience";
-      if (message.length < 3 || !["Experience", "Question", "Lesson", "Milestone"].includes(category)) return json({ error: "valid_post_required" }, 400, cors);
-      const row = await createRow(env, tables.posts!, {
-        author_id: account.$id, author_name: memberUsername,
-        body: message, category, created_at: now, comments_count: 0, status: "published",
-      });
-      return json({ post: { id: row.$id, authorId: account.$id, authorName: row.author_name, body: message, category, createdAt: now, commentsCount: 0 } }, 201, cors);
+      const isMultipart = (request.headers.get("content-type") || "").toLowerCase().includes("multipart/form-data");
+      let message = "";
+      let category = "Experience";
+      let file: File | null = null;
+      if (isMultipart) {
+        const form = await request.formData();
+        message = safeText(form.get("body"), 2400);
+        category = safeText(form.get("category"), 32) || "Experience";
+        const candidate = form.get("file");
+        if (candidate instanceof File && candidate.size) file = candidate;
+      } else {
+        const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+        message = safeText(body?.body, 2400);
+        category = safeText(body?.category, 32) || "Experience";
+      }
+      if ((!message || message.length < 3) && !file) return json({ error: "valid_post_required" }, 400, cors);
+      if (!["Experience", "Question", "Lesson", "Milestone"].includes(category)) return json({ error: "valid_post_required" }, 400, cors);
+      let attachmentId = "", attachmentName = "", attachmentMime = "", attachmentSize = 0;
+      if (file) {
+        if (!env.CONNECT_MEDIA_BUCKET_ID) return json({ error: "community_media_not_configured" }, 503, cors);
+        if (file.size > 10 * 1024 * 1024) return json({ error: "community_image_too_large" }, 413, cors);
+        const mime = (file.type || "").split(";")[0].trim().toLowerCase();
+        if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(mime)) return json({ error: "community_image_type_not_allowed" }, 415, cors);
+        const originalName = safeText(file.name, 180).replace(/[\\/\\r\\n\\0]/g, "_") || "community-image";
+        const extension = originalName.includes(".") ? originalName.split(".").pop()!.toLowerCase() : "";
+        if (!["jpg", "jpeg", "png", "webp", "gif", "avif"].includes(extension)) return json({ error: "community_image_extension_not_allowed" }, 415, cors);
+        attachmentId = crypto.randomUUID().replace(/-/g, "");
+        const uploadForm = new FormData();
+        uploadForm.append("fileId", attachmentId);
+        uploadForm.append("file", file, originalName);
+        const bucketUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
+        const uploaded = await fetch(bucketUrl, { method: "POST", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, body: uploadForm });
+        if (!uploaded.ok) return json({ error: "community_image_upload_failed", detail: "Appwrite Storage could not accept this image." }, 502, cors);
+        attachmentName = originalName; attachmentMime = mime; attachmentSize = file.size;
+      }
+      try {
+        const row = await createRow(env, tables.posts!, {
+          author_id: account.$id, author_name: memberUsername,
+          body: message, category, created_at: now, comments_count: 0, status: "published",
+          attachment_id: attachmentId, attachment_name: attachmentName, attachment_mime: attachmentMime, attachment_size: attachmentSize,
+        });
+        return json({ post: { id: row.$id, authorId: account.$id, authorName: row.author_name, body: message, category, createdAt: now, commentsCount: 0, attachmentId, attachmentName, attachmentMime, attachmentSize } }, 201, cors);
+      } catch (error) {
+        if (attachmentId && env.CONNECT_MEDIA_BUCKET_ID) {
+          const fileUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files/" + encodeURIComponent(attachmentId);
+          await fetch(fileUrl, { method: "DELETE", headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! } }).catch(() => undefined);
+        }
+        throw error;
+      }
+    }
+    const postAttachmentMatch = path.match(/^\/api\/connect\/posts\/([A-Za-z0-9_-]{1,36})\/attachments\/([A-Za-z0-9_-]{1,36})$/);
+    if (postAttachmentMatch && request.method === "GET") {
+      const post = await getRow(env, tables.posts!, postAttachmentMatch[1]);
+      if (!post || post.status !== "published" || post.attachment_id !== postAttachmentMatch[2]) return json({ error: "attachment_not_found" }, 404, cors);
+      if (!env.CONNECT_MEDIA_BUCKET_ID) return json({ error: "community_media_not_configured" }, 503, cors);
+      const fileUrl = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files/" + encodeURIComponent(postAttachmentMatch[2]) + "/view";
+      const upstream = await fetch(fileUrl, { headers: { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY! }, cache: "no-store" });
+      if (!upstream.ok) return json({ error: "community_image_download_failed" }, upstream.status, cors);
+      const responseHeaders = new Headers(cors);
+      responseHeaders.set("Content-Type", String(post.attachment_mime || "application/octet-stream"));
+      responseHeaders.set("Content-Disposition", "inline; filename*=UTF-8''" + encodeURIComponent(String(post.attachment_name || "community-image")));
+      responseHeaders.set("Cache-Control", "private, no-store");
+      responseHeaders.set("X-Content-Type-Options", "nosniff");
+      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     }
     const commentsMatch = path.match(/^\/api\/connect\/posts\/([A-Za-z0-9_-]{1,36})\/comments$/);
     if (commentsMatch && request.method === "GET") {
