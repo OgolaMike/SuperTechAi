@@ -119,7 +119,7 @@ export async function handleConnectRequest(
     if ((path === "/api/connect/classes" || path === "/api/connect/meetings") && request.method === "GET") {
       const selectedType = path.endsWith("/meetings") ? "meeting" : "class";
       const rows = await listRows(env, tables.events!, [{ method: "equal", attribute: "event_type", values: [selectedType] }, { method: "orderAsc", attribute: "starts_at" }, { method: "limit", values: [100] }]);
-      const events = await Promise.all(rows.filter((row) => row.status !== "cancelled" && row.event_type === selectedType).map(async (row) => ({
+      const events = await Promise.all(rows.filter((row) => row.status !== "cancelled" && row.status !== "ended" && row.event_type === selectedType).map(async (row) => ({
         id: row.$id, title: row.title, description: row.description, startsAt: row.starts_at,
         durationMinutes: Number(row.duration_minutes) || 60, hostName: await getMemberUsername(env, String(row.host_id || "")) || "Member", status: row.status,
         roomName: row.room_name, type: row.event_type,
@@ -154,6 +154,32 @@ export async function handleConnectRequest(
       const token = await liveKitToken(env, room, account.$id, memberUsername, host);
       await createRow(env, tables.attendance!, { event_id: joinMatch[1], user_id: account.$id, joined_at: now });
       return json({ token, serverUrl: env.LIVEKIT_URL || "", roomName: room, role: host ? "host" : "participant" }, 200, cors);
+    }
+    const meetingAction = path.match(/^\\/api\\/connect\\/meetings\\/([A-Za-z0-9_-]{1,36})\\/(start|join|end)$/);
+    if (meetingAction && request.method === "POST") {
+      const event = await getRow(env, tables.events!, meetingAction[1]);
+      if (!event || event.event_type !== "meeting" || event.status === "cancelled" || event.status === "ended") return json({ error: "meeting_not_available" }, 404, cors);
+      const action = meetingAction[2];
+      if (action === "start") {
+        if (!admin) return json({ error: "admin_required" }, 403, cors);
+        if (event.status === "live") return json({ error: "meeting_already_live" }, 409, cors);
+        const startedAt = new Date().toISOString();
+        const updated = await updateRow(env, tables.events!, event.$id, { status: "live", starts_at: startedAt });
+        return json({ meeting: { id: updated.$id, title: updated.title, description: updated.description, startsAt: updated.starts_at, durationMinutes: Number(updated.duration_minutes) || 60, hostName: memberUsername, status: updated.status, roomName: updated.room_name } }, 200, cors);
+      }
+      if (action === "join") {
+        if (event.status !== "live") return json({ error: "meeting_not_live", detail: "This meeting has not started yet." }, 409, cors);
+        if (!env.LIVEKIT_URL) return json({ error: "live_video_provider_not_configured" }, 503, cors);
+        const host = event.host_id === account.$id || admin;
+        const token = await liveKitToken(env, String(event.room_name || ""), account.$id, memberUsername, host);
+        await createRow(env, tables.attendance!, { event_id: event.$id, user_id: account.$id, joined_at: new Date().toISOString() });
+        return json({ token, serverUrl: env.LIVEKIT_URL, roomName: event.room_name, role: host ? "host" : "participant" }, 200, cors);
+      }
+      if (action === "end") {
+        if (!admin && event.host_id !== account.$id) return json({ error: "admin_required" }, 403, cors);
+        await updateRow(env, tables.events!, event.$id, { status: "ended" });
+        return json({ ok: true }, 200, cors);
+      }
     }
     if (path === "/api/connect/meetings" && request.method === "POST") {
       if (!admin) return json({ error: "admin_required", detail: "Only administrators can schedule official meetings in this release." }, 403, cors);
