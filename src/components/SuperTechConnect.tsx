@@ -207,6 +207,15 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
   const localRef=useRef<HTMLDivElement>(null);
   const remoteRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
+    const onNativeShare=(event:Event)=>{
+      const detail=(event as CustomEvent<{active?:boolean;message?:string}>).detail||{};
+      setSharing(Boolean(detail.active));
+      if(detail.message)setStatus(detail.message);
+    };
+    window.addEventListener("supertech-native-screen-share",onNativeShare);
+    return()=>window.removeEventListener("supertech-native-screen-share",onNativeShare);
+  },[]);
+  useEffect(()=>{
     let mounted=true;
     const livekitModuleUrl = "https://esm.sh/livekit-client@2.20.1";
     void import(/* @vite-ignore */ livekitModuleUrl).then(async(moduleValue)=>{
@@ -235,9 +244,20 @@ function LiveRoom({room,onLeave}:{room:{token:string;serverUrl:string;roomName:s
   const toggleCamera=async()=>{const next=!camera;setCamera(next);await roomRef.current?.localParticipant.setCameraEnabled(next).catch(()=>setCamera(camera));};
   const toggleShare=async()=>{
     const next=!sharing;
-    if(next&&typeof navigator.mediaDevices?.getDisplayMedia!=="function"){setStatus("This browser does not support screen sharing. Try the latest Chrome browser or the installed SuperTech AI app.");return;}
     try{
       if(!roomRef.current)throw new Error("The call is not connected yet.");
+      const nativeBridge=(window as Window & {SuperTechNative?:{startScreenShare:(serverUrl:string,token:string)=>void;stopScreenShare:()=>void}}).SuperTechNative;
+      if(nativeBridge){
+        if(!room.meetingId)throw new Error("Native screen sharing is currently available for scheduled SuperTech meetings.");
+        if(next){
+          setStatus("Preparing secure Android screen sharing…");
+          const credentials=await connectRequest<{token:string;serverUrl:string}>(`/api/connect/meetings/${room.meetingId}/join?screen=1`,{method:"POST",body:JSON.stringify({})});
+          if(!credentials.serverUrl||!credentials.token)throw new Error("Could not prepare the screen-sharing connection.");
+          nativeBridge.startScreenShare(credentials.serverUrl,credentials.token);
+        }else nativeBridge.stopScreenShare();
+        return;
+      }
+      if(next&&typeof navigator.mediaDevices?.getDisplayMedia!=="function"){setStatus("This browser does not support screen sharing. Try the latest Chrome browser or the installed SuperTech AI app.");return;}
       await roomRef.current.localParticipant.setScreenShareEnabled(next);
       setSharing(next);
       setStatus(next?"Screen sharing is live · choose the MT5 window or entire screen in the system picker.":"Screen sharing stopped.");
