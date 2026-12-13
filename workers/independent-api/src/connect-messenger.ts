@@ -165,10 +165,29 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const allowed = new Set(["image/jpeg","image/png","image/webp","image/gif","image/avif","image/heic","image/heif","image/bmp","image/tiff","video/mp4","video/webm","video/quicktime","audio/mpeg","audio/mp4","audio/wav","audio/ogg","audio/webm","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/zip"]);
       const mime = (file.type || "application/octet-stream").split(";")[0].trim().toLowerCase();
       if (!allowed.has(mime)) return json({ error: "attachment_type_not_allowed" }, 415, cors);
-      const originalName = text(file.name, 180).replace(/[\\/\\r\\n\\0]/g, "_") || "shared-file";
-      const extension = originalName.includes(".") ? originalName.split(".").pop()!.toLowerCase() : "";
-      const allowedExtensions = new Set(["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]);
-      if (!allowedExtensions.has(extension)) return json({ error: "attachment_extension_not_allowed" }, 415, cors);
+      const suppliedName = text(file.name, 180).replace(/[\\\\/\\\\r\\\\n\\\\0]/g, "_") || "shared-file";
+      const extensionByMime: Record<string, string> = {
+        "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+        "image/avif": "avif", "image/heic": "heic", "image/heif": "heif", "image/bmp": "bmp", "image/tiff": "tif",
+        "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
+        "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/ogg": "ogg", "audio/webm": "webm",
+        "application/pdf": "pdf", "text/plain": "txt", "application/msword": "doc",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+        "application/vnd.ms-excel": "xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+        "application/vnd.ms-powerpoint": "ppt", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+        "application/zip": "zip",
+      };
+      const canonicalExtension = extensionByMime[mime];
+      if (!canonicalExtension) return json({ error: "attachment_type_not_allowed" }, 415, cors);
+      const suppliedExtension = suppliedName.match(/\\.([a-z0-9]{1,10})$/i)?.[1]?.toLowerCase() || "";
+      const compatibleExtensions: Record<string, string[]> = {
+        "image/jpeg": ["jpg", "jpeg", "jfif", "pjpeg", "pjp"], "image/tiff": ["tif", "tiff"],
+        "audio/mp4": ["m4a", "mp4"],
+      };
+      const compatible = compatibleExtensions[mime] || [canonicalExtension];
+      const extension = compatible.includes(suppliedExtension) ? suppliedExtension : canonicalExtension;
+      const stem = suppliedName.replace(/\\.[^.]*$/, "").replace(/\\s+/g, " ").trim() || "shared-file";
+      const originalName = (stem + "." + extension).slice(0, 180);
       const bucket = env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/storage/buckets/" + encodeURIComponent(env.CONNECT_MEDIA_BUCKET_ID) + "/files";
       const fileId = crypto.randomUUID().replace(/-/g, "");
       const chunkSize = 5 * 1024 * 1024;
