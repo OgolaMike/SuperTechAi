@@ -155,7 +155,7 @@ export async function handleConnectRequest(
       await createRow(env, tables.attendance!, { event_id: joinMatch[1], user_id: account.$id, joined_at: now });
       return json({ token, serverUrl: env.LIVEKIT_URL || "", roomName: room, role: host ? "host" : "participant" }, 200, cors);
     }
-    const meetingAction = path.match(/^\\/api\\/connect\\/meetings\\/([A-Za-z0-9_-]{1,36})\\/(start|join|end)$/);
+    const meetingAction = path.match(/^\/api\/connect\/meetings\/([A-Za-z0-9_-]{1,36})\/(start|join|end)$/);
     if (meetingAction && request.method === "POST") {
       const event = await getRow(env, tables.events!, meetingAction[1]);
       if (!event || event.event_type !== "meeting" || event.status === "cancelled" || event.status === "ended") return json({ error: "meeting_not_available" }, 404, cors);
