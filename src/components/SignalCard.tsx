@@ -177,6 +177,8 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
   digits: number;
   loading: boolean;
   livePrice?: number;
+  higherTimeframeCandle?: Candle;
+  higherTimeframeLabel?: 'H4' | 'W1';
 }) {
   if (candles.length < 2) {
     return (
@@ -197,6 +199,8 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
       symbol=""
       anchorId={`daily-chart-${encodeURIComponent(assetName)}`}
       livePrice={livePrice}
+      higherTimeframeCandle={higherTimeframeCandle}
+      higherTimeframeLabel={higherTimeframeLabel}
     />
   );
 }
