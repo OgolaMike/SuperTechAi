@@ -282,14 +282,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    const viewport = chartViewportRef.current;
-    // The chart has a wider-than-screen canvas on mobile. Start at its live
-    // edge so the newest candles and the higher-timeframe context candle are
-    // visible immediately, without requiring the user to swipe or zoom.
-    if (viewport) viewport.scrollLeft = viewport.scrollWidth;
-  }, [zoom, data.length, higherTimeframeCandle?.epoch, higherTimeframeLabel]);
-
   if (data.length < 1) {
     return (
       <div className="rounded-xl border border-line/20 bg-surface/[0.03] px-4 py-8 text-center text-xs text-ink-3">
@@ -353,6 +345,20 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
   const higherCandleX = x(data.length - 1) + candleSpacing * 3.5;
+
+  useEffect(() => {
+    const viewport = chartViewportRef.current;
+    if (!viewport) return;
+
+    // Keep the context candle itself in the visible mobile viewport. Scrolling
+    // blindly to scrollWidth hides it when only a few source candles are loaded,
+    // because its x-position is projected independently of the final SVG edge.
+    const targetX = resolvedHigherTimeframeCandle ? higherCandleX : x(data.length - 1);
+    const desiredLeft = targetX - viewport.clientWidth * 0.68;
+    const maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    viewport.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
+  }, [zoom, data.length, higherCandleX, resolvedHigherTimeframeCandle?.epoch, resolvedHigherTimeframeLabel]);
+
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
   const zoneRects = breakRetestZones.map((zone) => {
     const breakIndex = data.findIndex((candle) => candle.epoch >= zone.breakEpoch);
