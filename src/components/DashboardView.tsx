@@ -3,7 +3,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
-import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset, type TfState } from '@/lib/sma';
+import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
 import type { Candle } from '@/lib/deriv';
 import type { View } from '@/components/ViewNav';
 import type { SuperSignal } from '@/lib/intelligence';
@@ -215,7 +215,6 @@ function HigherTimeframeCandle({ label, candles, digits }: { label: 'H4' | 'W1';
   const max = rawMax + padding;
   const y = (value: number) => 176 - ((value - min) / Math.max(max - min, 0.0000001)) * 142;
   const isUp = current ? current.close >= current.open : true;
-  const currentX = 54 + Math.max(0, visible.length - 1) * 16;
   const liveY = current ? y(current.close) : 100;
   return (
     <section className="higher-timeframe-card hud-panel min-w-0 overflow-hidden rounded-2xl border border-accent/25 bg-gradient-to-br from-[#101a2a] via-[#0b1422] to-[#080e19] p-4 sm:p-5" aria-label={`Live ${label} higher timeframe candle`}>
