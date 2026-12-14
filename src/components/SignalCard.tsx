@@ -171,7 +171,7 @@ function buildRows(signal: Signal) {
 }
 
 
-function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice }: {
+function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice, higherTimeframeCandle, higherTimeframeLabel }: {
   candles: Candle[];
   assetName: string;
   digits: number;
