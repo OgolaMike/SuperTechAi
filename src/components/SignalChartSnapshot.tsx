@@ -16,6 +16,8 @@ type Props = {
   symbol: string;
   anchorId: string;
   livePrice?: number;
+  higherTimeframeCandles?: Candle[];
+  higherTimeframeLabel?: string;
 };
 
 const WIDTH = 1440;
@@ -44,7 +46,7 @@ function timeLabel(epoch: number, granularity: number) {
     : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
-export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 900, digits, assetName, symbol, anchorId, livePrice }: Props) {
+export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 900, digits, assetName, symbol, anchorId, livePrice, higherTimeframeCandles, higherTimeframeLabel }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
@@ -87,6 +89,16 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
     stats[index]?.upper ?? candle.high,
     stats[index]?.lower ?? candle.low,
   ]);
+  const rawContextCandle = higherTimeframeCandles?.[higherTimeframeCandles.length - 1];
+  const contextCandle = rawContextCandle && higherTimeframeLabel
+    ? {
+        ...rawContextCandle,
+        close: livePrice != null && Number.isFinite(livePrice) ? livePrice : rawContextCandle.close,
+        high: Math.max(rawContextCandle.high, livePrice != null && Number.isFinite(livePrice) ? livePrice : rawContextCandle.close),
+        low: Math.min(rawContextCandle.low, livePrice != null && Number.isFinite(livePrice) ? livePrice : rawContextCandle.close),
+      }
+    : null;
+  if (contextCandle) values.push(contextCandle.open, contextCandle.high, contextCandle.low, contextCandle.close);
   if (levels) values.push(levels.entry, levels.stopLoss, levels.tp1, levels.tp2, levels.tp3);
 
   const min = Math.min(...values);
@@ -215,6 +227,26 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
               <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth="0.8" />
             </g>;
           })}
+
+          {contextCandle && <g aria-label={`Live ${higherTimeframeLabel} context candle`}>
+            {(() => {
+              const contextX = x(data.length - 1 + 3.5);
+              const up = contextCandle.close >= contextCandle.open;
+              const color = up ? '#2563eb' : '#ef4444';
+              const top = y(Math.max(contextCandle.open, contextCandle.close));
+              const bottom = y(Math.min(contextCandle.open, contextCandle.close));
+              const bodyHeight = Math.max(2, bottom - top);
+              return <>
+                <line x1={contextX} x2={contextX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="#fbbf24" strokeOpacity="0.35" strokeDasharray="4 7" />
+                <line x1={contextX} x2={contextX} y1={y(contextCandle.high)} y2={y(contextCandle.low)} stroke={color} strokeWidth="3" />
+                <rect x={contextX - Math.max(10, bodyW * 0.62)} y={top} width={Math.max(20, bodyW * 1.24)} height={bodyHeight} rx="2" fill={color} stroke={up ? '#bfdbfe' : '#fecdd3'} strokeWidth="1.4" />
+                <text x={contextX} y={HEIGHT - 25} textAnchor="middle" fill="#fcd34d" fontSize="12" fontWeight="800">{higherTimeframeLabel} LIVE</text>
+                <text x={contextX} y={Math.max(PAD.top + 14, y(contextCandle.high) - 10)} textAnchor="middle" fill="#fde68a" fontSize="10" fontWeight="700">{contextCandle.high.toFixed(digits)}</text>
+              </>;
+            })()}
+          </g>}
+
+          <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(currentPrice)} y2={y(currentPrice)} stroke="#f8fafc" strokeWidth="1.5" strokeDasharray="7 5" strokeOpacity="0.78" />
 
           {signalIndex >= 0 && direction && <g>
             <line x1={transitionX} x2={transitionX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={direction === 'BUY' ? '#93c5fd' : '#fda4af'} strokeWidth="2" strokeDasharray="5 6" />

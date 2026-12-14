@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, CircleDot, Compass, 
 import { SignalCard } from '@/components/SignalCard';
 import { Just4YouBonus } from '@/components/Just4YouBonus';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
+import type { Candle } from '@/lib/deriv';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import { TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
 import type { View } from '@/components/ViewNav';
@@ -120,7 +121,20 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   : undefined;
                 return (
                   <div key={`${symbol}-${timeframe.granularity}`} className="min-w-0">
-                    <SignalCard asset={asset} tf={tf} loaded={loaded} price={prices[symbol]} aiModel={aiModel} confluenceCount={confluenceCount} unifiedOnly />
+                    <SignalCard
+                      asset={asset}
+                      tf={tf}
+                      loaded={loaded}
+                      price={prices[symbol]}
+                      aiModel={aiModel}
+                      confluenceCount={confluenceCount}
+                      unifiedOnly
+                      higherTimeframe={timeframe.granularity < 14400
+                        ? { label: 'H4', candles: assetStates[14400]?.chartCandles?.length ? assetStates[14400].chartCandles : assetStates[14400]?.candles ?? [] }
+                        : timeframe.granularity < 604800
+                          ? { label: 'W1', candles: buildLiveWeeklyCandle(assetStates[86400]?.chartCandles?.length ? assetStates[86400].chartCandles : assetStates[86400]?.candles ?? []) }
+                          : undefined}
+                    />
                   </div>
                 );
               })}
@@ -130,6 +144,27 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
       })}
     </>
   );
+}
+
+
+function buildLiveWeeklyCandle(dailyCandles: Candle[]): Candle[] {
+  const latest = dailyCandles[dailyCandles.length - 1];
+  if (!latest) return [];
+  // Include the in-progress week using the same Wednesday-anchored boundary
+  // as the platform's daily-to-weekly aggregation.
+  const weekOffset = 3 * 86400;
+  const weekEpoch = Math.floor((latest.epoch + weekOffset) / 604800) * 604800 - weekOffset;
+  const currentWeek = dailyCandles.filter((candle) =>
+    Math.floor((candle.epoch + weekOffset) / 604800) * 604800 - weekOffset === weekEpoch
+  );
+  return currentWeek.length ? [{
+    epoch: weekEpoch,
+    open: currentWeek[0].open,
+    high: Math.max(...currentWeek.map((candle) => candle.high)),
+    low: Math.min(...currentWeek.map((candle) => candle.low)),
+    close: latest.close,
+    symbol: latest.symbol,
+  }] : [];
 }
 
 function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-xl border border-line/10 bg-canvas/40 p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{label}</p><p className="mt-1 break-all font-mono text-sm font-bold text-ink">{value}</p></div>; }
