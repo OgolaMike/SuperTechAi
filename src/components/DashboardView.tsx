@@ -175,9 +175,15 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 : [];
               const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
               derivedH4.forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
+              const weeklySource = higherSource.length ? higherSource : selectedSource;
+              const weeklyGranularity = higherSource.length ? 86400 : selectedGranularity;
               const higherHistory = higherLabel === 'H4'
                 ? [...h4ByEpoch.values()].sort((a, b) => a.epoch - b.epoch)
-                : higherLabel === 'W1' ? buildWeeklyDisplayCandles(higherSource) : [];
+                : higherLabel === 'W1'
+                  ? (weeklyGranularity === 86400
+                    ? buildWeeklyDisplayCandles(weeklySource)
+                    : aggregateCandlesToPeriod(weeklySource, weeklyGranularity, 604800, 3 * 86400))
+                  : [];
               const latestHigher = higherHistory[higherHistory.length - 1];
               const liveHigherCandle = latestHigher && prices[symbol] != null
                 ? { ...latestHigher, close: prices[symbol], high: Math.max(latestHigher.high, prices[symbol]), low: Math.min(latestHigher.low, prices[symbol]) }
@@ -197,16 +203,17 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
 
 
 
-function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, targetGranularity: number): Candle[] {
+function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, targetGranularity: number, epochOffset = 0): Candle[] {
   if (!Number.isInteger(sourceGranularity) || sourceGranularity <= 0 || targetGranularity <= sourceGranularity || targetGranularity % sourceGranularity !== 0) return [];
   const buckets = new Map<number, Candle[]>();
   for (const candle of candles) {
-    const epoch = Math.floor(candle.epoch / targetGranularity) * targetGranularity;
+    const epoch = Math.floor((candle.epoch + epochOffset) / targetGranularity) * targetGranularity - epochOffset;
     const bucket = buckets.get(epoch) ?? [];
     bucket.push(candle);
     buckets.set(epoch, bucket);
   }
-  const currentBucket = Math.floor(Date.now() / 1000 / targetGranularity) * targetGranularity;
+  const currentEpoch = Math.floor(Date.now() / 1000);
+  const currentBucket = Math.floor((currentEpoch + epochOffset) / targetGranularity) * targetGranularity - epochOffset;
   return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([epoch, items]) => {
     const ordered = [...items].sort((a, b) => a.epoch - b.epoch);
     return {
@@ -217,7 +224,7 @@ function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, 
       close: ordered[ordered.length - 1].close,
       symbol: ordered[0].symbol,
     };
-  }).filter((candle) => candle.epoch === currentBucket || candles.some((item) => item.epoch >= candle.epoch && item.epoch < candle.epoch + targetGranularity));
+  });
 }
 
 function buildWeeklyDisplayCandles(dailyCandles: Candle[]): Candle[] {
