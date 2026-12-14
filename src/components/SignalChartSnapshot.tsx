@@ -282,15 +282,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     return () => window.clearInterval(timer);
   }, []);
 
-  if (data.length < 1) {
-    return (
-      <div className="rounded-xl border border-line/20 bg-surface/[0.03] px-4 py-8 text-center text-xs text-ink-3">
-        Chart will appear when enough live candle data is available.
-      </div>
-    );
-  }
-
-  const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
+  const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : (data[data.length - 1]?.close ?? candles[candles.length - 1]?.close ?? 0);
   const resolvedHigherTimeframeLabel = higherTimeframeLabel
     ?? (granularity < 14400 ? 'H4' : granularity === 14400 || granularity === 86400 ? 'W1' : undefined);
   const contextGranularity = resolvedHigherTimeframeLabel === 'H4' ? 14400
@@ -358,6 +350,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     const maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
     viewport.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
   }, [zoom, data.length, higherCandleX, resolvedHigherTimeframeCandle?.epoch, resolvedHigherTimeframeLabel]);
+
+  if (data.length < 1) {
+    return (
+      <div className="rounded-xl border border-line/20 bg-surface/[0.03] px-4 py-8 text-center text-xs text-ink-3">
+        Chart will appear when enough live candle data is available.
+      </div>
+    );
+  }
 
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
   const zoneRects = breakRetestZones.map((zone) => {
