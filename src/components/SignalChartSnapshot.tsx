@@ -22,6 +22,8 @@ type Props = {
   anchorId: string;
   livePrice?: number;
   targetHitEpochs?: { tp1?: number | null; tp2?: number | null; tp3?: number | null };
+  higherTimeframeCandle?: Candle;
+  higherTimeframeLabel?: 'H4' | 'W1';
 };
 
 const WIDTH = 1440;
@@ -51,7 +53,7 @@ function timeLabel(epoch: number, granularity: number) {
     : formatLocalTime(date);
 }
 
-export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs }: Props) {
+export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const styleStorageKey = `supertechai-chart-style-v1:${granularity}`;
@@ -259,6 +261,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     ? [candle.close, stats[index]?.upper35 ?? candle.close, stats[index]?.lower35 ?? candle.close]
     : [candle.high, candle.low, stats[index]?.upper35 ?? candle.high, stats[index]?.lower35 ?? candle.low]);
   visiblePriceValues.push(chartLivePrice);
+  if (higherTimeframeCandle) visiblePriceValues.push(higherTimeframeCandle.high, higherTimeframeCandle.low, higherTimeframeCandle.open, higherTimeframeCandle.close);
 
   const rawMin = Math.min(...visiblePriceValues);
   const rawMax = Math.max(...visiblePriceValues);
@@ -274,6 +277,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
+  const higherCandleX = x(data.length - 1) + candleSpacing * 3.1;
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
   const zoneRects = breakRetestZones.map((zone) => {
     const breakIndex = data.findIndex((candle) => candle.epoch >= zone.breakEpoch);
@@ -358,7 +362,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
-          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>
+          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{higherTimeframeCandle && higherTimeframeLabel && <span className="rounded-md border border-amber-300/35 bg-amber-300/10 px-2 py-1 text-[10px] font-bold tracking-wide text-amber-200">{higherTimeframeLabel} CONTEXT · SHARED PRICE SCALE</span>}
           <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB 2.5 / 3.0 / 3.5σ</span>
           <ChartStylePicker value={chartStyle} onChange={setChartStyle} />
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.5 — SOLID</span><span>3.0 – DASHED</span><span>3.5 · DOTTED</span></span>
@@ -453,6 +457,13 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={hollow ? '#080d18' : color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth={hollow ? '2' : '0.8'} />
             </g>;
           })}
+
+          {higherTimeframeCandle && higherTimeframeLabel && <g aria-label={`Current ${higherTimeframeLabel} candle`}>
+            <line x1={higherCandleX} x2={higherCandleX} y1={y(higherTimeframeCandle.high)} y2={y(higherTimeframeCandle.low)} stroke={higherTimeframeCandle.close >= higherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} strokeWidth="4" strokeLinecap="round" />
+            <rect x={higherCandleX - 9} y={y(Math.max(higherTimeframeCandle.open, higherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(higherTimeframeCandle.open, higherTimeframeCandle.close)) - y(Math.max(higherTimeframeCandle.open, higherTimeframeCandle.close)))} rx="2" fill={higherTimeframeCandle.close >= higherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} stroke="#f8df91" strokeWidth="1.2" />
+            <rect x={higherCandleX - 43} y={HEIGHT - PAD.bottom + 10} width="86" height="22" rx="6" fill="#111d2e" stroke="#d6b85f" strokeOpacity=".7" />
+            <text x={higherCandleX} y={HEIGHT - PAD.bottom + 25} fill="#ffe7a0" fontSize="11" fontWeight="800" textAnchor="middle">{higherTimeframeLabel} LIVE</text>
+          </g>}
 
           {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
             <rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height}
