@@ -170,11 +170,20 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
               const fallbackH4 = higherLabel === 'H4' && !hourlySource.length
                 ? aggregateCandlesToPeriod(selectedSource, selectedGranularity, 14400)
                 : [];
-              const derivedH4 = higherLabel === 'H4'
-                ? (hourlySource.length ? aggregateHourlyCandles(hourlySource, 14400) : fallbackH4)
+              const derivedH4History = higherLabel === 'H4' && hourlySource.length
+                ? aggregateHourlyCandles(hourlySource, 14400)
+                : higherLabel === 'H4' ? fallbackH4 : [];
+              // Keep the latest H4 bucket visible even when the H1 feed's last
+              // candle is not in the wall-clock bucket (e.g. a delayed feed).
+              // This preserves the forming higher-timeframe candle instead of
+              // dropping it while waiting for the next hourly update.
+              const liveH4Source = hourlySource.length ? hourlySource : selectedSource;
+              const liveH4Granularity = hourlySource.length ? 3600 : selectedGranularity;
+              const derivedH4Live = higherLabel === 'H4'
+                ? buildLiveAggregatedCandle(liveH4Source, liveH4Granularity, 14400)
                 : [];
               const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
-              derivedH4.forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
+              [...derivedH4History, ...derivedH4Live].forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
               const weeklySource = higherSource.length ? higherSource : selectedSource;
               const weeklyGranularity = higherSource.length ? 86400 : selectedGranularity;
               const higherHistory = higherLabel === 'H4'
@@ -223,6 +232,23 @@ function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, 
       symbol: ordered[0].symbol,
     };
   });
+}
+
+function buildLiveAggregatedCandle(sourceCandles: Candle[], sourceGranularity: number, targetGranularity: number): Candle[] {
+  if (!sourceCandles.length || sourceGranularity <= 0 || targetGranularity <= sourceGranularity) return [];
+  const ordered = [...sourceCandles].sort((a, b) => a.epoch - b.epoch);
+  const latest = ordered[ordered.length - 1];
+  const periodEpoch = Math.floor(latest.epoch / targetGranularity) * targetGranularity;
+  const currentPeriod = ordered.filter((candle) => candle.epoch >= periodEpoch && candle.epoch < periodEpoch + targetGranularity);
+  if (!currentPeriod.length) return [];
+  return [{
+    epoch: periodEpoch,
+    open: currentPeriod[0].open,
+    high: Math.max(...currentPeriod.map((candle) => candle.high)),
+    low: Math.min(...currentPeriod.map((candle) => candle.low)),
+    close: latest.close,
+    symbol: latest.symbol,
+  }];
 }
 
 function buildWeeklyDisplayCandles(dailyCandles: Candle[]): Candle[] {
