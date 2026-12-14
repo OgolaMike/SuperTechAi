@@ -17,9 +17,11 @@ type Props = {
   confluenceCount?: number;
   unifiedOnly?: boolean;
   showChart?: boolean;
+  higherTimeframeCandle?: Candle;
+  higherTimeframeLabel?: 'H4' | 'W1';
 };
 
-export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true }: Props) {
+export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true, higherTimeframeCandle, higherTimeframeLabel }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
   const [clockMinute, setClockMinute] = useState(() => Math.floor(Date.now() / 60000));
   useEffect(() => {
@@ -99,7 +101,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
           <LevelList rows={buildRows(signal)} digits={asset.digits} />
-          {showChart && <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} />}
+          {showChart && <SignalChartSnapshot candles={tf.chartCandles ?? tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />}
 
           {signal.outcome.tp3Epoch != null && (
             <div className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
