@@ -161,8 +161,8 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 : selectedDefinition.granularity < 14400 ? 'H4' : null;
               const higherState = higherLabel === 'H4' ? assetStates[14400] : higherLabel === 'W1' ? assetStates[86400] : undefined;
               const higherHistory = higherLabel === 'H4'
-                ? (higherState?.chartCandles ?? higherState?.candles ?? [])
-                : higherLabel === 'W1' ? buildWeeklyDisplayCandles(higherState?.chartCandles ?? higherState?.candles ?? []) : [];
+                ? (higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? [])
+                : higherLabel === 'W1' ? buildWeeklyDisplayCandles(higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? []) : [];
               const latestHigher = higherHistory[higherHistory.length - 1];
               const liveHigherCandle = latestHigher && prices[symbol] != null
                 ? { ...latestHigher, close: prices[symbol], high: Math.max(latestHigher.high, prices[symbol]), low: Math.min(latestHigher.low, prices[symbol]) }
