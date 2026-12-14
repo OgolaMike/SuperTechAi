@@ -120,7 +120,20 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   : undefined;
                 return (
                   <div key={`${symbol}-${timeframe.granularity}`} className="min-w-0">
-                    <SignalCard asset={asset} tf={tf} loaded={loaded} price={prices[symbol]} aiModel={aiModel} confluenceCount={confluenceCount} unifiedOnly />
+                    <SignalCard
+                      asset={asset}
+                      tf={tf}
+                      loaded={loaded}
+                      price={prices[symbol]}
+                      aiModel={aiModel}
+                      confluenceCount={confluenceCount}
+                      unifiedOnly
+                      higherTimeframe={timeframe.granularity < 14400
+                        ? { label: 'H4', candles: assetStates[14400]?.chartCandles?.length ? assetStates[14400].chartCandles : assetStates[14400]?.candles ?? [] }
+                        : timeframe.granularity < 604800
+                          ? { label: 'W1', candles: assetStates[604800]?.chartCandles?.length ? assetStates[604800].chartCandles : assetStates[604800]?.candles ?? [] }
+                          : undefined}
+                    />
                   </div>
                 );
               })}
