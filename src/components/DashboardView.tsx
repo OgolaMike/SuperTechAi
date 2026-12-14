@@ -206,7 +206,7 @@ function buildWeeklyDisplayCandles(dailyCandles: Candle[]): Candle[] {
 function HigherTimeframeCandle({ label, candles, digits }: { label: 'H4' | 'W1'; candles: Candle[]; digits: number }) {
   const visible = candles.slice(-28);
   const current = visible[visible.length - 1];
-  const ready = Boolean(current && Number.isFinite(current.open) && Number.isFinite(current.close));
+  const ready = current !== undefined && Number.isFinite(current.open) && Number.isFinite(current.close);
   const values = visible.flatMap((candle) => [candle.high, candle.low]);
   const rawMin = values.length ? Math.min(...values) : 0;
   const rawMax = values.length ? Math.max(...values) : 1;
