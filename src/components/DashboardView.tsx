@@ -130,9 +130,30 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                       confluenceCount={confluenceCount}
                       unifiedOnly
                       higherTimeframe={timeframe.granularity < 14400
-                        ? { label: 'H4', candles: assetStates[14400]?.chartCandles?.length ? assetStates[14400].chartCandles : assetStates[14400]?.candles ?? [] }
+                        ? {
+                            label: 'H4',
+                            candles: assetStates[14400]?.chartCandles?.length
+                              ? assetStates[14400].chartCandles
+                              : assetStates[14400]?.candles?.length
+                                ? assetStates[14400].candles
+                                : buildLiveAggregatedCandle(
+                                    assetStates[3600]?.chartCandles?.length ? assetStates[3600].chartCandles : assetStates[3600]?.candles ?? [],
+                                    14400,
+                                  ),
+                          }
                         : timeframe.granularity < 604800
-                          ? { label: 'W1', candles: buildLiveWeeklyCandle(assetStates[86400]?.chartCandles?.length ? assetStates[86400].chartCandles : assetStates[86400]?.candles ?? []) }
+                          ? {
+                              label: 'W1',
+                              candles: buildLiveWeeklyCandle(
+                                assetStates[86400]?.chartCandles?.length
+                                  ? assetStates[86400].chartCandles
+                                  : assetStates[86400]?.candles?.length
+                                    ? assetStates[86400].candles
+                                    : assetStates[14400]?.chartCandles?.length
+                                      ? assetStates[14400].chartCandles
+                                      : assetStates[14400]?.candles ?? [],
+                              ),
+                            }
                           : undefined}
                     />
                   </div>
@@ -146,6 +167,24 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   );
 }
 
+
+function buildLiveAggregatedCandle(sourceCandles: Candle[], periodSeconds: number): Candle[] {
+  const latest = sourceCandles[sourceCandles.length - 1];
+  if (!latest || periodSeconds <= 0) return [];
+  const periodEpoch = Math.floor(latest.epoch / periodSeconds) * periodSeconds;
+  const currentPeriod = sourceCandles.filter((candle) =>
+    candle.epoch >= periodEpoch && candle.epoch < periodEpoch + periodSeconds
+  );
+  if (!currentPeriod.length) return [];
+  return [{
+    epoch: periodEpoch,
+    open: currentPeriod[0].open,
+    high: Math.max(...currentPeriod.map((candle) => candle.high)),
+    low: Math.min(...currentPeriod.map((candle) => candle.low)),
+    close: latest.close,
+    symbol: latest.symbol,
+  }];
+}
 
 function buildLiveWeeklyCandle(dailyCandles: Candle[]): Candle[] {
   const latest = dailyCandles[dailyCandles.length - 1];
