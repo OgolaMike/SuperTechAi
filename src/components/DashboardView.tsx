@@ -3,7 +3,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
-import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
+import { aggregateHourlyCandles, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
 import type { Candle } from '@/lib/deriv';
 import type { View } from '@/components/ViewNav';
 import type { SuperSignal } from '@/lib/intelligence';
@@ -160,9 +160,18 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 ? 'W1'
                 : selectedDefinition.granularity < 14400 ? 'H4' : null;
               const higherState = higherLabel === 'H4' ? assetStates[14400] : higherLabel === 'W1' ? assetStates[86400] : undefined;
+              const higherSource = higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? [];
+              const hourlyState = higherLabel === 'H4' ? assetStates[3600] : undefined;
+              const hourlySource = hourlyState?.chartCandles?.length ? hourlyState.chartCandles : hourlyState?.candles ?? [];
+              // Build the context candle from the lower native feed as a reliable fallback.
+              // Merge by bucket so native higher-timeframe history is retained while the
+              // derived current bucket can still reflect the latest H1 updates.
+              const derivedH4 = higherLabel === 'H4' ? aggregateHourlyCandles(hourlySource, 14400) : [];
+              const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
+              derivedH4.forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
               const higherHistory = higherLabel === 'H4'
-                ? (higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? [])
-                : higherLabel === 'W1' ? buildWeeklyDisplayCandles(higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? []) : [];
+                ? [...h4ByEpoch.values()].sort((a, b) => a.epoch - b.epoch)
+                : higherLabel === 'W1' ? buildWeeklyDisplayCandles(higherSource) : [];
               const latestHigher = higherHistory[higherHistory.length - 1];
               const liveHigherCandle = latestHigher && prices[symbol] != null
                 ? { ...latestHigher, close: prices[symbol], high: Math.max(latestHigher.high, prices[symbol]), low: Math.min(latestHigher.low, prices[symbol]) }
