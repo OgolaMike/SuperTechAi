@@ -163,15 +163,27 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
               const higherSource = higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? [];
               const hourlyState = higherLabel === 'H4' ? assetStates[3600] : undefined;
               const hourlySource = hourlyState?.chartCandles?.length ? hourlyState.chartCandles : hourlyState?.candles ?? [];
-              // Build the context candle from the lower native feed as a reliable fallback.
-              // Merge by bucket so native higher-timeframe history is retained while the
-              // derived current bucket can still reflect the latest H1 updates.
-              const derivedH4 = higherLabel === 'H4' ? aggregateHourlyCandles(hourlySource, 14400) : [];
+              // Prefer the native H1 feed for H4, but never let a missing H1 history
+              // suppress the context candle: aggregate the selected chart's own feed.
+              const selectedSource = selectedState.chartCandles?.length ? selectedState.chartCandles : selectedState.candles;
+              const selectedGranularity = selectedDefinition.granularity;
+              const fallbackH4 = higherLabel === 'H4' && !hourlySource.length
+                ? aggregateCandlesToPeriod(selectedSource, selectedGranularity, 14400)
+                : [];
+              const derivedH4 = higherLabel === 'H4'
+                ? (hourlySource.length ? aggregateHourlyCandles(hourlySource, 14400) : fallbackH4)
+                : [];
               const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
               derivedH4.forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
+              const weeklySource = higherSource.length ? higherSource : selectedSource;
+              const weeklyGranularity = higherSource.length ? 86400 : selectedGranularity;
               const higherHistory = higherLabel === 'H4'
                 ? [...h4ByEpoch.values()].sort((a, b) => a.epoch - b.epoch)
-                : higherLabel === 'W1' ? buildWeeklyDisplayCandles(higherSource) : [];
+                : higherLabel === 'W1'
+                  ? (weeklyGranularity === 86400
+                    ? buildWeeklyDisplayCandles(weeklySource)
+                    : aggregateCandlesToPeriod(weeklySource, weeklyGranularity, 604800, 3 * 86400))
+                  : [];
               const latestHigher = higherHistory[higherHistory.length - 1];
               const liveHigherCandle = latestHigher && prices[symbol] != null
                 ? { ...latestHigher, close: prices[symbol], high: Math.max(latestHigher.high, prices[symbol]), low: Math.min(latestHigher.low, prices[symbol]) }
@@ -189,6 +201,31 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   );
 }
 
+
+
+function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, targetGranularity: number, epochOffset = 0): Candle[] {
+  if (!Number.isInteger(sourceGranularity) || sourceGranularity <= 0 || targetGranularity <= sourceGranularity || targetGranularity % sourceGranularity !== 0) return [];
+  const buckets = new Map<number, Candle[]>();
+  for (const candle of candles) {
+    const epoch = Math.floor((candle.epoch + epochOffset) / targetGranularity) * targetGranularity - epochOffset;
+    const bucket = buckets.get(epoch) ?? [];
+    bucket.push(candle);
+    buckets.set(epoch, bucket);
+  }
+  const currentEpoch = Math.floor(Date.now() / 1000);
+  const currentBucket = Math.floor((currentEpoch + epochOffset) / targetGranularity) * targetGranularity - epochOffset;
+  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([epoch, items]) => {
+    const ordered = [...items].sort((a, b) => a.epoch - b.epoch);
+    return {
+      epoch,
+      open: ordered[0].open,
+      high: Math.max(...ordered.map((item) => item.high)),
+      low: Math.min(...ordered.map((item) => item.low)),
+      close: ordered[ordered.length - 1].close,
+      symbol: ordered[0].symbol,
+    };
+  });
+}
 
 function buildWeeklyDisplayCandles(dailyCandles: Candle[]): Candle[] {
   const buckets = new Map<number, Candle[]>();
