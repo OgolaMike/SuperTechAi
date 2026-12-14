@@ -155,22 +155,22 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 })}
               </div>}
             </div>
-            <div key={`${symbol}-${selectedTimeframe}`} className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.82fr)]">
-              <div className="hud-panel min-w-0 animate-[timeframe-slide-in_420ms_cubic-bezier(0.2,0.8,0.2,1)] rounded-2xl"><SignalCard asset={asset} tf={selectedState} loaded={loaded} price={prices[symbol]} unifiedOnly /></div>
-              {(() => {
-                const higherLabel = selectedTimeframe === 'H4' || selectedTimeframe === 'D1'
-                  ? 'W1'
-                  : selectedDefinition.granularity < 14400 ? 'H4' : null;
-                if (!higherLabel) return null;
-                const higherState = higherLabel === 'H4'
-                  ? assetStates[14400]
-                  : assetStates[86400];
-                const higherCandles = higherLabel === 'H4'
-                  ? (higherState?.chartCandles ?? [])
-                  : buildWeeklyDisplayCandles(higherState?.chartCandles ?? []);
-                return <HigherTimeframeCandle label={higherLabel} candles={higherCandles} digits={asset.digits} />;
-              })()}
-            </div>
+            {(() => {
+              const higherLabel = selectedTimeframe === 'H4' || selectedTimeframe === 'D1'
+                ? 'W1'
+                : selectedDefinition.granularity < 14400 ? 'H4' : null;
+              const higherState = higherLabel === 'H4' ? assetStates[14400] : higherLabel === 'W1' ? assetStates[86400] : undefined;
+              const higherHistory = higherLabel === 'H4'
+                ? (higherState?.chartCandles ?? higherState?.candles ?? [])
+                : higherLabel === 'W1' ? buildWeeklyDisplayCandles(higherState?.chartCandles ?? higherState?.candles ?? []) : [];
+              const latestHigher = higherHistory[higherHistory.length - 1];
+              const liveHigherCandle = latestHigher && prices[symbol] != null
+                ? { ...latestHigher, close: prices[symbol], high: Math.max(latestHigher.high, prices[symbol]), low: Math.min(latestHigher.low, prices[symbol]) }
+                : latestHigher;
+              return <div key={`${symbol}-${selectedTimeframe}`} className="mt-4 min-w-0 animate-[timeframe-slide-in_420ms_cubic-bezier(0.2,0.8,0.2,1)]">
+                <SignalCard asset={asset} tf={selectedState} loaded={loaded} price={prices[symbol]} unifiedOnly higherTimeframeCandle={liveHigherCandle} higherTimeframeLabel={higherLabel ?? undefined} />
+              </div>;
+            })()}
             {latestBreakRetest && <BreakRetestLevelStrip setup={latestBreakRetest} digits={asset.digits} />}
 
           </section>
