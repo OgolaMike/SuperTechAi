@@ -186,12 +186,14 @@ function SignalTradeCards({ signal, digits }: { signal: Signal; digits: number }
 }
 
 
-function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice }: {
+function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice, higherTimeframeCandles, higherTimeframeLabel }: {
   candles: Candle[];
   assetName: string;
   digits: number;
   loading: boolean;
   livePrice?: number;
+  higherTimeframeCandles?: Candle[];
+  higherTimeframeLabel?: string;
 }) {
   if (candles.length < 2) {
     return (
@@ -211,6 +213,8 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
       symbol=""
       anchorId={`daily-chart-${encodeURIComponent(assetName)}`}
       livePrice={livePrice}
+      higherTimeframeCandles={higherTimeframeCandles}
+      higherTimeframeLabel={higherTimeframeLabel}
     />
   );
 }
