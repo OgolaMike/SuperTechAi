@@ -35,7 +35,7 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
 // Keep a small projection area after the newest live candle, like TradingView.
-const RIGHT_CANDLE_SPACE = 7;
+const RIGHT_CANDLE_SPACE = 5.5;
 
 function buildChartContextCandle(source: Candle[], sourceGranularity: number, targetGranularity: number, livePrice?: number): Candle | undefined {
   if (!source.length || sourceGranularity <= 0 || targetGranularity <= sourceGranularity) return undefined;
@@ -61,6 +61,23 @@ function buildChartContextCandle(source: Candle[], sourceGranularity: number, ta
     low: Math.min(...bucket.map((item) => item.low), close),
     close,
     symbol: latest.symbol,
+  };
+}
+
+function isValidContextCandle(candle: Candle | undefined): candle is Candle {
+  if (!candle) return false;
+  const values = [candle.epoch, candle.open, candle.high, candle.low, candle.close];
+  return values.every(Number.isFinite)
+    && candle.high >= Math.max(candle.open, candle.close)
+    && candle.low <= Math.min(candle.open, candle.close);
+}
+
+function applyLivePrice(candle: Candle, livePrice: number): Candle {
+  return {
+    ...candle,
+    close: livePrice,
+    high: Math.max(candle.high, livePrice),
+    low: Math.min(candle.low, livePrice),
   };
 }
 
@@ -284,9 +301,32 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
   const resolvedHigherTimeframeLabel = higherTimeframeLabel
     ?? (granularity < 14400 ? 'H4' : granularity === 14400 || granularity === 86400 ? 'W1' : undefined);
-  const resolvedHigherTimeframeCandle = higherTimeframeCandle ?? (resolvedHigherTimeframeLabel
-    ? buildChartContextCandle(candles, granularity, resolvedHigherTimeframeLabel === 'H4' ? 14400 : 604800, chartLivePrice)
-    : undefined);
+  const contextGranularity = resolvedHigherTimeframeLabel === 'H4' ? 14400
+    : resolvedHigherTimeframeLabel === 'W1' ? 604800 : undefined;
+  const derivedContextCandle = contextGranularity
+    ? buildChartContextCandle(candles, granularity, contextGranularity, chartLivePrice)
+    : undefined;
+  const suppliedContextCandle = isValidContextCandle(higherTimeframeCandle)
+    ? higherTimeframeCandle
+    : undefined;
+  // A stale or malformed parent candle must never suppress the chart-local
+  // aggregation. Prefer whichever valid candle belongs to the newer bucket.
+  // When both sources describe the same bucket, merge their extremes and keep
+  // the live market price as the shared close.
+  const resolvedHigherTimeframeCandle = suppliedContextCandle && derivedContextCandle
+    ? suppliedContextCandle.epoch > derivedContextCandle.epoch
+      ? applyLivePrice(suppliedContextCandle, chartLivePrice)
+      : derivedContextCandle.epoch > suppliedContextCandle.epoch
+        ? derivedContextCandle
+        : {
+            ...suppliedContextCandle,
+            high: Math.max(suppliedContextCandle.high, derivedContextCandle.high, chartLivePrice),
+            low: Math.min(suppliedContextCandle.low, derivedContextCandle.low, chartLivePrice),
+            close: chartLivePrice,
+          }
+    : suppliedContextCandle
+      ? applyLivePrice(suppliedContextCandle, chartLivePrice)
+      : derivedContextCandle;
   const isLineStyle = ['line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'kagi'].includes(chartStyle);
   const isPointFigureStyle = chartStyle === 'point-figure';
   // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
@@ -312,7 +352,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
-  const higherCandleX = x(data.length - 1) + candleSpacing * 3.1;
+  const higherCandleX = x(data.length - 1) + candleSpacing * 3.5;
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
   const zoneRects = breakRetestZones.map((zone) => {
     const breakIndex = data.findIndex((candle) => candle.epoch >= zone.breakEpoch);
@@ -493,7 +533,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
+          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
             <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} strokeWidth="4" strokeLinecap="round" />
             <rect x={higherCandleX - 9} y={y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)) - y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)))} rx="2" fill={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} stroke="#f8df91" strokeWidth="1.2" />
             <rect x={higherCandleX - 43} y={HEIGHT - PAD.bottom + 10} width="86" height="22" rx="6" fill="#111d2e" stroke="#d6b85f" strokeOpacity=".7" />
