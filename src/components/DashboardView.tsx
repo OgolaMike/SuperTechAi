@@ -213,7 +213,6 @@ function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, 
     buckets.set(epoch, bucket);
   }
   const currentEpoch = Math.floor(Date.now() / 1000);
-  const currentBucket = Math.floor((currentEpoch + epochOffset) / targetGranularity) * targetGranularity - epochOffset;
   return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([epoch, items]) => {
     const ordered = [...items].sort((a, b) => a.epoch - b.epoch);
     return {
