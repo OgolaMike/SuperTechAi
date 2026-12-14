@@ -416,7 +416,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       </div>
 
       <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: zoom === 1 ? '100%' : `${svgWidth}px`, minWidth: zoom === 1 ? '720px' : undefined, maxWidth: 'none', height: 'auto', display: 'block' }}>
+        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
