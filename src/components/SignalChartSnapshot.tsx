@@ -290,7 +290,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     if (viewport) viewport.scrollLeft = viewport.scrollWidth;
   }, [zoom, data.length, higherTimeframeCandle?.epoch, higherTimeframeLabel]);
 
-  if (data.length < 2) {
+  if (data.length < 1) {
     return (
       <div className="rounded-xl border border-line/20 bg-surface/[0.03] px-4 py-8 text-center text-xs text-ink-3">
         Chart will appear when enough live candle data is available.
@@ -455,8 +455,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         </div>
       </div>
 
-      <div ref={chartViewportRef} className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg ref={chartSvgRef} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: 'auto', display: 'block' }}>
+      <div ref={chartViewportRef} data-testid="chart-viewport" className="w-full overflow-x-auto overscroll-x-contain touch-auto">
+        <svg ref={chartSvgRef} data-context-candle={resolvedHigherTimeframeCandle ? "ready" : "missing"} data-context-timeframe={resolvedHigherTimeframeLabel ?? ""} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
