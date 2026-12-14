@@ -81,7 +81,12 @@ export async function appwriteUploadFile(bucketId: string, file: File, permissio
   const form = new FormData();
   form.append('fileId', globalThis.crypto.randomUUID());
   form.append('file', file, file.name);
-  form.append('permissions', JSON.stringify(permissions));
+  // Appwrite's multipart REST endpoint expects one permissions[] field per
+  // permission. Sending JSON.stringify(...) under `permissions` makes the
+  // server parse it as a single string instead of an array.
+  for (const permission of permissions) {
+    form.append('permissions[]', permission);
+  }
   const response = await fetch(`${endpoint}/storage/buckets/${encodeURIComponent(bucketId)}/files`, {
     method: 'POST',
     credentials: 'include',
