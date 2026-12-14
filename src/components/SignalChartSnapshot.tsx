@@ -37,6 +37,33 @@ const ZOOM_STEP = 0.5;
 // Keep a small projection area after the newest live candle, like TradingView.
 const RIGHT_CANDLE_SPACE = 7;
 
+function buildChartContextCandle(source: Candle[], sourceGranularity: number, targetGranularity: number, livePrice?: number): Candle | undefined {
+  if (!source.length || sourceGranularity <= 0 || targetGranularity <= sourceGranularity) return undefined;
+  const weekOffset = targetGranularity === 604800 ? 3 * 86400 : 0;
+  const ordered = [...source].sort((a, b) => a.epoch - b.epoch);
+  const currentBucket = Math.floor((Math.floor(Date.now() / 1000) + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
+  const grouped = new Map<number, Candle[]>();
+  for (const candle of ordered) {
+    const bucketEpoch = Math.floor((candle.epoch + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
+    const bucket = grouped.get(bucketEpoch) ?? [];
+    bucket.push(candle);
+    grouped.set(bucketEpoch, bucket);
+  }
+  const bucketEpoch = grouped.has(currentBucket) ? currentBucket : [...grouped.keys()].sort((a, b) => b - a)[0];
+  const bucket = grouped.get(bucketEpoch);
+  if (!bucket?.length) return undefined;
+  const latest = bucket[bucket.length - 1];
+  const close = livePrice != null && Number.isFinite(livePrice) ? livePrice : latest.close;
+  return {
+    epoch: bucketEpoch,
+    open: bucket[0].open,
+    high: Math.max(...bucket.map((item) => item.high), close),
+    low: Math.min(...bucket.map((item) => item.low), close),
+    close,
+    symbol: latest.symbol,
+  };
+}
+
 function rolling(values: number[], index: number) {
   if (index < SMA_PERIOD - 1) return null;
   const window = values.slice(index - SMA_PERIOD + 1, index + 1);
@@ -255,6 +282,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   }
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : data[data.length - 1].close;
+  const resolvedHigherTimeframeLabel = higherTimeframeLabel
+    ?? (granularity < 14400 ? 'H4' : granularity === 14400 || granularity === 86400 ? 'W1' : undefined);
+  const resolvedHigherTimeframeCandle = higherTimeframeCandle ?? (resolvedHigherTimeframeLabel
+    ? buildChartContextCandle(candles, granularity, resolvedHigherTimeframeLabel === 'H4' ? 14400 : 604800, chartLivePrice)
+    : undefined);
   const isLineStyle = ['line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'kagi'].includes(chartStyle);
   const isPointFigureStyle = chartStyle === 'point-figure';
   // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
@@ -264,7 +296,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     ? [candle.close, stats[index]?.upper35 ?? candle.close, stats[index]?.lower35 ?? candle.close]
     : [candle.high, candle.low, stats[index]?.upper35 ?? candle.high, stats[index]?.lower35 ?? candle.low]);
   visiblePriceValues.push(chartLivePrice);
-  if (higherTimeframeCandle) visiblePriceValues.push(higherTimeframeCandle.high, higherTimeframeCandle.low, higherTimeframeCandle.open, higherTimeframeCandle.close);
+  if (resolvedHigherTimeframeCandle) visiblePriceValues.push(resolvedHigherTimeframeCandle.high, resolvedHigherTimeframeCandle.low, resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close);
 
   const rawMin = Math.min(...visiblePriceValues);
   const rawMax = Math.max(...visiblePriceValues);
@@ -365,7 +397,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
-          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{higherTimeframeCandle && higherTimeframeLabel && <span className="rounded-md border border-amber-300/35 bg-amber-300/10 px-2 py-1 text-[10px] font-bold tracking-wide text-amber-200">{higherTimeframeLabel} CONTEXT · SHARED PRICE SCALE</span>}
+          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <span className="rounded-md border border-amber-300/35 bg-amber-300/10 px-2 py-1 text-[10px] font-bold tracking-wide text-amber-200">{resolvedHigherTimeframeLabel} CONTEXT · SHARED PRICE SCALE</span>}
           <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB 2.5 / 3.0 / 3.5σ</span>
           <ChartStylePicker value={chartStyle} onChange={setChartStyle} />
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.5 — SOLID</span><span>3.0 – DASHED</span><span>3.5 · DOTTED</span></span>
@@ -461,11 +493,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {higherTimeframeCandle && higherTimeframeLabel && <g aria-label={`Current ${higherTimeframeLabel} candle`}>
-            <line x1={higherCandleX} x2={higherCandleX} y1={y(higherTimeframeCandle.high)} y2={y(higherTimeframeCandle.low)} stroke={higherTimeframeCandle.close >= higherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} strokeWidth="4" strokeLinecap="round" />
-            <rect x={higherCandleX - 9} y={y(Math.max(higherTimeframeCandle.open, higherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(higherTimeframeCandle.open, higherTimeframeCandle.close)) - y(Math.max(higherTimeframeCandle.open, higherTimeframeCandle.close)))} rx="2" fill={higherTimeframeCandle.close >= higherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} stroke="#f8df91" strokeWidth="1.2" />
+          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
+            <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} strokeWidth="4" strokeLinecap="round" />
+            <rect x={higherCandleX - 9} y={y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)) - y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)))} rx="2" fill={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#36d6a5' : '#ff6685'} stroke="#f8df91" strokeWidth="1.2" />
             <rect x={higherCandleX - 43} y={HEIGHT - PAD.bottom + 10} width="86" height="22" rx="6" fill="#111d2e" stroke="#d6b85f" strokeOpacity=".7" />
-            <text x={higherCandleX} y={HEIGHT - PAD.bottom + 25} fill="#ffe7a0" fontSize="11" fontWeight="800" textAnchor="middle">{higherTimeframeLabel} LIVE</text>
+            <text x={higherCandleX} y={HEIGHT - PAD.bottom + 25} fill="#ffe7a0" fontSize="11" fontWeight="800" textAnchor="middle">{resolvedHigherTimeframeLabel} LIVE</text>
           </g>}
 
           {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
