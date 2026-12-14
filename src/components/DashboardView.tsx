@@ -3,7 +3,8 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
-import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
+import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset, type TfState } from '@/lib/sma';
+import type { Candle } from '@/lib/deriv';
 import type { View } from '@/components/ViewNav';
 import type { SuperSignal } from '@/lib/intelligence';
 import { buildBreakRetestSetups, type BreakRetestSetup } from '@/lib/breakRetest';
@@ -154,13 +155,131 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 })}
               </div>}
             </div>
-            <div key={`${symbol}-${selectedTimeframe}`} className="mt-4 hud-panel animate-[timeframe-slide-in_420ms_cubic-bezier(0.2,0.8,0.2,1)] rounded-2xl"><SignalCard asset={asset} tf={selectedState} loaded={loaded} price={prices[symbol]} unifiedOnly /></div>
+            <div key={`${symbol}-${selectedTimeframe}`} className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.82fr)]">
+              <div className="hud-panel min-w-0 animate-[timeframe-slide-in_420ms_cubic-bezier(0.2,0.8,0.2,1)] rounded-2xl"><SignalCard asset={asset} tf={selectedState} loaded={loaded} price={prices[symbol]} unifiedOnly /></div>
+              {(() => {
+                const higherLabel = selectedTimeframe === 'H4' || selectedTimeframe === 'D1'
+                  ? 'W1'
+                  : selectedDefinition.granularity < 14400 ? 'H4' : null;
+                if (!higherLabel) return null;
+                const higherState = higherLabel === 'H4'
+                  ? assetStates[14400]
+                  : assetStates[86400];
+                const higherCandles = higherLabel === 'H4'
+                  ? (higherState?.chartCandles ?? [])
+                  : buildWeeklyDisplayCandles(higherState?.chartCandles ?? []);
+                return <HigherTimeframeCandle label={higherLabel} candles={higherCandles} digits={asset.digits} />;
+              })()}
+            </div>
             {latestBreakRetest && <BreakRetestLevelStrip setup={latestBreakRetest} digits={asset.digits} />}
 
           </section>
         );
       })}
     </>
+  );
+}
+
+
+function buildWeeklyDisplayCandles(dailyCandles: Candle[]): Candle[] {
+  const buckets = new Map<number, Candle[]>();
+  for (const candle of dailyCandles) {
+    // Match the platform's existing weekly aggregation boundary (Monday UTC).
+    const epoch = Math.floor((candle.epoch + 3 * 86400) / 604800) * 604800 - 3 * 86400;
+    const bucket = buckets.get(epoch) ?? [];
+    bucket.push(candle);
+    buckets.set(epoch, bucket);
+  }
+  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([epoch, items]) => {
+    const ordered = [...items].sort((a, b) => a.epoch - b.epoch);
+    return {
+      epoch,
+      open: ordered[0].open,
+      high: Math.max(...ordered.map((item) => item.high)),
+      low: Math.min(...ordered.map((item) => item.low)),
+      close: ordered[ordered.length - 1].close,
+      symbol: ordered[0].symbol,
+    };
+  });
+}
+
+function HigherTimeframeCandle({ label, candles, digits }: { label: 'H4' | 'W1'; candles: Candle[]; digits: number }) {
+  const visible = candles.slice(-28);
+  const current = visible[visible.length - 1];
+  const ready = Boolean(current && Number.isFinite(current.open) && Number.isFinite(current.close));
+  const values = visible.flatMap((candle) => [candle.high, candle.low]);
+  const rawMin = values.length ? Math.min(...values) : 0;
+  const rawMax = values.length ? Math.max(...values) : 1;
+  const padding = Math.max((rawMax - rawMin) * 0.12, Math.abs(rawMax) * 0.00002, 0.0000001);
+  const min = rawMin - padding;
+  const max = rawMax + padding;
+  const y = (value: number) => 176 - ((value - min) / Math.max(max - min, 0.0000001)) * 142;
+  const isUp = current ? current.close >= current.open : true;
+  const currentX = 54 + Math.max(0, visible.length - 1) * 16;
+  const liveY = current ? y(current.close) : 100;
+  return (
+    <section className="higher-timeframe-card hud-panel min-w-0 overflow-hidden rounded-2xl border border-accent/25 bg-gradient-to-br from-[#101a2a] via-[#0b1422] to-[#080e19] p-4 sm:p-5" aria-label={`Live ${label} higher timeframe candle`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.2em] text-amber-300/90">Higher timeframe context</p>
+          <h3 className="mt-1 text-xl font-black tracking-tight text-white">Live {label} candle</h3>
+          <p className="mt-1 text-[11px] text-slate-400">Built from the live market feed · independent of signal timeframe</p>
+        </div>
+        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold ${isUp ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-rose-400/30 bg-rose-400/10 text-rose-300'}`}>{ready ? (isUp ? 'BULLISH' : 'BEARISH') : 'WAITING'}</span>
+      </div>
+      {ready ? (
+        <>
+          <div className="mt-4 overflow-hidden rounded-xl border border-white/[.07] bg-[#07101d]/80 px-1 py-2 shadow-[inset_0_1px_24px_rgba(0,0,0,.32)]">
+            <svg viewBox="0 0 640 210" className="block h-[205px] w-full" role="img" aria-label={`Recent ${label} candles with the current live candle highlighted`} preserveAspectRatio="none">
+              <defs>
+                <linearGradient id={`htf-glow-${label}`} x1="0" x2="1" y1="0" y2="1">
+                  <stop offset="0%" stopColor="#f5d36b" stopOpacity=".9" />
+                  <stop offset="100%" stopColor="#36a4ff" stopOpacity=".9" />
+                </linearGradient>
+                <filter id={`htf-soft-glow-${label}`} x="-100%" y="-100%" width="300%" height="300%">
+                  <feGaussianBlur stdDeviation="4" />
+                </filter>
+              </defs>
+              {[42, 86, 130, 174].map((line) => <line key={line} x1="28" x2="600" y1={line} y2={line} stroke="#94a3b8" strokeOpacity=".12" strokeDasharray="3 7" />)}
+              {visible.map((candle, index) => {
+                const x = 54 + index * 16;
+                const up = candle.close >= candle.open;
+                const color = up ? '#36d6a5' : '#ff6685';
+                const top = y(Math.max(candle.open, candle.close));
+                const bottom = y(Math.min(candle.open, candle.close));
+                const bodyHeight = Math.max(2.5, bottom - top);
+                const active = index === visible.length - 1;
+                return <g key={candle.epoch}>
+                  {active && <line x1={x} x2={x} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth="10" strokeOpacity=".18" filter={`url(#htf-soft-glow-${label})`} />}
+                  <line x1={x} x2={x} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth={active ? 2.4 : 1.3} strokeLinecap="round" />
+                  <rect x={x - (active ? 5 : 3.5)} y={top} width={active ? 10 : 7} height={bodyHeight} rx="1.5" fill={color} fillOpacity={active ? 1 : .62} stroke={active ? '#f8df91' : color} strokeOpacity={active ? .9 : .25} />
+                </g>;
+              })}
+              <line x1="28" x2="604" y1={liveY} y2={liveY} stroke="#f3cf70" strokeOpacity=".65" strokeDasharray="5 5" />
+              <rect x="522" y={Math.max(12, Math.min(174, liveY - 11))} width="82" height="22" rx="6" fill="#f3cf70" fillOpacity=".14" stroke="#f3cf70" strokeOpacity=".55" />
+              <text x="563" y={Math.max(27, Math.min(189, liveY + 4))} fill="#ffe7a0" fontSize="11" fontWeight="700" textAnchor="middle">{current.close.toFixed(digits)}</text>
+              <text x="28" y="201" fill="#7f91aa" fontSize="9">{visible.length > 1 ? 'HISTORY' : 'LIVE FEED'}</text>
+              <text x="604" y="201" fill="#f3cf70" fontSize="9" fontWeight="700" textAnchor="end">LIVE</text>
+            </svg>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            {[['OPEN', current.open], ['HIGH', current.high], ['LOW', current.low], ['PRICE', current.close]].map(([name, value]) => (
+              <div key={String(name)} className="rounded-lg border border-white/[.06] bg-white/[.025] px-2.5 py-2">
+                <p className="text-[9px] font-bold tracking-[.14em] text-slate-500">{name}</p>
+                <p className={`mt-1 break-all font-mono text-[11px] font-bold ${name === 'PRICE' ? (isUp ? 'text-emerald-300' : 'text-rose-300') : 'text-slate-200'}`}>{Number(value).toFixed(digits)}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="mt-4 flex min-h-[245px] items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/10 px-5 text-center">
+          <div><p className="text-sm font-semibold text-slate-200">Waiting for {label} market candles</p><p className="mt-1 text-xs leading-relaxed text-slate-500">The live candle will appear when genuine feed data is available. No sample candles are displayed.</p></div>
+        </div>
+      )}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[.07] pt-3 text-[10px] text-slate-500">
+        <span>Live price action</span><span className="text-sky-300">SuperTech AI · Market intelligence</span>
+      </div>
+    </section>
   );
 }
 
