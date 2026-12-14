@@ -240,8 +240,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
   useEffect(() => {
     const viewport = chartViewportRef.current;
-    if (viewport && zoom > MIN_ZOOM) viewport.scrollLeft = viewport.scrollWidth;
-  }, [zoom]);
+    // The chart has a wider-than-screen canvas on mobile. Start at its live
+    // edge so the newest candles and the higher-timeframe context candle are
+    // visible immediately, without requiring the user to swipe or zoom.
+    if (viewport) viewport.scrollLeft = viewport.scrollWidth;
+  }, [zoom, data.length, higherTimeframeCandle?.epoch, higherTimeframeLabel]);
 
   if (data.length < 2) {
     return (
