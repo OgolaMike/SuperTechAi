@@ -223,9 +223,14 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   .map((item) => ({ candles: item.candles, granularity: item.granularity })),
                 ...(selectedSource.length ? [{ candles: selectedSource, granularity: selectedGranularity }] : []),
               ];
-              const weeklySourceState = weeklyCandidates
+              const currentWeekCandidates = weeklyCandidates
                 .filter((item) => hasCurrentWeek(item.candles, item.granularity))
-                .sort((a, b) => b.granularity - a.granularity)[0]
+                .sort((a, b) => {
+                  const latestA = a.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                  const latestB = b.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                  return latestB - latestA || b.granularity - a.granularity;
+                });
+              const weeklySourceState = currentWeekCandidates[0]
                 ?? weeklyCandidates.sort((a, b) => b.granularity - a.granularity)[0];
               const weeklySource = weeklySourceState?.candles ?? [];
               const weeklyGranularity = weeklySourceState?.granularity ?? selectedGranularity;
