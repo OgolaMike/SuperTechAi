@@ -19,6 +19,10 @@ export async function requestPasswordReset(email: string): Promise<void> {
   await appwriteAccount.requestPasswordRecovery(email);
 }
 
+export async function resendEmailVerification(email: string, password: string): Promise<void> {
+  await appwriteAccount.resendEmailVerification(email, password);
+}
+
 export async function updatePassword(password: string): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   const userId = params.get('userId');
