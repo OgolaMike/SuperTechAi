@@ -1,4 +1,4 @@
-const endpoint = (process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\\/$/, "");
+const endpoint = (process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
 const project = process.env.APPWRITE_PROJECT_ID;
 const key = process.env.APPWRITE_API_KEY;
 const functionId = process.env.APPWRITE_PUSH_FUNCTION_ID || "6b09235f0025023f8390";
@@ -32,8 +32,8 @@ if (!deploymentId) throw new Error("Appwrite Push function has no deployment ID.
 const deployment = await get(`/functions/${encodeURIComponent(functionId)}/deployments/${encodeURIComponent(deploymentId)}`);
 let logs = String(deployment.buildLogs || "");
 logs = logs
-  .replace(/(Bearer\\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[REDACTED]")
-  .replace(/(key|secret|token|password)(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[REDACTED]");
+  .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[REDACTED]")
+  .replace(/(key|secret|token|password)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]");
 console.log("Latest Appwrite Push deployment:", JSON.stringify({
   id: deployment.$id, status: deployment.status, type: deployment.type,
   entrypoint: deployment.entrypoint, buildId: deployment.buildId,
@@ -41,5 +41,5 @@ console.log("Latest Appwrite Push deployment:", JSON.stringify({
   providerBranch: deployment.providerBranch,
   providerCommitHash: deployment.providerCommitHash,
 }));
-console.log("Appwrite Push build logs (redacted):\\n" + (logs || "[No build logs returned by Appwrite.]"));
+console.log("Appwrite Push build logs (redacted):\n" + (logs || "[No build logs returned by Appwrite.]"));
 if (deployment.status === "failed") process.exitCode = 0;
