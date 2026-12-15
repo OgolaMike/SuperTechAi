@@ -1388,18 +1388,33 @@ export default {
           return withCors(await profileRequest(env, account, "GET"), cors);
         }
 
-        const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-        if (!body || (typeof body.displayName !== "string" && typeof body.username !== "string")) {
+        const parsedBody = await request.json().catch(() => null) as unknown;
+        // Accept the documented JSON object as well as clients that serialize
+        // a profile object one level deeper or double-encode the JSON string.
+        const decodedBody = typeof parsedBody === "string"
+          ? (() => { try { return JSON.parse(parsedBody) as unknown; } catch { return parsedBody; } })()
+          : parsedBody;
+        const root = decodedBody && typeof decodedBody === "object" && !Array.isArray(decodedBody)
+          ? decodedBody as Record<string, unknown>
+          : typeof decodedBody === "string" ? { username: decodedBody } : null;
+        const nested = root?.profile && typeof root.profile === "object" && !Array.isArray(root.profile)
+          ? root.profile as Record<string, unknown>
+          : root?.data && typeof root.data === "object" && !Array.isArray(root.data)
+            ? root.data as Record<string, unknown>
+            : {};
+        const displayNameValue = root?.displayName ?? root?.display_name ?? nested.displayName ?? nested.display_name;
+        const usernameValue = root?.username ?? nested.username;
+        if (typeof displayNameValue !== "string" && typeof usernameValue !== "string") {
           return json({ error: "invalid_profile_payload" }, 400, cors);
         }
-        if (typeof body.displayName === "string") {
-          const displayName = body.displayName.trim();
+        if (typeof displayNameValue === "string") {
+          const displayName = displayNameValue.trim();
           if (displayName.length > 120) return json({ error: "display_name_too_long" }, 400, cors);
           const updated = await profileRequest(env, account, "PATCH", { display_name: displayName });
           if (!updated.ok) return withCors(updated, cors);
         }
-        if (typeof body.username === "string") {
-          try { await setMemberUsername(env, account.$id, body.username); }
+        if (typeof usernameValue === "string") {
+          try { await setMemberUsername(env, account.$id, usernameValue); }
           catch (error) {
             const reason = error instanceof Error ? error.message : "username_service_unavailable";
             const status = reason === "username_taken" ? 409 : reason === "username_invalid" ? 400 : 503;
