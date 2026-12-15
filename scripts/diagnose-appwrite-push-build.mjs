@@ -20,6 +20,14 @@ async function get(path) {
 
 const fn = await get(`/functions/${encodeURIComponent(functionId)}`);
 const deploymentId = fn.latestDeploymentId || fn.deploymentId;
+const [projectVariables, functionVariables] = await Promise.all([
+  get("/project/variables?limit=100"),
+  get(`/functions/${encodeURIComponent(functionId)}/variables?limit=100`),
+]);
+console.log("Appwrite Push environment variable names:", JSON.stringify({
+  project: (projectVariables.variables || []).map((item) => item.key).filter(Boolean),
+  function: (functionVariables.variables || []).map((item) => item.key).filter(Boolean),
+}));
 console.log("Appwrite Push function configuration:", JSON.stringify({
   id: fn.$id, name: fn.name, runtime: fn.runtime, enabled: fn.enabled, live: fn.live,
   entrypoint: fn.entrypoint, commands: fn.commands,
