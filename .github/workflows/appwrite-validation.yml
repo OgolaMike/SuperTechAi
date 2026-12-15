@@ -80,11 +80,3 @@ jobs:
           }
           console.log('Appwrite authentication, news, and market proxy routes compile and are included.');
           NODE
-      - name: Diagnose Appwrite Push deployment (read-only)
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/appwrite-membership-approval') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
-        env:
-          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-          APPWRITE_PUSH_FUNCTION_ID: 6b09235f0025023f8390
-        run: node --check scripts/diagnose-appwrite-push-build.mjs && node scripts/diagnose-appwrite-push-build.mjs
