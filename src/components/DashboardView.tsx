@@ -188,12 +188,29 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   return { granularity, candles };
                 })
                 .filter((item) => item.candles.length > 0);
-              const h4FallbackSource = availableSources
-                .filter((item) => item.granularity < 14400 && 14400 % item.granularity === 0)
-                .sort((a, b) => b.granularity - a.granularity)[0];
-              const fallbackH4Source = hourlySource.length
-                ? { candles: hourlySource, granularity: 3600 }
-                : h4FallbackSource;
+              const currentH4BucketEpoch = Math.floor(Math.floor(Date.now() / 1000) / 14400) * 14400;
+              const currentH4Candidates = availableSources
+                .filter((item) => item.granularity < 14400
+                  && 14400 % item.granularity === 0
+                  && item.candles.some((candle) => Math.floor(candle.epoch / 14400) * 14400 === currentH4BucketEpoch))
+                .sort((a, b) => {
+                  const latestA = a.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                  const latestB = b.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                  return latestB - latestA || b.granularity - a.granularity;
+                });
+              // A non-empty but stale H1 cache must not block a finer feed that
+              // already contains this forming H4 period. Prefer the freshest
+              // source that actually has a candle in the current H4 bucket.
+              const h4FallbackSource = currentH4Candidates[0]
+                ?? availableSources
+                  .filter((item) => item.granularity < 14400 && 14400 % item.granularity === 0)
+                  .sort((a, b) => {
+                    const latestA = a.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                    const latestB = b.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                    return latestB - latestA || b.granularity - a.granularity;
+                  })[0];
+              const fallbackH4Source = h4FallbackSource
+                ?? (hourlySource.length ? { candles: hourlySource, granularity: 3600 } : undefined);
               const derivedH4History = higherLabel === 'H4' && fallbackH4Source
                 ? aggregateCandlesToPeriod(fallbackH4Source.candles, fallbackH4Source.granularity, 14400)
                 : [];
