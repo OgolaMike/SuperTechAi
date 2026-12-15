@@ -30,7 +30,7 @@ function candlesFrom(closes, granularity = timeframe.granularity) {
   }));
 }
 
-const buyCloses = [...Array(20).fill(100), 99, 102];
+const buyCloses = [...Array(19).fill(100), 99, 102];
 const buyState = computeTfState(timeframe, candlesFrom(buyCloses), Math.floor(Date.now() / 1000));
 assert.equal(buyState.signals.length, 1, 'one real below-to-above SMA20 cross should create one signal');
 assert.equal(buyState.latestSignal.direction, 'BUY');
@@ -39,13 +39,13 @@ assert.ok(buyState.latestSignal.levels.entry > 99 && buyState.latestSignal.level
 assert.ok(Math.abs(buyState.latestSignal.levels.entry - 100.05) < 0.2,
   'BUY entry should be close to the SMA intersection, not the later candle close');
 
-const sellCloses = [...Array(20).fill(100), 101, 98];
+const sellCloses = [...Array(19).fill(100), 101, 98];
 const sellState = computeTfState(timeframe, candlesFrom(sellCloses), Math.floor(Date.now() / 1000));
 assert.equal(sellState.signals.length, 1, 'one real above-to-below SMA20 cross should create one signal');
 
 assert.equal(sellState.latestSignal.direction, 'SELL');
 
-const reversalState = computeTfState(timeframe, candlesFrom([...Array(20).fill(100), 99, 102, 98]), Math.floor(Date.now() / 1000));
+const reversalState = computeTfState(timeframe, candlesFrom([...Array(19).fill(100), 99, 102, 98]), Math.floor(Date.now() / 1000));
 assert.deepEqual(reversalState.signals.map((signal) => signal.direction), ['BUY', 'SELL'],
   'every genuine reversal cross must be recorded in chronological order');
 assert.equal(reversalState.latestSignal.direction, 'SELL', 'the latest signal must be the most recent actual cross');
@@ -66,7 +66,7 @@ assert.equal(sellLevels.tp3, 94);
 const noCross = computeTfState(timeframe, candlesFrom([...Array(30).fill(101)]), Math.floor(Date.now() / 1000));
 assert.equal(noCross.signals.length, 0, 'a history that starts above SMA20 must not invent a new cross');
 
-const partialCandles = candlesFrom([...Array(20).fill(100), 99, 102]);
+const partialCandles = candlesFrom([...Array(19).fill(100), 99, 102]);
 partialCandles[partialCandles.length - 1].epoch = Math.floor(Date.now() / 1000);
 const partialState = computeTfState(timeframe, partialCandles, Math.floor(Date.now() / 1000));
 assert.equal(partialState.signals.length, 0, 'an unclosed candle must not trigger a signal');
