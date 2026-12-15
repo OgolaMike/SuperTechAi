@@ -45,7 +45,7 @@ assert.equal(sellState.signals.length, 1, 'one real above-to-below SMA20 cross s
 
 assert.equal(sellState.latestSignal.direction, 'SELL');
 
-const reversalState = computeTfState(timeframe, candlesFrom([...Array(20).fill(100), 99, 102, 98]), Math.floor(Date.now() / 1000));
+const reversalState = computeTfState(timeframe, candlesFrom([...Array(19).fill(100), 99, 102, 98]), Math.floor(Date.now() / 1000));
 assert.deepEqual(reversalState.signals.map((signal) => signal.direction), ['BUY', 'SELL'],
   'every genuine reversal cross must be recorded in chronological order');
 assert.equal(reversalState.latestSignal.direction, 'SELL', 'the latest signal must be the most recent actual cross');
