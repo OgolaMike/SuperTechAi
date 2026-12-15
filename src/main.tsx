@@ -18,4 +18,17 @@ if (rootElement) {
   document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#03070f;color:#ecfeff;font:16px system-ui;padding:24px;text-align:center"><div><h1>SuperTech AI</h1><p>The app could not start. Please refresh the page.</p></div></main>';
 }
 
-// PWA cache-refresh release: public/sw.js now advances the installed shell cache to v7.
+// Keep installed Appwrite PWAs on the current production shell after releases.
+// updateViaCache:none bypasses intermediary HTTP caches for the worker script;
+// skipWaiting/clients.claim in public/sw.js activates the new worker promptly.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
+      void registration.update().catch(() => {
+        /* A failed update check must not block app startup. */
+      });
+    }).catch(() => {
+      /* PWA installation is optional; the web app must still start. */
+    });
+  });
+}
