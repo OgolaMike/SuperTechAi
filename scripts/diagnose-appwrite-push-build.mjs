@@ -27,6 +27,8 @@ console.log("Appwrite Push function configuration:", JSON.stringify({
   providerRootDirectory: fn.providerRootDirectory, providerPaths: fn.providerPaths,
   providerDeployments: fn.providerDeployments, latestDeploymentId: fn.latestDeploymentId,
   latestDeploymentStatus: fn.latestDeploymentStatus, activeDeploymentId: fn.deploymentId,
+  events: fn.events, schedule: fn.schedule, interval: fn.interval,
+  variableKeys: (fn.vars || []).map((item) => item.key).filter(Boolean),
 }));
 if (!deploymentId) throw new Error("Appwrite Push function has no deployment ID.");
 const deployment = await get(`/functions/${encodeURIComponent(functionId)}/deployments/${encodeURIComponent(deploymentId)}`);
