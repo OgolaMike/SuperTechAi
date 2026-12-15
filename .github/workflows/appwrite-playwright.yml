@@ -1,0 +1,45 @@
+name: Appwrite production browser smoke tests
+
+on:
+  pull_request:
+    branches: [feat/appwrite-independent-platform-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appwrite-playwright-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-smoke:
+    name: Chromium desktop and mobile smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright test runner
+        run: npm install --no-save --no-package-lock @playwright/test
+      - name: Install Chromium browsers
+        run: npx playwright install --with-deps chromium
+      - name: Test Appwrite production website
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: https://main.supertechai.pages.dev
+        run: npx playwright test
+      - name: Upload browser report and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appwrite-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
