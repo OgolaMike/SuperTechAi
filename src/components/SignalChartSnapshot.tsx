@@ -49,9 +49,11 @@ function buildChartContextCandle(source: Candle[], sourceGranularity: number, ta
     bucket.push(candle);
     grouped.set(bucketEpoch, bucket);
   }
-  const bucketEpoch = grouped.has(currentBucket) ? currentBucket : [...grouped.keys()].sort((a, b) => b - a)[0];
-  const bucket = grouped.get(bucketEpoch);
+  // Do not turn the last historical bucket into a "live" candle when
+  // the feed has not delivered data for the current H4/W1 period.
+  const bucket = grouped.get(currentBucket);
   if (!bucket?.length) return undefined;
+  const bucketEpoch = currentBucket;
   const latest = bucket[bucket.length - 1];
   const close = livePrice != null && Number.isFinite(livePrice) ? livePrice : latest.close;
   return {
