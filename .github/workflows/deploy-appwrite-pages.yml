@@ -242,6 +242,20 @@ jobs:
           grep -q '/assets/' /tmp/appwrite-pages.html
           echo "Appwrite production deployment published and application shell verified at $URL"
 
+      - name: Deploy matching independent API Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler deploy --config workers/independent-api/wrangler.toml
+          BASE="https://supertechai-independent-api.mikedavid45.workers.dev"
+          CODE=$(curl -sS --max-time 20 -D /tmp/worker-news-headers.txt -o /tmp/worker-news.json -w '%{http_code}' "$BASE/api/news-intelligence?topic=all")
+          echo "Independent Worker News route returned HTTP $CODE"
+          cat /tmp/worker-news-headers.txt
+          cat /tmp/worker-news.json
+          test "$CODE" = "401"
+
       - name: Smoke-test Appwrite authentication routes
         run: |
           set -euo pipefail
