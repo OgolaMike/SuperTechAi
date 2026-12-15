@@ -3,7 +3,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
-import { aggregateHourlyCandles, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
+import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
 import type { Candle } from '@/lib/deriv';
 import type { View } from '@/components/ViewNav';
 import type { SuperSignal } from '@/lib/intelligence';
