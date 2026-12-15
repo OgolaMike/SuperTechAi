@@ -75,6 +75,16 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
         </div>
       </section>
 
+      <section className="mt-5 overflow-hidden rounded-2xl border-2 border-amber-300/40 bg-gradient-to-r from-amber-300/[0.13] via-surface/[0.06] to-accent/[0.08] p-4 shadow-[0_10px_34px_rgba(0,0,0,0.16)] sm:p-5" data-testid="dashboard-challenge-centre">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-300/10 text-amber-200"><Target className="h-6 w-6" /></span>
+            <div><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200">11 practical trading challenges</p><h3 className="mt-1 text-lg font-black text-ink">Challenge Centre</h3><p className="mt-1 text-xs leading-relaxed text-ink-2">Build market knowledge, risk discipline and consistent execution with guided lessons and checklists.</p></div>
+          </div>
+          <button type="button" onClick={() => onNavigate('trade-challenge')} data-testid="open-dashboard-challenge-centre" className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-300 to-yellow-500 px-5 py-3 text-sm font-black tracking-wide text-slate-950 shadow-[0_0_18px_rgba(245,190,65,.2)] transition-transform hover:-translate-y-0.5 sm:w-auto">OPEN CHALLENGE CENTRE <Target className="h-4 w-4" /></button>
+        </div>
+      </section>
+
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between">
           <div>
@@ -215,6 +225,10 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 ? { ...latestHigher, close: prices[symbol], high: Math.max(latestHigher.high, prices[symbol]), low: Math.min(latestHigher.low, prices[symbol]) }
                 : latestHigher;
               return <div key={`${symbol}-${selectedTimeframe}`} className="mt-4 min-w-0 animate-[timeframe-slide-in_420ms_cubic-bezier(0.2,0.8,0.2,1)]">
+                {higherLabel && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/30 bg-amber-300/[0.07] px-3 py-2" data-testid="higher-timeframe-candle-status" data-context-timeframe={higherLabel}>
+                  <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-200">Extra live candle · {higherLabel}</span>
+                  <span className="text-[10px] font-semibold text-ink-3">{liveHigherCandle ? 'OHLC context is linked to the live market price' : 'Waiting for real OHLC market data — no candle is fabricated'}</span>
+                </div>}
                 <SignalCard asset={asset} tf={selectedState} loaded={loaded} price={prices[symbol]} unifiedOnly higherTimeframeCandle={liveHigherCandle} higherTimeframeLabel={higherLabel ?? undefined} />
               </div>;
             })()}
