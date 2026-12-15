@@ -208,9 +208,30 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 : [];
               const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
               [...derivedH4History, ...derivedH4Live].forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
-              const weeklySourceState = higherSource.length
-                ? { candles: higherSource, granularity: 86400 }
-                : weeklyFallbackSource ?? (selectedSource.length ? { candles: selectedSource, granularity: selectedGranularity } : undefined);
+              // Prefer the daily feed only when it contains data for the current
+              // Monday-based UTC week. A non-empty but stale daily history must
+              // not hide a finer feed that is already receiving this week's prices.
+              const currentWeekBucketEpoch = Math.floor((Math.floor(Date.now() / 1000) + 3 * 86400) / 604800) * 604800 - 3 * 86400;
+              const hasCurrentWeek = (candles: Candle[], granularity: number) => {
+                if (!candles.length || granularity <= 0 || granularity >= 604800 || 604800 % granularity !== 0) return false;
+                return candles.some((candle) => Math.floor((candle.epoch + 3 * 86400) / 604800) * 604800 - 3 * 86400 === currentWeekBucketEpoch);
+              };
+              const weeklyCandidates = [
+                ...(higherSource.length ? [{ candles: higherSource, granularity: 86400 }] : []),
+                ...availableSources
+                  .filter((item) => item.granularity < 604800 && 604800 % item.granularity === 0)
+                  .map((item) => ({ candles: item.candles, granularity: item.granularity })),
+                ...(selectedSource.length ? [{ candles: selectedSource, granularity: selectedGranularity }] : []),
+              ];
+              const currentWeekCandidates = weeklyCandidates
+                .filter((item) => hasCurrentWeek(item.candles, item.granularity))
+                .sort((a, b) => {
+                  const latestA = a.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                  const latestB = b.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
+                  return latestB - latestA || b.granularity - a.granularity;
+                });
+              const weeklySourceState = currentWeekCandidates[0]
+                ?? weeklyCandidates.sort((a, b) => b.granularity - a.granularity)[0];
               const weeklySource = weeklySourceState?.candles ?? [];
               const weeklyGranularity = weeklySourceState?.granularity ?? selectedGranularity;
               const higherHistory = higherLabel === 'H4'
