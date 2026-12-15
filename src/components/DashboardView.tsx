@@ -191,9 +191,6 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
               const h4FallbackSource = availableSources
                 .filter((item) => item.granularity < 14400 && 14400 % item.granularity === 0)
                 .sort((a, b) => b.granularity - a.granularity)[0];
-              const weeklyFallbackSource = availableSources
-                .filter((item) => item.granularity < 604800 && 604800 % item.granularity === 0)
-                .sort((a, b) => b.granularity - a.granularity)[0];
               const fallbackH4Source = hourlySource.length
                 ? { candles: hourlySource, granularity: 3600 }
                 : h4FallbackSource;
