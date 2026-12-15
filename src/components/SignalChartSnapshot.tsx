@@ -536,11 +536,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
           {isLineStyle ? <g>
             {chartStyle === 'area' && <path d={areaPath} fill="#38bdf8" fillOpacity="0.15" />}
-            {chartStyle === 'baseline' && <><line x1={PAD.left} x2={svgWidth - PAD.right} y1={baselineY} y2={baselineY} stroke="#fbbf24" strokeDasharray="5 5" strokeOpacity=".75" /><path d={baselineAreaPath} fill={chartData[chartData.length - 1].close >= baselinePrice ? '#34d399' : '#fb7185'} fillOpacity=".18" /></>}
+            {chartStyle === 'baseline' && <><line x1={PAD.left} x2={svgWidth - PAD.right} y1={baselineY} y2={baselineY} stroke="#fbbf24" strokeDasharray="5 5" strokeOpacity=".75" />{chartData.length > 0 && <path d={baselineAreaPath} fill={chartData[chartData.length - 1].close >= baselinePrice ? '#34d399' : '#fb7185'} fillOpacity=".18" />}</>}
             {chartStyle === 'hlc-area' && <path d={hlcAreaUpper + ' ' + hlcAreaLower + ' Z'} fill="#38bdf8" fillOpacity=".14" stroke="#38bdf8" strokeOpacity=".5" />}
             <path d={chartStyle === 'step-line' ? stepLinePath : priceLinePath} fill="none" stroke={chartStyle === 'kagi' ? '#f5d778' : '#38bdf8'} strokeWidth={chartStyle === 'kagi' ? '4' : '3.5'} strokeLinecap="round" strokeLinejoin="round" />
             {chartStyle === 'line-markers' && chartData.map((point, index) => <circle key={point.epoch} cx={x(index)} cy={y(point.close)} r="3.2" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.2" />)}
-            <circle cx={x(chartData.length - 1)} cy={y(chartData[chartData.length - 1].close)} r="5" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2" />
+            {chartData.length > 0 && <circle cx={x(chartData.length - 1)} cy={y(chartData[chartData.length - 1].close)} r="5" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2" />}
           </g> : chartStyle === 'columns' ? chartData.map((point, index) => {
             const base = y(baselinePrice);
             const top = y(point.close);
