@@ -167,28 +167,44 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
               // suppress the context candle: aggregate the selected chart's own feed.
               const selectedSource = selectedState.chartCandles?.length ? selectedState.chartCandles : selectedState.candles;
               const selectedGranularity = selectedDefinition.granularity;
-              const fallbackH4 = higherLabel === 'H4' && !hourlySource.length
-                ? aggregateCandlesToPeriod(selectedSource, selectedGranularity, 14400)
+              // Find the nearest finer timeframe that actually has candles. The
+              // selected interval is often ultra-fast and can be empty while a
+              // different subscribed interval is already receiving live data.
+              const availableSources = Object.entries(assetStates)
+                .map(([rawGranularity, state]) => {
+                  const granularity = Number(rawGranularity);
+                  const candles = state.chartCandles?.length ? state.chartCandles : state.candles;
+                  return { granularity, candles };
+                })
+                .filter((item) => item.candles.length > 0);
+              const h4FallbackSource = availableSources
+                .filter((item) => item.granularity < 14400 && 14400 % item.granularity === 0)
+                .sort((a, b) => b.granularity - a.granularity)[0];
+              const weeklyFallbackSource = availableSources
+                .filter((item) => item.granularity < 604800 && 604800 % item.granularity === 0)
+                .sort((a, b) => b.granularity - a.granularity)[0];
+              const fallbackH4Source = hourlySource.length
+                ? { candles: hourlySource, granularity: 3600 }
+                : h4FallbackSource;
+              const derivedH4History = higherLabel === 'H4' && fallbackH4Source
+                ? aggregateCandlesToPeriod(fallbackH4Source.candles, fallbackH4Source.granularity, 14400)
                 : [];
-              const derivedH4History = higherLabel === 'H4' && hourlySource.length
-                ? aggregateHourlyCandles(hourlySource, 14400)
-                : higherLabel === 'H4' ? fallbackH4 : [];
-              // Keep the latest H4 bucket visible even when the H1 feed's last
-              // candle is not in the wall-clock bucket (e.g. a delayed feed).
-              // This preserves the forming higher-timeframe candle instead of
-              // dropping it while waiting for the next hourly update.
-              const liveH4Source = hourlySource.length ? hourlySource : selectedSource;
-              const liveH4Granularity = hourlySource.length ? 3600 : selectedGranularity;
-              const derivedH4Live = higherLabel === 'H4'
-                ? buildLiveAggregatedCandle(liveH4Source, liveH4Granularity, 14400)
+              // Build the forming H4 bucket from the freshest available finer feed,
+              // not only the selected timeframe. This keeps the context candle
+              // alive when the selected feed has not populated yet.
+              const derivedH4Live = higherLabel === 'H4' && fallbackH4Source
+                ? buildLiveAggregatedCandle(fallbackH4Source.candles, fallbackH4Source.granularity, 14400)
                 : [];
               const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
               [...derivedH4History, ...derivedH4Live].forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
-              const weeklySource = higherSource.length ? higherSource : selectedSource;
-              const weeklyGranularity = higherSource.length ? 86400 : selectedGranularity;
+              const weeklySourceState = higherSource.length
+                ? { candles: higherSource, granularity: 86400 }
+                : weeklyFallbackSource ?? (selectedSource.length ? { candles: selectedSource, granularity: selectedGranularity } : undefined);
+              const weeklySource = weeklySourceState?.candles ?? [];
+              const weeklyGranularity = weeklySourceState?.granularity ?? selectedGranularity;
               const higherHistory = higherLabel === 'H4'
                 ? [...h4ByEpoch.values()].sort((a, b) => a.epoch - b.epoch)
-                : higherLabel === 'W1'
+                : higherLabel === 'W1' && weeklySource.length
                   ? (weeklyGranularity === 86400
                     ? buildWeeklyDisplayCandles(weeklySource)
                     : aggregateCandlesToPeriod(weeklySource, weeklyGranularity, 604800, 3 * 86400))
