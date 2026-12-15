@@ -73,9 +73,14 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
       </nav>
 
       <nav className="relative z-10 mx-0 w-full rounded-2xl border border-accent/25 bg-canvas/92 p-2 pt-3 shadow-[0_8px_28px_rgba(0,0,0,0.18),0_0_24px_-12px_rgb(var(--accent)/.45)] backdrop-blur-2xl ring-1 ring-white/[0.045] lg:hidden" aria-label="Main navigation">
+        <button type="button" onClick={() => onChange('trade-challenge')} aria-current={view === 'trade-challenge' ? 'page' : undefined}
+          aria-label="Open Challenge Centre" data-testid="mobile-challenge-centre"
+          className={`mb-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold tracking-wide transition-all ${view === 'trade-challenge' ? 'border-amber-300/70 bg-gradient-to-r from-amber-300 to-yellow-500 text-slate-950 shadow-[0_0_20px_rgba(245,190,65,.28)]' : 'border-amber-300/35 bg-amber-300/[.09] text-amber-200 hover:bg-amber-300/[.16]'}`}>
+          <Target className="h-5 w-5" /> Challenge Centre <span className="text-[10px] font-semibold opacity-75">· 11 challenges</span>
+        </button>
         <div className="relative mx-auto max-w-2xl">
           <div className="mobile-nav-rail flex snap-x snap-mandatory items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
-            {visibleItems.map(({ id, label, icon: Icon }) => {
+            {visibleItems.filter(({ id }) => id !== 'trade-challenge').map(({ id, label, icon: Icon }) => {
               const active = isActive(id);
               return (
                 <button key={id} type="button" onClick={() => onChange(id)} aria-current={active ? 'page' : undefined}
