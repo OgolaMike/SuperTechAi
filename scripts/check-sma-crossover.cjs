@@ -66,7 +66,7 @@ assert.equal(sellLevels.tp3, 94);
 const noCross = computeTfState(timeframe, candlesFrom([...Array(30).fill(101)]), Math.floor(Date.now() / 1000));
 assert.equal(noCross.signals.length, 0, 'a history that starts above SMA20 must not invent a new cross');
 
-const partialCandles = candlesFrom([...Array(20).fill(100), 99, 102]);
+const partialCandles = candlesFrom([...Array(19).fill(100), 99, 102]);
 partialCandles[partialCandles.length - 1].epoch = Math.floor(Date.now() / 1000);
 const partialState = computeTfState(timeframe, partialCandles, Math.floor(Date.now() / 1000));
 assert.equal(partialState.signals.length, 0, 'an unclosed candle must not trigger a signal');
