@@ -768,7 +768,7 @@ export default {
           if (status === "approved" && member.emailVerification !== true) return json({ error: "member_email_must_be_verified_before_approval" }, 403, cors);
           if (userId === actor.$id && status !== "approved") return json({ error: "cannot_suspend_company_admin" }, 403, cors);
           const accountStatus = await fetch(env.APPWRITE_ENDPOINT.replace(/\/$/, "") + "/users/" + encodeURIComponent(userId) + "/status", {
-            method: "PUT", headers, body: JSON.stringify({ status: status === "approved" }),
+            method: "PATCH", headers, body: JSON.stringify({ status: status === "approved" }),
           });
           if (!accountStatus.ok) return json({ error: "member_account_status_update_failed" }, 503, cors);
           const rowUrl = `${root}/${encodeURIComponent(userId)}`;
