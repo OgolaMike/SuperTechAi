@@ -342,14 +342,36 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     const viewport = chartViewportRef.current;
     if (!viewport) return;
 
-    // Keep the context candle itself in the visible mobile viewport. Scrolling
-    // blindly to scrollWidth hides it when only a few source candles are loaded,
-    // because its x-position is projected independently of the final SVG edge.
-    const targetX = resolvedHigherTimeframeCandle ? higherCandleX : x(data.length - 1);
-    const desiredLeft = targetX - viewport.clientWidth * 0.68;
-    const maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-    viewport.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
-  }, [zoom, data.length, higherCandleX, resolvedHigherTimeframeCandle?.epoch, resolvedHigherTimeframeLabel]);
+    let frame = 0;
+    const positionContextCandle = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        // A chart can mount while its card is still measuring/animating into
+        // layout. Do not lock in scrollLeft while the viewport has zero width;
+        // ResizeObserver below will retry as soon as its real width is known.
+        if (!viewport.isConnected || viewport.clientWidth <= 0 || viewport.scrollWidth <= 0) return;
+
+        const targetX = resolvedHigherTimeframeCandle ? higherCandleX : x(data.length - 1);
+        const desiredLeft = targetX - viewport.clientWidth * 0.68;
+        const maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+        viewport.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
+      });
+    };
+
+    positionContextCandle();
+    const observer = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(positionContextCandle)
+      : undefined;
+    observer?.observe(viewport);
+    if (chartSvgRef.current) observer?.observe(chartSvgRef.current);
+    window.addEventListener('resize', positionContextCandle);
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener('resize', positionContextCandle);
+    };
+  }, [zoom, data.length, higherCandleX, resolvedHigherTimeframeCandle?.epoch, resolvedHigherTimeframeLabel, svgWidth]);
 
   if (data.length < 1) {
     return (
