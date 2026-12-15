@@ -61,10 +61,11 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
       <nav className="hidden w-full min-w-0 grid-cols-4 gap-2 rounded-2xl border border-line/10 bg-surface/[0.035] p-2 lg:grid xl:grid-cols-6 2xl:grid-cols-8" aria-label="Main navigation">
         {visibleItems.map(({ id, label, icon: Icon }) => {
           const active = isActive(id);
+          const isChallenge = id === 'trade-challenge';
           return (
             <button key={id} type="button" onClick={() => onChange(id)} aria-current={active ? 'page' : undefined}
-              aria-label={label} title={label}
-              className={`flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl px-2 py-2 text-center text-[11px] font-semibold leading-tight transition-all duration-200 ${active ? 'glow-ring bg-surface/[0.12] text-ink shadow-sm' : 'text-ink-2 hover:bg-surface/[0.07] hover:text-ink'}`}>
+              aria-label={label} title={label} data-testid={isChallenge ? 'desktop-challenge-centre' : undefined}
+              className={`flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl px-2 py-2 text-center text-[11px] font-semibold leading-tight transition-all duration-200 ${isChallenge ? (active ? 'border border-amber-300/70 bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-950 shadow-[0_0_20px_rgba(245,190,65,.28)]' : 'border border-amber-300/30 bg-amber-300/[.07] text-amber-200 hover:bg-amber-300/[.14]') : (active ? 'glow-ring bg-surface/[0.12] text-ink shadow-sm' : 'text-ink-2 hover:bg-surface/[0.07] hover:text-ink')}`}>
               <Icon className="h-5 w-5 shrink-0" strokeWidth={active ? 2.15 : 1.7} />
               <span className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">{label}</span>
             </button>
