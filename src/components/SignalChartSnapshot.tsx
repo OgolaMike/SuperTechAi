@@ -575,6 +575,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             <rect x={higherCandleX - 43} y={HEIGHT - PAD.bottom + 10} width="86" height="22" rx="6" fill="#111d2e" stroke="#d6b85f" strokeOpacity=".7" />
             <text x={higherCandleX} y={HEIGHT - PAD.bottom + 25} fill="#ffe7a0" fontSize="11" fontWeight="800" textAnchor="middle">{resolvedHigherTimeframeLabel} LIVE</text>
           </g>}
+          {Number.isFinite(chartLivePrice) && chartLivePrice > 0 && <g data-testid="live-price-line" aria-label={`Live price ${chartLivePrice.toFixed(digits)}`}>
+            <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(chartLivePrice)} y2={y(chartLivePrice)} stroke="#67e8f9" strokeWidth="2.2" strokeOpacity=".96" />
+            <rect x={svgWidth - PAD.right + 4} y={y(chartLivePrice) - 11} width={PAD.right - 8} height="22" rx="5" fill="#083344" stroke="#67e8f9" strokeOpacity=".9" />
+            <text x={svgWidth - PAD.right + 8} y={y(chartLivePrice) + 4} fill="#cffafe" fontSize="11" fontWeight="800">{chartLivePrice.toFixed(digits)}</text>
+          </g>}
 
           {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
             <rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height}
