@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SignalLearningModel } from '@/lib/aiLearning';
-import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX, Target } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
 import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
@@ -34,6 +34,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
     { label: 'Crypto markets', detail: 'Movers and opportunities', view: 'crypto', icon: Compass },
     { label: 'Trading accounts', detail: 'Connect or manage trading', view: 'binance', icon: CircleDot },
     { label: 'My account', detail: 'Referrals and earnings', view: 'referrals', icon: Wallet },
+    { label: 'Challenge Centre', detail: 'Open all 11 trading-discipline challenges', view: 'trade-challenge', icon: Target },
   ];
 
   return (
