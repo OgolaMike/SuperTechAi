@@ -286,10 +286,12 @@ function App() {
         {view === 'records' && <RecordsPanel version={sync.version} />}
         {view === 'bubble-history' && <BubbleHistory onOpenDashboard={openSignalChart} />}
 
-        <section className={`mt-8 grid gap-6 lg:grid-cols-2 ${view === 'alerts' ? '' : 'hidden'}`}>
-          <NotificationSettings assets={assets} />
-          {view === 'alerts' && <ServiceHealth />}
-        </section>
+        {view === 'alerts' && (
+          <section className="mt-8 grid gap-6 lg:grid-cols-2">
+            <NotificationSettings assets={assets} />
+            <ServiceHealth />
+          </section>
+        )}
 
         {view === 'smart-community' && <SmartCommunity />}
         {view === 'network' && <NetworkPanel />}
