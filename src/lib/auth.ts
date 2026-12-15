@@ -15,6 +15,17 @@ export async function signUp(email: string, password: string): Promise<boolean> 
   return false;
 }
 
+export async function resendVerificationEmail(email: string, password: string): Promise<void> {
+  try {
+    await appwriteAccount.signIn(email, password);
+    // A successful sign-in means the address is already verified.
+  } catch (error) {
+    const candidate = error as { code?: string; verificationResent?: boolean };
+    if (candidate?.code === 'email_not_confirmed' && candidate.verificationResent) return;
+    throw error;
+  }
+}
+
 export async function requestPasswordReset(email: string): Promise<void> {
   await appwriteAccount.requestPasswordRecovery(email);
 }
