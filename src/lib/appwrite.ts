@@ -146,6 +146,22 @@ export const appwriteAccount = {
     appwriteRequest('/account/recovery', { method: 'POST', body: { email: email.trim().toLowerCase(), url: callbackUrl('recovery') } }),
   completePasswordRecovery: (userId: string, secret: string, password: string) =>
     appwriteRequest('/account/recovery', { method: 'PUT', body: { userId, secret, password, passwordAgain: password } }),
+  resendEmailVerification: async (email: string, password: string) => {
+    await appwriteRequest<AppwriteSession>('/account/sessions/email', {
+      method: 'POST',
+      body: { email: email.trim().toLowerCase(), password },
+    });
+    try {
+      await appwriteRequest<void>('/account/verification', {
+        method: 'POST',
+        body: { url: callbackUrl('verify') },
+      });
+    } finally {
+      // Verification requires an authenticated account session. Always close
+      // this temporary session so an unverified account is not left signed in.
+      await appwriteRequest<void>('/account/sessions/current', { method: 'DELETE' }).catch(() => undefined);
+    }
+  },
   completeEmailVerification: (userId: string, secret: string) =>
     appwriteRequest('/account/verification', { method: 'PUT', body: { userId, secret } }),
 };
