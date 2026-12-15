@@ -352,7 +352,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
             <span className="text-[10px] font-bold uppercase tracking-wider text-accent">01 · Original</span>
           </div>
           <h3 className="mt-3 font-bold text-ink">Compounding Challenge</h3>
-          <p className="mt-1 text-xs leading-relaxed text-ink-3">Your 11-trade plan, with a checkbox for every step.</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">A step-by-step tracking exercise for reviewing each planned trade and recording what actually happened. The displayed ×5 figures are arithmetic examples—not forecasts, promised returns or a reason to increase risk.</p>
           <div className="mt-3 flex items-center justify-between text-xs text-ink-2">
             <span>{(progressByChallenge.compounding ?? []).length}/11 completed</span><span>{Math.round(((progressByChallenge.compounding ?? []).length / 11) * 100)}%</span>
           </div>
@@ -371,6 +371,8 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
               </div>
               <h3 className="mt-3 font-bold text-ink">{challenge.title}</h3>
               <p className="mt-1 text-xs leading-relaxed text-ink-3">{challenge.subtitle}</p>
+              <p className="mt-3 text-xs leading-relaxed text-ink-2 line-clamp-3">{challenge.mission}</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-ink-3 line-clamp-2"><span className="font-semibold text-accent">Mastery:</span> {challenge.mastery}</p>
               <div className="mt-3 flex items-center justify-between text-xs text-ink-2"><span>{done}/{challenge.tasks.length} tasks</span><span>{percent}%</span></div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up" style={{ width: String(percent) + '%' }} /></div>
             </button>
