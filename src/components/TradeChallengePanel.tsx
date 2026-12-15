@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { appwriteAccount } from '@/lib/appwrite';
 import {
   Activity, Award, BookOpen, Brain, Check, CircleDollarSign,
   Compass, Crosshair, FlaskConical, LineChart, LockKeyhole,
@@ -190,6 +191,10 @@ const TOTAL_TARGET = COMPOUNDING_STEPS.reduce((sum, step) => sum + step.target, 
 function storageKey(memberId: string) {
   return 'supertech-challenge-centre-v1:' + memberId;
 }
+function isProgressRecord(value: unknown): value is Record<string, string[]> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value)
+    && Object.values(value).every((items) => Array.isArray(items) && items.every((item) => typeof item === 'string')));
+}
 function loadProgress(key: string): Record<string, string[]> {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
@@ -211,18 +216,52 @@ function money(value: number) {
 }
 export function TradeChallengePanel({ memberId }: { memberId: string }) {
   const key = storageKey(memberId);
+  const cloudPrefsKey = 'supertechChallengeProgressV1';
   const [progressByChallenge, setProgressByChallenge] = useState<Record<string, string[]>>(() => loadProgress(key));
   const [activeId, setActiveId] = useState('compounding');
+  const [cloudReady, setCloudReady] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'loading' | 'saving' | 'synced' | 'local'>('loading');
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
-    setProgressByChallenge(loadProgress(key));
+    let cancelled = false;
+    setCloudReady(false);
+    setSyncStatus('loading');
+    const localProgress = loadProgress(key);
+    setProgressByChallenge(localProgress);
+    appwriteAccount.getPrefs().then(async (prefs) => {
+      if (cancelled) return;
+      const cloudProgress = prefs[cloudPrefsKey];
+      const restored = isProgressRecord(cloudProgress) ? cloudProgress : localProgress;
+      setProgressByChallenge(restored);
+      setCloudReady(true);
+      setSyncStatus('synced');
+      if (!isProgressRecord(cloudProgress) && Object.keys(localProgress).length) {
+        await appwriteAccount.updatePrefs({ ...prefs, [cloudPrefsKey]: localProgress });
+      }
+    }).catch(() => {
+      if (cancelled) return;
+      setCloudReady(true);
+      setSyncStatus('local');
+    });
+    return () => { cancelled = true; };
   }, [key]);
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(progressByChallenge));
     } catch {
-      // Progress remains available in the current session if storage is full or blocked.
+      // Local fallback is best-effort when browser storage is unavailable.
     }
-  }, [key, progressByChallenge]);
+    if (!cloudReady) return;
+    setSyncStatus('saving');
+    const snapshot = progressByChallenge;
+    const timer = window.setTimeout(() => {
+      saveQueue.current = saveQueue.current.then(async () => {
+        const prefs = await appwriteAccount.getPrefs();
+        await appwriteAccount.updatePrefs({ ...prefs, [cloudPrefsKey]: snapshot });
+      }).then(() => setSyncStatus('synced')).catch(() => setSyncStatus('local'));
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [key, cloudReady, progressByChallenge]);
   const challengeTasks = (id: string) => id === 'compounding'
     ? COMPOUNDING_STEPS.map((step) => ({ id: 'trade-' + step.trade, label: 'Trade ' + String(step.trade).padStart(2, '0'), detail: 'Start amount $' + money(step.amount) + ' · listed ×5 target $' + money(step.target) }))
     : CHALLENGES.find((challenge) => challenge.id === id)?.tasks ?? [];
@@ -415,7 +454,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
           No challenge guarantees consistent profits. Trading involves the risk of losing capital. Complete the research and practice tasks in replay or demo first. Never increase position size to complete a checklist, recover a loss or chase the compounding targets. A completed checkbox records your own progress; it does not verify a broker fill or certify profitability.
         </p>
       </div>
-      <p className="text-center text-[11px] text-ink-3">Your checklist progress is saved locally in this browser for this signed-in account. It is not yet synced across devices.</p>
+      <p className="text-center text-[11px] text-ink-3" role="status" aria-live="polite">{syncStatus === 'loading' ? 'Loading your saved challenge progress…' : syncStatus === 'saving' ? 'Saving challenge progress to your account…' : syncStatus === 'synced' ? 'Challenge progress is synced to your signed-in account across devices.' : 'Account sync is unavailable. Progress is saved locally on this device until sync returns.'}</p>
     </section>
   );
 }
