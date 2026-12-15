@@ -18,7 +18,10 @@ export async function signUp(email: string, password: string): Promise<boolean> 
 export async function resendVerificationEmail(email: string, password: string): Promise<void> {
   try {
     await appwriteAccount.signIn(email, password);
-    // A successful sign-in means the address is already verified.
+    // A successful sign-in means the address is already verified; do not leave
+    // a session behind when the member only asked to resend the message.
+    await appwriteAccount.signOut();
+    throw new Error('Your email is already verified. Sign in normally to continue.');
   } catch (error) {
     const candidate = error as { code?: string; verificationResent?: boolean };
     if (candidate?.code === 'email_not_confirmed' && candidate.verificationResent) return;
