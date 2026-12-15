@@ -242,11 +242,17 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   // on each tick. Stateful chart transforms still receive the full live history.
   const hasLivePrice = livePrice != null && Number.isFinite(livePrice) && candles.length > 0;
   const usesStatefulTransform = ['heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'].includes(chartStyle);
+  // If the selected timeframe has not delivered history yet, retain a valid
+  // higher-timeframe candle as a non-rendered layout anchor. This keeps the
+  // shared price scale and context candle visible without fabricating LTF bars.
+  const contextAnchor = !candles.length && isValidContextCandle(higherTimeframeCandle)
+    ? [higherTimeframeCandle]
+    : [];
   const history = usesStatefulTransform && hasLivePrice
     ? candles.map((candle, index) => index === candles.length - 1
       ? { ...candle, close: livePrice, high: Math.max(candle.high, livePrice), low: Math.min(candle.low, livePrice) }
       : candle)
-    : candles;
+    : candles.length ? candles : contextAnchor;
   const chartHistory = transformChartCandles(history, chartStyle);
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
@@ -255,7 +261,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     const last = data[lastIndex];
     data[lastIndex] = { ...last, close: livePrice, high: Math.max(last.high, livePrice), low: Math.min(last.low, livePrice) };
   }
-  const chartData = chartHistory.slice(visibleStart);
+  // The context anchor is used only for scale/layout calculations; never draw
+  // it as an ordinary selected-timeframe candle.
+  const chartData = candles.length ? chartHistory.slice(visibleStart) : [];
   if (hasLivePrice && !usesStatefulTransform) {
     const lastIndex = chartData.length - 1;
     const last = chartData[lastIndex];
