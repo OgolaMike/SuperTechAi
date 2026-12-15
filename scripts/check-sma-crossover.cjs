@@ -30,7 +30,7 @@ function candlesFrom(closes, granularity = timeframe.granularity) {
   }));
 }
 
-const buyCloses = [...Array(20).fill(100), 99, 102];
+const buyCloses = [...Array(19).fill(100), 99, 102];
 const buyState = computeTfState(timeframe, candlesFrom(buyCloses), Math.floor(Date.now() / 1000));
 assert.equal(buyState.signals.length, 1, 'one real below-to-above SMA20 cross should create one signal');
 assert.equal(buyState.latestSignal.direction, 'BUY');
@@ -39,7 +39,7 @@ assert.ok(buyState.latestSignal.levels.entry > 99 && buyState.latestSignal.level
 assert.ok(Math.abs(buyState.latestSignal.levels.entry - 100.05) < 0.2,
   'BUY entry should be close to the SMA intersection, not the later candle close');
 
-const sellCloses = [...Array(20).fill(100), 101, 98];
+const sellCloses = [...Array(19).fill(100), 101, 98];
 const sellState = computeTfState(timeframe, candlesFrom(sellCloses), Math.floor(Date.now() / 1000));
 assert.equal(sellState.signals.length, 1, 'one real above-to-below SMA20 cross should create one signal');
 
