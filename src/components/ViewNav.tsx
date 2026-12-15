@@ -4,15 +4,16 @@ import {
   Repeat2, Sparkles, Archive, Newspaper,
   Layers3, House, ChartNoAxesCombined, UserRound, PlugZap, Wallet, UsersRound,
   Shield, RadioTower, Video, ChartCandlestick, Gauge, Settings2, Coins, History,
-  SlidersHorizontal,
+  SlidersHorizontal, Target,
 } from 'lucide-react';
 
-export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community';
+export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge';
 
 type NavItem = { id: View; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean };
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: House },
+  { id: 'trade-challenge', label: 'Challenge Centre', icon: Target },
   { id: 'super', label: 'Super Signals', icon: Sparkles },
   { id: 'crypto', label: 'Crypto', icon: ChartNoAxesCombined },
   { id: 'deriv-market', label: 'Deriv', icon: Activity },
