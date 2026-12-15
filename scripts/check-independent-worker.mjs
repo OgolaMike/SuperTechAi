@@ -27,7 +27,7 @@ for (const [label, condition] of [
   ['row read permission is member-scoped', worker.includes('read("user:')],
   ['row update permission is member-scoped', worker.includes('update("user:')],
   ['new profile rows receive member-scoped read/update permissions', worker.slice(worker.indexOf('if (method === "GET")'), worker.indexOf('if (method === "PATCH")')).includes('permissions: [`read("user:')],
-  ['only display name is accepted from profile payload', worker.includes('typeof body.displayName !== "string"')],
+  ['profile payload accepts normalized username and display-name fields', worker.includes('typeof usernameValue !== "string"') && worker.includes('root?.username ?? nested.username') && worker.includes('setMemberUsername(env, account.$id, usernameValue)')],
   ['unknown routes are rejected', worker.includes('error: "not_found"')],
   ['Personal AI endpoint requires a verified Appwrite identity', worker.includes('/api/personal-ai') && worker.includes('authenticate(request, env)')],
   ['Personal AI endpoint enforces approved membership', worker.includes('isApprovedMember(account, env)') && worker.includes('approved_membership_required')],
