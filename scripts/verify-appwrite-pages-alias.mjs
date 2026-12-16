@@ -44,7 +44,7 @@ async function verifyBundleTree(path) {
   const [publishedCode, aliasCode] = await Promise.all([publishedResponse.text(), aliasResponse.text()]);
   if (publishedCode !== aliasCode) throw new Error(`Production alias bundle differs from deployment: ${normalizedPath}`);
   combinedCode += '\n' + publishedCode;
-  const imports = [...publishedCode.matchAll(/(?:from\\s*|import\\s*\\()(["'])([^"']+\\.js)\\1/g)].map((match) => match[2]);
+  const imports = [...publishedCode.matchAll(/(?:from\s*|import\s*\()(["'])([^"']+\.js)\1/g)].map((match) => match[2]);
   for (const imported of imports) {
     if (imported.startsWith('http:') || imported.startsWith('https:')) continue;
     await verifyBundleTree(new URL(imported, new URL(normalizedPath, deploymentUrl)).pathname);
