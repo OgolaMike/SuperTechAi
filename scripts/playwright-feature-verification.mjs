@@ -41,15 +41,13 @@ async function verifyViewport(name, viewport, challengeSelector) {
     await page.waitForTimeout(2500);
     const fixtureModule = await fetch(baseUrl + '/scripts/feature-fixture.tsx');
     console.log(name + ' fixture HTTP ' + response?.status() + ' title=' + await page.title() + ' moduleHTTP=' + fixtureModule.status + ' moduleStart=' + (await fixtureModule.text()).slice(0, 500) + ' body=' + (await page.locator('body').innerText()).slice(0, 1200));
-    await page.getByTestId('dashboard-challenge-centre').waitFor({ state: 'visible' });
+    await page.getByTestId(challengeSelector).waitFor({ state: 'visible' });
     await page.getByTestId(challengeSelector).click();
     await page.getByRole('heading', { name: 'Challenge Centre', exact: true }).waitFor({ state: 'visible' });
     assert.equal(await page.getByTestId('challenge-card').count(), 11, name + ': expected exactly 11 challenge cards');
 
     await page.getByTestId('desktop-challenge-centre').waitFor({ state: name === 'desktop' ? 'visible' : 'attached' });
     await page.getByTestId('mobile-challenge-centre').waitFor({ state: name === 'mobile' ? 'visible' : 'attached' });
-
-    await page.getByTestId('desktop-challenge-centre').click({ force: true }).catch(() => {});
     await page.goto(baseUrl + '/scripts/feature-fixture.html', { waitUntil: 'domcontentloaded' });
     const chart = page.getByTestId('higher-timeframe-context-candle');
     const status = page.getByTestId('higher-timeframe-candle-status');
