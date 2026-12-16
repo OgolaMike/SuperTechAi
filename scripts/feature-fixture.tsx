@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import { DashboardView } from '@/components/DashboardView';
 import { TradeChallengePanel } from '@/components/TradeChallengePanel';
 import { ViewNav, type View } from '@/components/ViewNav';
@@ -73,3 +74,8 @@ export function FeatureFixture() {
     </main>
   );
 }
+
+
+const rootElement = document.getElementById('root');
+if (!rootElement) throw new Error('Feature fixture root element is missing.');
+createRoot(rootElement).render(<FeatureFixture />);
