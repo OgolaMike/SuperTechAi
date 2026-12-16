@@ -139,7 +139,21 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     let binanceLoaded = false;
     let stopped = false;
     const publishAssets = () => setAssets([...derivAssets, ...binanceAssets]);
-    const markLoaded = () => { if (!stopped && derivLoaded && binanceLoaded) setLoaded(true); };
+    const markLoaded = () => {
+      if (stopped) return;
+      // Readiness follows the selected assets' providers. A slow optional Binance
+      // catalogue must not leave Deriv-only dashboards stuck on "Connecting…".
+      const selected = selectedRef.current;
+      const selectedDeriv = selected.filter((symbol) => derivAssets.some((asset) => asset.symbol === symbol));
+      const selectedBinance = selected.filter((symbol) => binanceAssets.some((asset) => asset.symbol === symbol));
+      const knownSelected = selectedDeriv.length + selectedBinance.length;
+      const ready = selected.length === 0
+        ? derivLoaded || binanceLoaded
+        : knownSelected === selected.length
+          && (selectedDeriv.length === 0 || derivLoaded)
+          && (selectedBinance.length === 0 || binanceLoaded);
+      if (ready) setLoaded(true);
+    };
     candlesRef.current = {};
     computedConfirmedRef.current = {};
     pendingPricesRef.current = {};
