@@ -26,7 +26,8 @@ async function waitForServer() {
 async function verifyViewport(name, viewport, challengeSelector) {
   const page = await browser.newPage({ viewport, isMobile: name === 'mobile', hasTouch: name === 'mobile' });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => { errors.push(error.message); console.error(name + ' pageerror: ' + error.message); });
+  page.on('console', message => { if (message.type() === 'error') console.error(name + ' console: ' + message.text()); });
   await page.route('https://fra.cloud.appwrite.io/**', route => route.fulfill({
     status: 401,
     contentType: 'application/json',
@@ -34,7 +35,9 @@ async function verifyViewport(name, viewport, challengeSelector) {
   }));
 
   try {
-    await page.goto(baseUrl + '/scripts/feature-fixture.html', { waitUntil: 'domcontentloaded' });
+    const response = await page.goto(baseUrl + '/scripts/feature-fixture.html', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2500);
+    console.log(name + ' fixture HTTP ' + response?.status() + ' title=' + await page.title() + ' body=' + (await page.locator('body').innerText()).slice(0, 1200));
     await page.getByTestId('dashboard-challenge-centre').waitFor({ state: 'visible' });
     await page.getByTestId(challengeSelector).click();
     await page.getByRole('heading', { name: 'Challenge Centre', exact: true }).waitFor({ state: 'visible' });
