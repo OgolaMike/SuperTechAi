@@ -59,6 +59,7 @@ jobs:
           node --check scripts/provision-appwrite-broker-tables.mjs
           node --check scripts/provision-deriv-oauth-tables.mjs
           node --check scripts/check-independent-worker.mjs
+          node --check scripts/verify-appwrite-pages-alias.mjs
           node --check scripts/playwright-appwrite-smoke.mjs
           npx --yes wrangler deploy --dry-run --config workers/independent-api/wrangler.toml
       - name: Build production frontend
