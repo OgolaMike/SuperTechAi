@@ -125,7 +125,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
     <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]"/>}>
      <div key={view} className="view-transition">
       {view==='dashboard'&&<DashboardView selectedSymbols={selectedSymbols} assetMap={assetMap} states={states} prices={prices} loaded={loaded} soundsEnabled={soundsEnabled} aiModel={aiModel} unifiedSignals={superSignals} onNavigate={setView}/>}
-      {view==='trade-challenge'&&<TradeChallengePanel memberId={userId}/ >}
+      {view==='trade-challenge'&&<TradeChallengePanel memberId={userId} />}
       {view==='analysis'&&<AnalysisPanel assets={assets} states={states} prices={prices} superSignals={superSignals} pendingOrderIdeas={pendingIdeas} loaded={loaded} nowEpoch={now} initialSymbol={selectedSymbols[0]}/>}
       {view==='news'&&<NewsIntelligence/>}
       {view==='academy'&&<IndependentAcademy/>}
