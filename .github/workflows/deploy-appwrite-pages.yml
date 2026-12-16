@@ -10,6 +10,9 @@ on:
       - "functions/**"
       - "scripts/check-independent-worker.mjs"
       - "scripts/playwright-appwrite-smoke.mjs"
+      - "scripts/playwright-feature-verification.mjs"
+      - "scripts/feature-fixture.html"
+      - "scripts/feature-fixture.tsx"
       - "index.html"
       - "vite.config.ts"
       - "package.json"
@@ -252,6 +255,9 @@ jobs:
         env:
           SUPERTECH_BASE_URL: https://main.supertechai.pages.dev
         run: node scripts/playwright-appwrite-smoke.mjs
+
+      - name: Playwright feature verification (Challenge Centre and live context candle)
+        run: node scripts/playwright-feature-verification.mjs
 
       - name: Deploy matching independent API Worker
         env:

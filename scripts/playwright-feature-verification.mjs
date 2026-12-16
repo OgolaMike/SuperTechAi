@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+
+const baseUrl = 'http://127.0.0.1:4173';
+const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
+  stdio: 'ignore',
+  env: process.env,
+});
+let browser;
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const response = await fetch(baseUrl + '/scripts/feature-fixture.html');
+      if (response.ok) return;
+    } catch {
+      // Vite is still starting.
+    }
+    await delay(500);
+  }
+  throw new Error('Vite feature fixture did not start.');
+}
+
+async function verifyViewport(name, viewport, challengeSelector) {
+  const page = await browser.newPage({ viewport, isMobile: name === 'mobile', hasTouch: name === 'mobile' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('https://fra.cloud.appwrite.io/**', route => route.fulfill({
+    status: 401,
+    contentType: 'application/json',
+    body: JSON.stringify({ message: 'Fixture has no Appwrite session', code: 401, type: 'general_unauthorized_scope', version: '1' }),
+  }));
+
+  try {
+    await page.goto(baseUrl + '/scripts/feature-fixture.html', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('dashboard-challenge-centre').waitFor({ state: 'visible' });
+    await page.getByTestId(challengeSelector).click();
+    await page.getByRole('heading', { name: 'Challenge Centre', exact: true }).waitFor({ state: 'visible' });
+    assert.equal(await page.getByTestId('challenge-card').count(), 11, name + ': expected exactly 11 challenge cards');
+
+    await page.getByTestId('desktop-challenge-centre').waitFor({ state: name === 'desktop' ? 'visible' : 'attached' });
+    await page.getByTestId('mobile-challenge-centre').waitFor({ state: name === 'mobile' ? 'visible' : 'attached' });
+
+    await page.getByTestId('desktop-challenge-centre').click({ force: true }).catch(() => {});
+    await page.goto(baseUrl + '/scripts/feature-fixture.html', { waitUntil: 'domcontentloaded' });
+    const chart = page.getByTestId('higher-timeframe-context-candle');
+    const status = page.getByTestId('higher-timeframe-candle-status');
+    await status.waitFor({ state: 'visible' });
+    await chart.waitFor({ state: 'visible' });
+    assert.equal(await status.getAttribute('data-context-timeframe'), 'W1', name + ': H4 default must show W1 context');
+    assert.equal(await chart.getAttribute('data-context-timeframe'), 'W1', name + ': chart must draw W1 context candle');
+
+    const timeframeButtons = page.locator('[aria-label="Select Volatility 25 Index timeframe"] button');
+    await timeframeButtons.filter({ hasText: /^M15$/ }).click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="higher-timeframe-context-candle"]')?.getAttribute('data-context-timeframe') === 'H4');
+    assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), 'H4');
+
+    await timeframeButtons.filter({ hasText: /^D1$/ }).click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="higher-timeframe-context-candle"]')?.getAttribute('data-context-timeframe') === 'W1');
+    assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), 'W1');
+
+    assert.deepEqual(errors, [], name + ': browser runtime errors');
+    console.log('PASS ' + name + ': Challenge Centre renders 11 cards; H4→W1, M15→H4 and D1→W1 context candles are drawn.');
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  await waitForServer();
+  browser = await chromium.launch({ headless: true });
+  await verifyViewport('desktop', { width: 1440, height: 1000 }, 'desktop-challenge-centre');
+  await verifyViewport('mobile', { width: 390, height: 844 }, 'mobile-challenge-centre');
+} finally {
+  if (browser) await browser.close();
+  server.kill('SIGTERM');
+}

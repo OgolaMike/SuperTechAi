@@ -302,7 +302,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
   } : CHALLENGES.find((challenge) => challenge.id === activeId);
   const ActiveIcon = activeId === 'compounding' ? CircleDollarSign : CHALLENGES.find((challenge) => challenge.id === activeId)?.icon ?? Target;
   return (
-    <section className="mt-8 space-y-6">
+    <section className="mt-8 space-y-6" data-testid="challenge-centre-panel">
       <header className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-br from-accent/[0.13] via-surface/[0.04] to-up/[0.07] p-5 sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-accent/10 blur-3xl" />
         <div className="relative">
@@ -345,7 +345,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
         </button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <button type="button" onClick={() => setActiveId('compounding')}
+        <button type="button" data-testid="challenge-card" onClick={() => setActiveId('compounding')}
           className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === 'compounding' ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
           <div className="flex items-start justify-between gap-3">
             <div className="rounded-xl border border-accent/25 bg-accent/10 p-2.5 text-accent"><CircleDollarSign className="h-5 w-5" /></div>
@@ -363,7 +363,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
           const done = (progressByChallenge[challenge.id] ?? []).length;
           const percent = Math.round((done / challenge.tasks.length) * 100);
           return (
-            <button key={challenge.id} type="button" onClick={() => setActiveId(challenge.id)}
+            <button key={challenge.id} type="button" data-testid="challenge-card" onClick={() => setActiveId(challenge.id)}
               className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === challenge.id ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
               <div className="flex items-start justify-between gap-3">
                 <div className="rounded-xl border border-line/15 bg-surface/[0.07] p-2.5 text-accent"><Icon className="h-5 w-5" /></div>
