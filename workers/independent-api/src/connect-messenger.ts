@@ -94,7 +94,9 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const [first, second] = [account.$id, peerId].sort();
       const id = await conversationId(first, second);
       let row = await get(env, tables.conversations, id);
+      const isNewConversation = !row;
       if (!row) row = await create(env, tables.conversations, { member_one_id: first, member_two_id: second, member_one_name: first === account.$id ? ownUsername : peerUsername, member_two_name: second === account.$id ? ownUsername : peerUsername, last_message: "", created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, id);
+      if (isNewConversation) await sendMessengerPush(env, peerId, { title: "New SuperTech conversation", body: "@" + ownUsername + " started a private conversation with you.", tag: "conversation-" + row.$id, url: "/?connect=messenger" }).catch(() => undefined);
       return json({ conversation: { id: row.$id, peerId, peerName: peerUsername } }, 200, cors);
     }
     const attachmentMatch = path.match(/^\/api\/connect\/messenger\/conversations\/([A-Za-z0-9_-]{1,36})\/attachments\/([A-Za-z0-9_-]{1,36})$/);
@@ -241,6 +243,7 @@ export async function handleConnectMessengerRequest(request: Request, env: Env, 
       const room = "stc-call-" + callId.slice(0, 20);
       const now = new Date().toISOString();
       const call = await create(env, tables.calls, { conversation_id: conversation.$id, caller_id: account.$id, callee_id: peerId, caller_name: username, call_type: kind, room_name: room, status: "ringing", created_at: now, expires_at: new Date(Date.now()+90_000).toISOString(), accepted_at: "", ended_at: "" }, callId);
+      await sendMessengerPush(env, peerId, { title: "Incoming " + (kind === "audio" ? "audio" : "video") + " call", body: "@" + username + " is calling you.", tag: "call-" + call.$id, url: "/?connect=messenger" }).catch(() => undefined);
       return json({ callId: call.$id, token: await token(env, room, account, username), serverUrl: env.LIVEKIT_URL || "", roomName: room, kind, status: call.status }, 201, cors);
     }
     if (path === "/api/connect/messenger/calls/incoming" && request.method === "GET") {
