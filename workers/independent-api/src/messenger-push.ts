@@ -64,6 +64,16 @@ async function vapidAuthorization(env:Env,audience:string):Promise<string>{
  const signature=new Uint8Array(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,enc.encode(head+"."+body)));
  return "vapid t="+head+"."+body+"."+encode(signature)+", k="+env.VAPID_PUBLIC_KEY;
 }
+export async function sendMessengerPushToMembers(env:Env,excludeUserId:string,payload:unknown):Promise<void>{
+ if(!env.APPWRITE_API_KEY||!env.CONNECT_PUSH_SUBSCRIPTIONS_TABLE_ID)return;
+ const url=new URL(rowsUrl(env));
+ url.searchParams.append("queries[]",JSON.stringify({method:"limit",values:[500]}));
+ const response=await fetch(url,{headers:appwriteHeaders(env),cache:"no-store"});
+ if(!response.ok)throw new Error("push_subscription_lookup_failed");
+ const rows=((await response.json()) as {rows?:PushRow[]}).rows||[];
+ const recipients=[...new Set(rows.map(row=>row.user_id).filter((id):id is string=>Boolean(id)&&id!==excludeUserId))];
+ await Promise.allSettled(recipients.map(userId=>sendMessengerPush(env,userId,payload)));
+}
 export async function sendMessengerPush(env:Env,userId:string,payload:unknown):Promise<void>{
  if(!env.VAPID_PRIVATE_KEY||!env.VAPID_PUBLIC_KEY||!env.VAPID_SUBJECT||!env.CONNECT_PUSH_SUBSCRIPTIONS_TABLE_ID)return;
  const subscriptions=await listPushRows(env,userId);

@@ -1,6 +1,7 @@
 import type { Env } from "./index";
 import { handleConnectMessengerRequest } from "./connect-messenger";
 import { getMemberUsername } from "./member-username";
+import { sendMessengerPushToMembers } from "./messenger-push";
 
 type Account = { $id: string; name?: string; email: string };
 type Row = Record<string, unknown> & { $id: string };
@@ -221,6 +222,7 @@ export async function handleConnectRequest(
         if (event.status === "live") return json({ error: "meeting_already_live" }, 409, cors);
         const startedAt = new Date().toISOString();
         const updated = await updateRow(env, tables.events!, event.$id, { status: "live", starts_at: startedAt });
+        await sendMessengerPushToMembers(env, account.$id, { title: "SuperTech live meeting", body: memberUsername + " has started: " + String(updated.title || "Community meeting") + ". Tap to join.", tag: "meeting-" + updated.$id, url: "/?connect=meetings" }).catch(() => undefined);
         return json({ meeting: { id: updated.$id, title: updated.title, description: updated.description, startsAt: updated.starts_at, durationMinutes: Number(updated.duration_minutes) || 60, hostName: memberUsername, status: updated.status, roomName: updated.room_name } }, 200, cors);
       }
       if (action === "join") {
@@ -252,6 +254,7 @@ export async function handleConnectRequest(
       const roomName = "stm-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
       const status = instant ? "live" : "scheduled";
       const row = await createRow(env, tables.events!, { title, description: safeText(body?.description, 700), starts_at: instant ? now : new Date(startsAt).toISOString(), duration_minutes: 60, host_id: account.$id, host_name: memberUsername, event_type: "meeting", room_name: roomName, status, created_at: now });
+      if (instant) await sendMessengerPushToMembers(env, account.$id, { title: "SuperTech live meeting", body: memberUsername + " has started: " + title + ". Tap to join.", tag: "meeting-" + row.$id, url: "/?connect=meetings" }).catch(() => undefined);
       return json({ meeting: { id: row.$id, title, description: row.description, startsAt: row.starts_at, durationMinutes: 60, hostName: memberUsername, status: row.status, roomName } }, 201, cors);
     }
     if (path === "/api/connect/classes" || path === "/api/connect/posts" || path === "/api/connect/meetings") return json({ error: "method_not_allowed" }, 405, cors);
