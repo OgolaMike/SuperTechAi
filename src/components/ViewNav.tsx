@@ -4,7 +4,7 @@ import {
   Repeat2, Sparkles, Archive, Newspaper,
   Layers3, House, ChartNoAxesCombined, UserRound, PlugZap, Wallet, UsersRound,
   Shield, RadioTower, Video, ChartCandlestick, Gauge, Settings2, Coins, History,
-  SlidersHorizontal, Target,
+  SlidersHorizontal, Trophy,
 } from 'lucide-react';
 
 export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge';
@@ -13,7 +13,7 @@ type NavItem = { id: View; label: string; icon: typeof LayoutDashboard; adminOnl
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: House },
-  { id: 'trade-challenge', label: 'Challenge Centre', icon: Target },
+  { id: 'trade-challenge', label: 'Challenge Centre', icon: Trophy },
   { id: 'super', label: 'Super Signals', icon: Sparkles },
   { id: 'crypto', label: 'Crypto', icon: ChartNoAxesCombined },
   { id: 'deriv-market', label: 'Deriv', icon: Activity },
@@ -77,7 +77,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
         <button type="button" onClick={() => onChange('trade-challenge')} aria-current={view === 'trade-challenge' ? 'page' : undefined}
           aria-label="Open Challenge Centre" data-testid="mobile-challenge-centre"
           className={`mb-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold tracking-wide transition-all ${view === 'trade-challenge' ? 'border-amber-300/70 bg-gradient-to-r from-amber-300 to-yellow-500 text-slate-950 shadow-[0_0_20px_rgba(245,190,65,.28)]' : 'border-amber-300/35 bg-amber-300/[.09] text-amber-200 hover:bg-amber-300/[.16]'}`}>
-          <Target className="h-5 w-5" /> Challenge Centre <span className="text-[10px] font-semibold opacity-75">· 11 challenges</span>
+          <Trophy className="h-5 w-5" /> Challenge Centre <span className="text-[10px] font-semibold opacity-75">· 11 challenges</span>
         </button>
         <div className="relative mx-auto max-w-2xl">
           <div className="mobile-nav-rail flex snap-x snap-mandatory items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
