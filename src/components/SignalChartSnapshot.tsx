@@ -321,6 +321,17 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     : suppliedContextCandle
       ? applyLivePrice(suppliedContextCandle, chartLivePrice)
       : derivedContextCandle;
+  // Countdown follows the actual context candle boundary (H4 or Monday-based UTC week),
+  // not the selected chart interval. clockEpoch refreshes it once per second.
+  const contextCloseEpoch = resolvedHigherTimeframeCandle && contextGranularity
+    ? resolvedHigherTimeframeCandle.epoch + contextGranularity
+    : undefined;
+  const contextSecondsRemaining = contextCloseEpoch == null
+    ? undefined
+    : Math.max(0, contextCloseEpoch - clockEpoch);
+  const contextCountdown = contextSecondsRemaining == null
+    ? ''
+    : `${contextSecondsRemaining >= 86400 ? `${Math.floor(contextSecondsRemaining / 86400)}d ` : ''}${String(Math.floor((contextSecondsRemaining % 86400) / 3600)).padStart(2, '0')}:${String(Math.floor((contextSecondsRemaining % 3600) / 60)).padStart(2, '0')}:${String(contextSecondsRemaining % 60).padStart(2, '0')}`;
   const isLineStyle = ['line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'kagi'].includes(chartStyle);
   const isPointFigureStyle = chartStyle === 'point-figure';
   // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
@@ -581,6 +592,31 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(chartLivePrice)} y2={y(chartLivePrice)} stroke="#67e8f9" strokeWidth="2.2" strokeOpacity=".96" />
             <rect x={svgWidth - PAD.right + 4} y={y(chartLivePrice) - 11} width={PAD.right - 8} height="22" rx="5" fill="#083344" stroke="#67e8f9" strokeOpacity=".9" />
             <text x={svgWidth - PAD.right + 8} y={y(chartLivePrice) + 4} fill="#cffafe" fontSize="11" fontWeight="800">{chartLivePrice.toFixed(digits)}</text>
+          </g>}
+          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && contextCountdown && <g
+            data-testid="context-candle-countdown"
+            data-context-timeframe={resolvedHigherTimeframeLabel}
+            aria-label={`${resolvedHigherTimeframeLabel} candle closes in ${contextCountdown}`}>
+            <rect
+              x={svgWidth - PAD.right + 4}
+              y={Math.max(PAD.top + 2, Math.min(HEIGHT - PAD.bottom - 22, y(chartLivePrice) + 14))}
+              width={PAD.right - 8}
+              height="18"
+              rx="5"
+              fill="#111d2e"
+              stroke="#d6b85f"
+              strokeOpacity=".78"
+            />
+            <text
+              x={svgWidth - PAD.right + PAD.right / 2}
+              y={Math.max(PAD.top + 14, Math.min(HEIGHT - PAD.bottom - 10, y(chartLivePrice) + 27))}
+              fill="#ffe7a0"
+              fontSize="9"
+              fontWeight="800"
+              textAnchor="middle"
+              letterSpacing=".35">
+              {resolvedHigherTimeframeLabel} CLOSE · {contextCountdown}
+            </text>
           </g>}
 
           {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
