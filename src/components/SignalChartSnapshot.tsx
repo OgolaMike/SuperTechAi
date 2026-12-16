@@ -574,8 +574,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
             <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} strokeWidth="4" strokeLinecap="round" />
             <rect x={higherCandleX - 9} y={y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)) - y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)))} rx="2" fill={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} stroke="#f8df91" strokeWidth="1.2" />
-            <rect x={higherCandleX - 43} y={HEIGHT - PAD.bottom + 10} width="86" height="22" rx="6" fill="#111d2e" stroke="#d6b85f" strokeOpacity=".7" />
-            <text x={higherCandleX} y={HEIGHT - PAD.bottom + 25} fill="#ffe7a0" fontSize="11" fontWeight="800" textAnchor="middle">{resolvedHigherTimeframeLabel} LIVE</text>
+            <rect x={higherCandleX - 62} y={HEIGHT - PAD.bottom + 10} width="124" height="22" rx="6" fill="#111d2e" stroke="#d6b85f" strokeOpacity=".7" />
+            <text x={higherCandleX} y={HEIGHT - PAD.bottom + 24} fill="#ffe7a0" fontSize="9" fontWeight="800" textAnchor="middle">CURRENT {resolvedHigherTimeframeLabel} CANDLE</text>
           </g>}
           {Number.isFinite(chartLivePrice) && chartLivePrice > 0 && <g data-testid="live-price-line" aria-label={`Live price ${chartLivePrice.toFixed(digits)}`}>
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(chartLivePrice)} y2={y(chartLivePrice)} stroke="#67e8f9" strokeWidth="2.2" strokeOpacity=".96" />
