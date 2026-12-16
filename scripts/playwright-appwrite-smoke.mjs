@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const baseUrl = (process.env.SUPERTECH_BASE_URL || 'https://main.supertechai.pages.dev').replace(/\/$/, '');
+const browser = await chromium.launch({ headless: true });
+const failures = [];
+
+async function checkViewport(name, viewport) {
+  const page = await browser.newPage({ viewport });
+  const pageErrors = [];
+  const failedAssets = [];
+
+  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('requestfailed', request => {
+    const url = request.url();
+    if (url.startsWith(baseUrl) && new URL(url).pathname.includes('/assets/')) {
+      failedAssets.push(url + ' — ' + (request.failure()?.errorText || 'request failed'));
+    }
+  });
+
+  try {
+    const response = await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    assert.ok(response && response.ok(), name + ': production page returned an unsuccessful HTTP response');
+    await page.waitForSelector('#root', { state: 'attached', timeout: 15000 });
+    await page.waitForFunction(() => {
+      const root = document.querySelector('#root');
+      return Boolean(root && root.childElementCount > 0);
+    }, { timeout: 30000 });
+
+    const title = await page.title();
+    assert.match(title, /SuperTech/i, name + ': unexpected document title');
+
+    const rootState = await page.locator('#root').evaluate(element => ({
+      children: element.childElementCount,
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+    }));
+    assert.ok(rootState.children > 0, name + ': React did not render into #root');
+    assert.ok(rootState.width <= rootState.viewport + 2,
+      name + ': horizontal page overflow (' + rootState.width + 'px > ' + rootState.viewport + 'px)');
+
+    // Wait briefly for delayed module/runtime failures after the initial render.
+    await page.waitForTimeout(1500);
+    assert.deepEqual(pageErrors, [], name + ': uncaught browser runtime errors');
+    assert.deepEqual(failedAssets, [], name + ': failed first-party JavaScript assets');
+    console.log('PASS ' + name + ': HTTP ' + response.status() + ', React rendered, no runtime errors, no horizontal overflow.');
+  } catch (error) {
+    failures.push(name + ': ' + (error instanceof Error ? error.message : String(error)));
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  await checkViewport('desktop', { width: 1440, height: 1000 });
+  await checkViewport('mobile', { width: 390, height: 844, isMobile: true, hasTouch: true });
+} finally {
+  await browser.close();
+}
+
+if (failures.length) {
+  for (const failure of failures) console.error('FAIL ' + failure);
+  process.exit(1);
+}
+console.log('Playwright Appwrite production browser smoke tests passed.');

@@ -9,6 +9,7 @@ on:
       - "public/**"
       - "functions/**"
       - "scripts/check-independent-worker.mjs"
+      - "scripts/playwright-appwrite-smoke.mjs"
       - "index.html"
       - "vite.config.ts"
       - "package.json"
@@ -53,6 +54,11 @@ jobs:
           VITE_APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
           VITE_APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
           VITE_INDEPENDENT_API_URL: https://supertechai-independent-api.mikedavid45.workers.dev
+
+      - name: Install Playwright Chromium for browser smoke tests
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
 
       - name: Build Appwrite website
         run: npm run build
@@ -241,6 +247,11 @@ jobs:
           grep -q 'id="root"' /tmp/appwrite-pages.html
           grep -q '/assets/' /tmp/appwrite-pages.html
           echo "Appwrite production deployment published and application shell verified at $URL"
+
+      - name: Playwright production browser smoke tests (desktop and mobile)
+        env:
+          SUPERTECH_BASE_URL: https://main.supertechai.pages.dev
+        run: node scripts/playwright-appwrite-smoke.mjs
 
       - name: Deploy matching independent API Worker
         env:
