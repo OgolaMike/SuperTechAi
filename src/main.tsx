@@ -19,9 +19,17 @@ if (rootElement) {
 }
 
 // Keep installed Appwrite PWAs on the current production shell after releases.
-// updateViaCache:none bypasses intermediary HTTP caches for the worker script;
-// skipWaiting/clients.claim in public/sw.js activates the new worker promptly.
+// A newly activated worker claims open tabs; reload once when control changes so
+// the React bundle and HTML are upgraded together instead of leaving a stale UI
+// running under the new service worker.
 if ('serviceWorker' in navigator) {
+  let refreshingForWorkerUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshingForWorkerUpdate) return;
+    refreshingForWorkerUpdate = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
       void registration.update().catch(() => {
