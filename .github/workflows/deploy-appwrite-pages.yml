@@ -9,6 +9,7 @@ on:
       - "public/**"
       - "functions/**"
       - "scripts/check-independent-worker.mjs"
+      - "scripts/verify-appwrite-pages-alias.mjs"
       - "scripts/playwright-appwrite-smoke.mjs"
       - "scripts/playwright-feature-verification.mjs"
       - "scripts/feature-fixture.html"
@@ -238,6 +239,12 @@ jobs:
           test -n "$DEPLOYMENT_URL"
           echo "deployment_url=$DEPLOYMENT_URL" >> "$GITHUB_OUTPUT"
           echo "Unique Pages deployment URL: $DEPLOYMENT_URL"
+
+      - name: Verify production alias serves this exact Appwrite build
+        env:
+          DEPLOYMENT_URL: ${{ steps.publish.outputs.deployment_url }}
+          ALIAS_URL: https://main.supertechai.pages.dev
+        run: node scripts/verify-appwrite-pages-alias.mjs
 
       - name: Verify published Appwrite application
         run: |
