@@ -28,6 +28,8 @@ async function verifyViewport(name, viewport, challengeSelector) {
   const errors = [];
   page.on('pageerror', error => { errors.push(error.message); console.error(name + ' pageerror: ' + error.message); });
   page.on('console', message => { if (message.type() === 'error') console.error(name + ' console: ' + message.text()); });
+  page.on('response', response => { if (response.status() >= 400) console.error(name + ' HTTP ' + response.status() + ' ' + response.url()); });
+  page.on('requestfailed', request => console.error(name + ' request failed: ' + request.url() + ' ' + request.failure()?.errorText));
   await page.route('https://fra.cloud.appwrite.io/**', route => route.fulfill({
     status: 401,
     contentType: 'application/json',
@@ -37,7 +39,8 @@ async function verifyViewport(name, viewport, challengeSelector) {
   try {
     const response = await page.goto(baseUrl + '/scripts/feature-fixture.html', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2500);
-    console.log(name + ' fixture HTTP ' + response?.status() + ' title=' + await page.title() + ' body=' + (await page.locator('body').innerText()).slice(0, 1200));
+    const fixtureModule = await fetch(baseUrl + '/scripts/feature-fixture.tsx');
+    console.log(name + ' fixture HTTP ' + response?.status() + ' title=' + await page.title() + ' moduleHTTP=' + fixtureModule.status + ' moduleStart=' + (await fixtureModule.text()).slice(0, 500) + ' body=' + (await page.locator('body').innerText()).slice(0, 1200));
     await page.getByTestId('dashboard-challenge-centre').waitFor({ state: 'visible' });
     await page.getByTestId(challengeSelector).click();
     await page.getByRole('heading', { name: 'Challenge Centre', exact: true }).waitFor({ state: 'visible' });
