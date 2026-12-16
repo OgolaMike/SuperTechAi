@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const baseUrl = (process.env.SUPERTECH_BASE_URL || 'https://main.supertechai.pages.dev').replace(/\\/$/, '');
+const baseUrl = (process.env.SUPERTECH_BASE_URL || 'https://main.supertechai.pages.dev').replace(/\/$/, '');
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 
@@ -13,7 +13,7 @@ async function checkViewport(name, viewport) {
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('requestfailed', request => {
     const url = request.url();
-    if (url.startsWith(baseUrl) && /\\/assets\\//.test(new URL(url).pathname)) {
+    if (url.startsWith(baseUrl) && new URL(url).pathname.includes('/assets/')) {
       failedAssets.push(url + ' — ' + (request.failure()?.errorText || 'request failed'));
     }
   });
