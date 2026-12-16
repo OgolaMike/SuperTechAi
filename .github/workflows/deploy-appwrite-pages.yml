@@ -324,3 +324,5 @@ jobs:
 # Appwrite release target: branch appwrite-membership-approval -> Pages project supertechai -> main.supertechai.pages.dev.
 
 # Release note: detailed economic-event cards are included in the Appwrite production UI.
+
+# Release trigger: publish the merged Challenge Centre icon update to the Appwrite Pages main alias.
