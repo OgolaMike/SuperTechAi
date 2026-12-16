@@ -1,6 +1,6 @@
-// SuperTech AI service worker. Version bump clears stale shell caches after releases.
-// v8: refresh installed Appwrite PWAs after the Challenge Centre and live context-candle release.
-const CACHE_NAME = 'supertech-ai-shell-v8';
+// SuperTech AI service worker. v9 refreshes installed clients when the Appwrite UI changes.
+// v8 introduced network-first shell refresh; v9 pairs it with controllerchange reload in main.tsx.
+const CACHE_NAME = 'supertech-ai-shell-v9';
 const CACHE_PREFIX = 'supertech-ai-shell-';
 const BRAND_LOGO = '/supertechai-icon.png?v=5752d4b0';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', BRAND_LOGO, '/supertechai-logo.png?v=32bbfde1'];
