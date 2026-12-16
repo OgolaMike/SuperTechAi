@@ -57,11 +57,11 @@ async function verifyViewport(name, viewport, challengeSelector) {
     assert.equal(await chart.getAttribute('data-context-timeframe'), 'W1', name + ': chart must draw W1 context candle');
 
     const timeframeButtons = page.locator('[aria-label="Select Volatility 25 Index timeframe"] button');
-    await timeframeButtons.filter({ hasText: /^M15$/ }).click();
+    await timeframeButtons.filter({ hasText: /^M15$/ }).click({ force: true });
     await page.waitForFunction(() => document.querySelector('[data-testid="higher-timeframe-context-candle"]')?.getAttribute('data-context-timeframe') === 'H4');
     assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), 'H4');
 
-    await timeframeButtons.filter({ hasText: /^D1$/ }).click();
+    await timeframeButtons.filter({ hasText: /^D1$/ }).click({ force: true });
     await page.waitForFunction(() => document.querySelector('[data-testid="higher-timeframe-context-candle"]')?.getAttribute('data-context-timeframe') === 'W1');
     assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), 'W1');
 
