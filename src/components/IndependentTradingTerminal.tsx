@@ -116,6 +116,9 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
        <button onClick={()=>window.dispatchEvent(new Event('supertech-independent-signout'))} className="rounded-xl border border-line/15 bg-canvas/35 px-3 py-2 text-xs font-semibold text-ink-2 hover:border-accent/35 hover:bg-surface/10">Sign out</button>
       </div>
      </div>
+     <button type="button" onClick={()=>setView('trade-challenge')} aria-label="Open Challenge Centre with 11 trading challenges" aria-current={view==='trade-challenge'?'page':undefined} data-testid="terminal-challenge-centre" className="mb-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-amber-300/55 bg-gradient-to-r from-amber-300/15 via-yellow-400/10 to-amber-300/15 px-4 py-3 text-sm font-extrabold tracking-wide text-amber-200 shadow-[0_0_18px_rgba(245,190,65,.12)] transition-colors hover:border-amber-200 hover:bg-amber-300/20">
+      <span aria-hidden="true">🏆</span><span>CHALLENGE CENTRE</span><span className="rounded-full border border-amber-200/40 bg-amber-200/10 px-2 py-0.5 text-[10px] font-black">11 CHALLENGES</span>
+     </button>
      <div className="workspace-nav-divider flex flex-col gap-3 border-t border-line/10 pt-3 lg:flex-row lg:items-center lg:justify-between">
       <ViewNav view={view} isAdmin={isAdmin} onChange={setView}/>
       <IndependentAssetSelector assets={assets} selected={selectedSymbols} onChange={updateSelected} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/>
