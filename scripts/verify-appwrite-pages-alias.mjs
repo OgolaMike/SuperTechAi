@@ -8,16 +8,16 @@ async function readShell(base) {
   const html = await response.text();
   const scripts = [...html.matchAll(/<script[^>]+src=["']([^"']+\.js)["']/g)].map((match) => match[1]);
   if (!scripts.length) throw new Error(`No JavaScript entry bundle found at ${base}`);
-  return { html, scripts };
+  return scripts;
 }
 
-const [published, alias] = await Promise.all([readShell(deploymentUrl), readShell(aliasUrl)]);
+const [publishedEntries, aliasEntries] = await Promise.all([readShell(deploymentUrl), readShell(aliasUrl)]);
 const normalize = (paths) => [...new Set(paths)].sort().join('\n');
-if (normalize(published.scripts) !== normalize(alias.scripts)) {
+if (normalize(publishedEntries) !== normalize(aliasEntries)) {
   throw new Error([
-    'Appwrite production alias is not serving the exact bundle uploaded by this workflow.',
-    `Published bundles: ${published.scripts.join(', ')}`,
-    `Alias bundles: ${alias.scripts.join(', ')}`,
+    'Appwrite production alias is not serving the exact entry bundle uploaded by this workflow.',
+    `Published bundles: ${publishedEntries.join(', ')}`,
+    `Alias bundles: ${aliasEntries.join(', ')}`,
   ].join('\n'));
 }
 
@@ -28,21 +28,32 @@ const requiredMarkers = [
   'higher-timeframe-context-candle',
   'data-context-candle',
 ];
-for (const assetPath of published.scripts) {
+const visited = new Set();
+let combinedCode = '';
+async function verifyBundleTree(path) {
+  const normalizedPath = new URL(path, deploymentUrl).pathname;
+  if (visited.has(normalizedPath)) return;
+  visited.add(normalizedPath);
   const [publishedResponse, aliasResponse] = await Promise.all([
-    fetch(new URL(assetPath, deploymentUrl), { cache: 'no-store' }),
-    fetch(new URL(assetPath, aliasUrl), { cache: 'no-store' }),
+    fetch(new URL(normalizedPath, deploymentUrl), { cache: 'no-store' }),
+    fetch(new URL(normalizedPath, aliasUrl), { cache: 'no-store' }),
   ]);
   if (!publishedResponse.ok || !aliasResponse.ok) {
-    throw new Error(`Could not retrieve the published/alias bundle ${assetPath}`);
+    throw new Error(`Could not retrieve the published/alias bundle ${normalizedPath}`);
   }
   const [publishedCode, aliasCode] = await Promise.all([publishedResponse.text(), aliasResponse.text()]);
-  if (publishedCode !== aliasCode) throw new Error(`Production alias bundle differs from deployment: ${assetPath}`);
-  for (const marker of requiredMarkers) {
-    if (!publishedCode.includes(marker)) {
-      throw new Error(`Published JavaScript bundle is missing required feature marker: ${marker}`);
-    }
+  if (publishedCode !== aliasCode) throw new Error(`Production alias bundle differs from deployment: ${normalizedPath}`);
+  combinedCode += '\n' + publishedCode;
+  const imports = [...publishedCode.matchAll(/(?:from\\s*|import\\s*\\()(["'])([^"']+\\.js)\\1/g)].map((match) => match[2]);
+  for (const imported of imports) {
+    if (imported.startsWith('http:') || imported.startsWith('https:')) continue;
+    await verifyBundleTree(new URL(imported, new URL(normalizedPath, deploymentUrl)).pathname);
   }
 }
-console.log('PASS: main.supertechai.pages.dev serves the exact JavaScript bundle uploaded by this Appwrite deployment.');
-console.log('PASS: deployed bundle contains the Challenge Centre and live context-candle runtime markers.');
+
+for (const entry of publishedEntries) await verifyBundleTree(entry);
+for (const marker of requiredMarkers) {
+  if (!combinedCode.includes(marker)) throw new Error(`Published JavaScript bundle tree is missing feature marker: ${marker}`);
+}
+console.log('PASS: main.supertechai.pages.dev serves the exact JavaScript bundle tree uploaded by this Appwrite deployment.');
+console.log('PASS: deployed bundle contains Challenge Centre and live context-candle runtime markers.');
