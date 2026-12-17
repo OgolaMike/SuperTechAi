@@ -15,6 +15,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { Toasts } from '@/components/Toasts';
 import { DashboardView } from '@/components/DashboardView';
 import { TradeChallengePanel } from '@/components/TradeChallengePanel';
+import { BubbleHistory } from '@/components/BubbleHistory';
 import { AnalysisPanel } from '@/components/AnalysisPanel';
 import { NewsIntelligence } from '@/components/NewsIntelligence';
 import { DerivMarket } from '@/components/DerivMarket';
@@ -144,6 +145,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {view==='exchange-markets'&&<ExchangeMarkets aiModel={aiModel} onNavigate={setView}/>}
       {view==='deriv-market'&&<DerivMarket assets={assets.filter(a=>a.exchange==='DERIV')} states={Object.fromEntries(Object.entries(states).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} prices={Object.fromEntries(Object.entries(prices).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} selectedSymbols={selectedSymbols} onMonitorAsset={monitorAsset} aiModel={aiModel}/>}
       {['ctrader','connections','mt5','binance','okx'].includes(view)&&<IndependentBrokerConnections/>}
+      {view==='bubble-history'&&<BubbleHistory onOpenDashboard={(symbol)=>monitorAsset(symbol)}/>}
       {view==='records'&&<section className="mt-8 rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h2 className="text-lg font-semibold">Signal history</h2><p className="mt-2 text-sm text-ink-2">Confirmed signal records saved on this device: {views.length} live signal readings.</p>{views.slice(0,30).map(item=><div key={item.key} className="flex flex-wrap justify-between gap-2 border-t border-line/10 py-3 text-xs"><span>{item.assetName} · {item.timeframe} · {item.signal.direction}</span><span>{formatLocalDateTime(item.signal.signalEpoch*1000)}</span></div>)}</section>}
       {view==='alerts'&&<IndependentAlertSettings userId={userId} assets={assets} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/>}
       {view==='admin'&&isAdmin&&<AppwriteMembershipAdmin/>}
