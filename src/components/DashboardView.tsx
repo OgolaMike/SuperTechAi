@@ -175,7 +175,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 M1: 'H4', M5: 'H4', M15: 'H4', M30: 'H4',
                 H1: 'H4', H2: 'H4', H3: 'H4',
                 H4: 'W1', H6: 'D1', H8: 'D1', H12: 'D1',
-                D1: 'W1', W1: '1M', '1M': '3M', '3M': undefined,
+                D1: 'W1', W1: '1M', '1M': '3M', '3M': '6M',
                 '6M': '12M', '12M': undefined,
               };
               const higherLabel = contextByTimeframe[selectedTimeframe];
@@ -263,6 +263,10 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 ?? weeklyCandidates.sort((a, b) => b.granularity - a.granularity)[0];
               const weeklySource = weeklySourceState?.candles ?? [];
               const weeklyGranularity = weeklySourceState?.granularity ?? selectedGranularity;
+              // Calendar candles must be aggregated from the actual daily feed.
+              // Treating a weekly/monthly source as daily corrupts OHLC boundaries.
+              const dailySource = availableSources.find((item) => item.granularity === 86400);
+              const calendarSource = dailySource?.candles ?? [];
               const higherHistory = higherLabel === 'H4'
                 ? [...h4ByEpoch.values()].sort((a, b) => a.epoch - b.epoch)
                 : higherLabel === 'D1'
@@ -271,12 +275,8 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   ? (weeklyGranularity === 86400
                     ? buildWeeklyDisplayCandles(weeklySource)
                     : aggregateCandlesToPeriod(weeklySource, weeklyGranularity, 604800, 3 * 86400))
-                : higherLabel === '1M' && weeklySource.length
-                  ? aggregateCalendarPeriods(weeklySource, weeklyGranularity, 1)
-                : higherLabel === '3M' && weeklySource.length
-                  ? aggregateCalendarPeriods(weeklySource, weeklyGranularity, 3)
-                : higherLabel === '12M' && weeklySource.length
-                  ? aggregateCalendarPeriods(weeklySource, weeklyGranularity, 12)
+                : (higherLabel === '1M' || higherLabel === '3M' || higherLabel === '6M' || higherLabel === '12M') && calendarSource.length
+                  ? aggregateCalendarPeriods(calendarSource, 86400, higherLabel === '1M' ? 1 : higherLabel === '3M' ? 3 : higherLabel === '6M' ? 6 : 12)
                 : [];
               // Only display the OHLC candle for the currently forming H4/W1 bucket.
               // Old cached history must never be relabelled as a live candle.
@@ -287,8 +287,8 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   ? Math.floor(nowEpoch / 86400) * 86400
                 : higherLabel === 'W1'
                   ? Math.floor((nowEpoch + 3 * 86400) / 604800) * 604800 - 3 * 86400
-                : higherLabel === '1M' || higherLabel === '3M' || higherLabel === '12M'
-                  ? calendarBucketEpoch(nowEpoch, higherLabel === '1M' ? 1 : higherLabel === '3M' ? 3 : 12)
+                : higherLabel === '1M' || higherLabel === '3M' || higherLabel === '6M' || higherLabel === '12M'
+                  ? calendarBucketEpoch(nowEpoch, higherLabel === '1M' ? 1 : higherLabel === '3M' ? 3 : higherLabel === '6M' ? 6 : 12)
                   : undefined;
               const latestHigher = currentHigherBucketEpoch == null
                 ? undefined
@@ -323,7 +323,7 @@ function calendarBucketEpoch(epoch: number, months: number): number {
 }
 
 function aggregateCalendarPeriods(candles: Candle[], sourceGranularity: number, months: number): Candle[] {
-  if (!candles.length || sourceGranularity !== 86400) return [];
+  if (!candles.length || sourceGranularity !== 86400 || ![1, 3, 6, 12].includes(months)) return [];
   const groups = new Map<number, Candle[]>();
   for (const candle of candles) {
     const epoch = calendarBucketEpoch(candle.epoch, months);
