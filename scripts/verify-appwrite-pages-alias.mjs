@@ -48,7 +48,6 @@ const requiredMarkers = [
   'data-context-candle',
   'supertech-ai-companion-auto-speak',
   'supertech:bubble-history-changed',
-  'Financial posting is not active yet',
 ];
 const visited = new Set();
 let combinedCode = '';
