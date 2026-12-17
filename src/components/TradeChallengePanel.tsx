@@ -379,9 +379,9 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up transition-all" style={{ width: String(activePercent) + '%' }} /></div>
             {activeId === 'compounding' && (
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Completed target figures</p><p className="mt-1 text-lg font-bold text-up tabular-nums">{activeCompleted.length + ' / 11'}</p></div>
-                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">All listed targets total</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{'Volatility 25 Index'}</p></div>
-                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Trade steps remaining</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{'5.00 points'}</p></div>
+                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Completed steps</p><p className="mt-1 text-lg font-bold text-up tabular-nums">{activeCompleted.length + ' / 11'}</p></div>
+                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Asset</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{'Volatility 25 Index'}</p></div>
+                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Profit target (price change)</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{'5 points'}</p></div>
               </div>
             )}
             <div className="mt-4 space-y-2">
