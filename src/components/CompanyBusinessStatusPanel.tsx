@@ -16,7 +16,7 @@ export function CompanyBusinessStatusPanel() {
       </div>
       <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[.04] p-4 sm:p-5">
         <p className="text-sm font-semibold text-ink">Financial posting is not active yet</p>
-        <p className="mt-2 text-sm leading-6 text-ink-2">The Appwrite ledger and on-chain USDT verification must be provisioned and tested before deposits, commissions or withdrawals can be processed. This screen does not invent balances or treat payment screenshots as proof.</p>
+        <p className="mt-2 text-sm leading-6 text-ink-2">The private Appwrite ledger, payment-order, audit and commission tables are provisioned. On-chain USDT TRC20 verification still needs a live provider check; commission posting and withdrawals remain disabled until the server-side allocation, qualification and payout controls are implemented and tested. Payment screenshots are not proof of payment.</p>
       </div>
       <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4 sm:p-5">
         <h3 className="font-semibold text-ink">Agreed membership allocation</h3>
