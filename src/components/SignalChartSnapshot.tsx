@@ -23,12 +23,12 @@ type Props = {
   livePrice?: number;
   targetHitEpochs?: { tp1?: number | null; tp2?: number | null; tp3?: number | null };
   higherTimeframeCandle?: Candle;
-  higherTimeframeLabel?: 'H4' | 'W1';
+  higherTimeframeLabel?: string;
 };
 
 const WIDTH = 1440;
 const HEIGHT = 620;
-const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
+const PAD = { top: 30, right: 330, bottom: 48, left: 24 };
 const SMA_PERIOD = 20;
 const VISIBLE_CANDLES = 60;
 const MIN_ZOOM = 1;
@@ -294,9 +294,15 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : (data[data.length - 1]?.close ?? candles[candles.length - 1]?.close ?? 0);
   const resolvedHigherTimeframeLabel = higherTimeframeLabel
-    ?? (granularity < 14400 ? 'H4' : granularity === 14400 || granularity === 86400 ? 'W1' : undefined);
+    ?? (granularity < 14400 ? 'H4'
+      : [14400, 21600, 28800, 43200].includes(granularity) ? 'D1'
+        : granularity === 86400 ? 'W1'
+          : granularity === 604800 ? '1M'
+            : granularity === 2678400 ? '3M'
+              : granularity === 15897600 ? '12M' : undefined);
   const contextGranularity = resolvedHigherTimeframeLabel === 'H4' ? 14400
-    : resolvedHigherTimeframeLabel === 'W1' ? 604800 : undefined;
+    : resolvedHigherTimeframeLabel === 'D1' ? 86400
+      : resolvedHigherTimeframeLabel === 'W1' ? 604800 : undefined;
   const derivedContextCandle = contextGranularity
     ? buildChartContextCandle(candles, granularity, contextGranularity, chartLivePrice)
     : undefined;
@@ -323,8 +329,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       : derivedContextCandle;
   // Countdown follows the actual context candle boundary (H4 or Monday-based UTC week),
   // not the selected chart interval. clockEpoch refreshes it once per second.
-  const contextCloseEpoch = resolvedHigherTimeframeCandle && contextGranularity
-    ? resolvedHigherTimeframeCandle.epoch + contextGranularity
+  const contextCloseEpoch = resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel
+    ? ['1M', '3M', '6M', '12M'].includes(resolvedHigherTimeframeLabel)
+      ? (() => {
+          const months = Number.parseInt(resolvedHigherTimeframeLabel, 10);
+          const date = new Date(resolvedHigherTimeframeCandle.epoch * 1000);
+          return Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1) / 1000);
+        })()
+      : contextGranularity ? resolvedHigherTimeframeCandle.epoch + contextGranularity : undefined
     : undefined;
   const contextSecondsRemaining = contextCloseEpoch == null
     ? undefined
@@ -590,17 +602,17 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           </g>}
           {Number.isFinite(chartLivePrice) && chartLivePrice > 0 && <g data-testid="live-price-line" aria-label={`Live price ${chartLivePrice.toFixed(digits)}`}>
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(chartLivePrice)} y2={y(chartLivePrice)} stroke="#67e8f9" strokeWidth="2.2" strokeOpacity=".96" />
-            <rect x={svgWidth - PAD.right + 4} y={y(chartLivePrice) - 11} width={PAD.right - 8} height="22" rx="5" fill="#083344" stroke="#67e8f9" strokeOpacity=".9" />
-            <text x={svgWidth - PAD.right + 8} y={y(chartLivePrice) + 4} fill="#cffafe" fontSize="11" fontWeight="800">{chartLivePrice.toFixed(digits)}</text>
+            <rect x={svgWidth - PAD.right + 72} y={y(chartLivePrice) - 11} width="100" height="22" rx="5" fill="#083344" stroke="#67e8f9" strokeOpacity=".9" />
+            <text x={svgWidth - PAD.right + 76} y={y(chartLivePrice) + 4} fill="#cffafe" fontSize="11" fontWeight="800">{chartLivePrice.toFixed(digits)}</text>
           </g>}
           {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && contextCountdown && <g
             data-testid="context-candle-countdown"
             data-context-timeframe={resolvedHigherTimeframeLabel}
             aria-label={`${resolvedHigherTimeframeLabel} candle closes in ${contextCountdown}`}>
             <rect
-              x={svgWidth - PAD.right + 4}
+              x={svgWidth - PAD.right + 178}
               y={Math.max(PAD.top + 2, Math.min(HEIGHT - PAD.bottom - 22, y(chartLivePrice) + 14))}
-              width={PAD.right - 8}
+              width="148"
               height="18"
               rx="5"
               fill="#111d2e"
@@ -608,7 +620,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               strokeOpacity=".78"
             />
             <text
-              x={svgWidth - PAD.right + PAD.right / 2}
+              x={svgWidth - PAD.right + 252}
               y={Math.max(PAD.top + 14, Math.min(HEIGHT - PAD.bottom - 10, y(chartLivePrice) + 27))}
               fill="#ffe7a0"
               fontSize="9"
