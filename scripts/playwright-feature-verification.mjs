@@ -65,22 +65,7 @@ async function verifyViewport(name, viewport, challengeSelector) {
       ['D1', 'W1'], ['W1', '1M'], ['1M', '3M'], ['3M', '6M'], ['6M', '12M'],
     ];
     for (const [timeframe, expectedContext] of contextCases) {
-      await timeframeButtons.filter({ hasText: new RegExp('^' + timeframe + '
-  } finally {
-    await page.close();
-  }
-}
-
-try {
-  await waitForServer();
-  browser = await chromium.launch({ headless: true });
-  await verifyViewport('desktop', { width: 1440, height: 1000 }, 'desktop-challenge-centre');
-  await verifyViewport('mobile', { width: 390, height: 844 }, 'mobile-challenge-centre');
-} finally {
-  if (browser) await browser.close();
-  server.kill('SIGTERM');
-}
-) }).click({ force: true });
+      await timeframeButtons.filter({ hasText: new RegExp('^' + timeframe + String.fromCharCode(36)) }).click({ force: true });
       await page.waitForFunction((expected) => {
         const statusNode = document.querySelector('[data-testid="higher-timeframe-candle-status"]');
         const candleNode = document.querySelector('[data-testid="higher-timeframe-context-candle"]');
@@ -90,13 +75,13 @@ try {
       assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), expectedContext, name + ': ' + timeframe + ' status context');
       assert.equal(await page.getByTestId('higher-timeframe-context-candle').getAttribute('data-context-timeframe'), expectedContext, name + ': ' + timeframe + ' drawn context candle');
     }
-    await timeframeButtons.filter({ hasText: /^12M$/ }).click({ force: true });
+    await timeframeButtons.filter({ hasText: /^12M/ }).click({ force: true });
     await page.waitForFunction(() => !document.querySelector('[data-testid="higher-timeframe-candle-status"]')
       && !document.querySelector('[data-testid="higher-timeframe-context-candle"]'));
     assert.equal(await page.getByTestId('higher-timeframe-candle-status').count(), 0, name + ': 12M is the terminal timeframe and must have no extra candle');
 
     assert.deepEqual(errors, [], name + ': browser runtime errors');
-    console.log('PASS ' + name + ': 11 challenge cards; every mapped timeframe context candle is drawn, including H8→D1 and 12M has none.');
+    console.log('PASS ' + name + ': 11 challenge cards; all mapped context candles are drawn, including H8 to D1, and 12M has none.');
   } finally {
     await page.close();
   }
