@@ -167,102 +167,75 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
               </div>}
             </div>
             {(() => {
-              const higherLabel = selectedTimeframe === 'H4' || selectedTimeframe === 'D1'
-                ? 'W1'
-                : selectedDefinition.granularity < 14400 ? 'H4' : null;
-              const higherState = higherLabel === 'H4' ? assetStates[14400] : higherLabel === 'W1' ? assetStates[86400] : undefined;
-              const higherSource = higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? [];
-              const hourlyState = higherLabel === 'H4' ? assetStates[3600] : undefined;
-              const hourlySource = hourlyState?.chartCandles?.length ? hourlyState.chartCandles : hourlyState?.candles ?? [];
-              // Prefer the native H1 feed for H4, but never let a missing H1 history
-              // suppress the context candle: aggregate the selected chart's own feed.
-              const selectedSource = selectedState.chartCandles?.length ? selectedState.chartCandles : selectedState.candles;
               const selectedGranularity = selectedDefinition.granularity;
-              // Find the nearest finer timeframe that actually has candles. The
-              // selected interval is often ultra-fast and can be empty while a
-              // different subscribed interval is already receiving live data.
+              const higherLabel = selectedGranularity < 14400 ? 'H4'
+                : [14400, 21600, 28800, 43200].includes(selectedGranularity) ? 'D1'
+                  : selectedGranularity === 86400 ? 'W1'
+                    : selectedGranularity === 604800 ? '1M'
+                      : selectedGranularity === 2678400 ? '3M'
+                        : selectedGranularity === 15897600 ? '12M' : null;
+              // Use the next higher native feed where possible. Quarterly and annual
+              // context candles are assembled from the next lower calendar timeframe.
+              const sourceGranularity = higherLabel === 'W1' ? 86400
+                : higherLabel === '3M' ? 2678400
+                  : higherLabel === '12M' ? 15897600
+                    : higherLabel === '1M' ? 2678400
+                      : higherLabel === 'D1' ? 86400
+                        : higherLabel === 'H4' ? 14400 : 0;
+              const higherState = sourceGranularity ? assetStates[sourceGranularity] : undefined;
+              const higherSource = higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? [];
+              const selectedSource = selectedState.chartCandles?.length ? selectedState.chartCandles : selectedState.candles;
               const availableSources = Object.entries(assetStates)
-                .map(([rawGranularity, state]) => {
-                  const granularity = Number(rawGranularity);
-                  const candles = state.chartCandles?.length ? state.chartCandles : state.candles;
-                  return { granularity, candles };
-                })
+                .map(([rawGranularity, state]) => ({
+                  granularity: Number(rawGranularity),
+                  candles: state.chartCandles?.length ? state.chartCandles : state.candles,
+                }))
                 .filter((item) => item.candles.length > 0);
-              const currentH4BucketEpoch = Math.floor(Math.floor(Date.now() / 1000) / 14400) * 14400;
-              const currentH4Candidates = availableSources
-                .filter((item) => item.granularity < 14400
-                  && 14400 % item.granularity === 0
-                  && item.candles.some((candle) => Math.floor(candle.epoch / 14400) * 14400 === currentH4BucketEpoch))
-                .sort((a, b) => {
-                  const latestA = a.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
-                  const latestB = b.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
-                  return latestB - latestA || b.granularity - a.granularity;
-                });
-              // A non-empty but stale H1 cache must not block a finer feed that
-              // already contains this forming H4 period. Prefer the freshest
-              // source that actually has a candle in the current H4 bucket.
-              const h4FallbackSource = currentH4Candidates[0]
-                ?? availableSources
-                  .filter((item) => item.granularity < 14400 && 14400 % item.granularity === 0)
+              const nowEpoch = Math.floor(Date.now() / 1000);
+              let higherHistory: Candle[] = higherSource;
+              if (higherLabel === 'H4') {
+                const currentBucket = Math.floor(nowEpoch / 14400) * 14400;
+                const candidates = availableSources
+                  .filter((item) => item.granularity < 14400 && 14400 % item.granularity === 0
+                    && item.candles.some((candle) => Math.floor(candle.epoch / 14400) * 14400 === currentBucket))
                   .sort((a, b) => {
                     const latestA = a.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
                     const latestB = b.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
                     return latestB - latestA || b.granularity - a.granularity;
-                  })[0];
-              const fallbackH4Source = h4FallbackSource
-                ?? (hourlySource.length ? { candles: hourlySource, granularity: 3600 } : undefined);
-              const derivedH4History = higherLabel === 'H4' && fallbackH4Source
-                ? aggregateCandlesToPeriod(fallbackH4Source.candles, fallbackH4Source.granularity, 14400)
-                : [];
-              // Build the forming H4 bucket from the freshest available finer feed,
-              // not only the selected timeframe. This keeps the context candle
-              // alive when the selected feed has not populated yet.
-              const derivedH4Live = higherLabel === 'H4' && fallbackH4Source
-                ? buildLiveAggregatedCandle(fallbackH4Source.candles, fallbackH4Source.granularity, 14400)
-                : [];
-              const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
-              [...derivedH4History, ...derivedH4Live].forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
-              // Prefer the daily feed only when it contains data for the current
-              // Monday-based UTC week. A non-empty but stale daily history must
-              // not hide a finer feed that is already receiving this week's prices.
-              const currentWeekBucketEpoch = Math.floor((Math.floor(Date.now() / 1000) + 3 * 86400) / 604800) * 604800 - 3 * 86400;
-              const hasCurrentWeek = (candles: Candle[], granularity: number) => {
-                if (!candles.length || granularity <= 0 || granularity >= 604800 || 604800 % granularity !== 0) return false;
-                return candles.some((candle) => Math.floor((candle.epoch + 3 * 86400) / 604800) * 604800 - 3 * 86400 === currentWeekBucketEpoch);
-              };
-              const weeklyCandidates = [
-                ...(higherSource.length ? [{ candles: higherSource, granularity: 86400 }] : []),
-                ...availableSources
-                  .filter((item) => item.granularity < 604800 && 604800 % item.granularity === 0)
-                  .map((item) => ({ candles: item.candles, granularity: item.granularity })),
-                ...(selectedSource.length ? [{ candles: selectedSource, granularity: selectedGranularity }] : []),
-              ];
-              const currentWeekCandidates = weeklyCandidates
-                .filter((item) => hasCurrentWeek(item.candles, item.granularity))
-                .sort((a, b) => {
-                  const latestA = a.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
-                  const latestB = b.candles.reduce((latest, candle) => Math.max(latest, candle.epoch), 0);
-                  return latestB - latestA || b.granularity - a.granularity;
-                });
-              const weeklySourceState = currentWeekCandidates[0]
-                ?? weeklyCandidates.sort((a, b) => b.granularity - a.granularity)[0];
-              const weeklySource = weeklySourceState?.candles ?? [];
-              const weeklyGranularity = weeklySourceState?.granularity ?? selectedGranularity;
-              const higherHistory = higherLabel === 'H4'
-                ? [...h4ByEpoch.values()].sort((a, b) => a.epoch - b.epoch)
-                : higherLabel === 'W1' && weeklySource.length
-                  ? (weeklyGranularity === 86400
-                    ? buildWeeklyDisplayCandles(weeklySource)
-                    : aggregateCandlesToPeriod(weeklySource, weeklyGranularity, 604800, 3 * 86400))
-                  : [];
-              // Only display the OHLC candle for the currently forming H4/W1 bucket.
-              // Old cached history must never be relabelled as a live candle.
-              const nowEpoch = Math.floor(Date.now() / 1000);
-              const currentHigherBucketEpoch = higherLabel === 'H4'
-                ? Math.floor(nowEpoch / 14400) * 14400
-                : higherLabel === 'W1'
-                  ? Math.floor((nowEpoch + 3 * 86400) / 604800) * 604800 - 3 * 86400
-                  : undefined;
+                  });
+                const fallback = candidates[0] ?? availableSources
+                  .filter((item) => item.granularity < 14400 && 14400 % item.granularity === 0)
+                  .sort((a, b) => b.granularity - a.granularity)[0];
+                const derived = fallback ? aggregateCandlesToPeriod(fallback.candles, fallback.granularity, 14400) : [];
+                const live = fallback ? buildLiveAggregatedCandle(fallback.candles, fallback.granularity, 14400) : [];
+                const byEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
+                [...derived, ...live].forEach((candle) => byEpoch.set(candle.epoch, candle));
+                higherHistory = [...byEpoch.values()].sort((a, b) => a.epoch - b.epoch);
+              } else if (higherLabel === 'W1') {
+                const weekStart = Math.floor((nowEpoch + 3 * 86400) / 604800) * 604800 - 3 * 86400;
+                const weeklyCandidates = [
+                  ...(higherSource.length ? [{ candles: higherSource, granularity: 86400 }] : []),
+                  ...availableSources.filter((item) => item.granularity < 604800 && 604800 % item.granularity === 0),
+                  ...(selectedSource.length ? [{ candles: selectedSource, granularity: selectedGranularity }] : []),
+                ];
+                const currentCandidates = weeklyCandidates.filter((item) =>
+                  item.candles.some((candle) => Math.floor((candle.epoch + 3 * 86400) / 604800) * 604800 - 3 * 86400 === weekStart))
+                  .sort((a, b) => b.granularity - a.granularity);
+                const weeklySource = currentCandidates[0] ?? weeklyCandidates.sort((a, b) => b.granularity - a.granularity)[0];
+                if (weeklySource?.candles.length) higherHistory = weeklySource.granularity === 86400
+                  ? buildWeeklyDisplayCandles(weeklySource.candles)
+                  : aggregateCandlesToPeriod(weeklySource.candles, weeklySource.granularity, 604800, 3 * 86400);
+              } else if (higherLabel === '3M') {
+                higherHistory = aggregateCalendarMonthCandles(higherSource, 1, 3);
+              } else if (higherLabel === '12M') {
+                higherHistory = aggregateCalendarMonthCandles(higherSource, 6, 12);
+              }
+              const currentHigherBucketEpoch = higherLabel === 'H4' ? Math.floor(nowEpoch / 14400) * 14400
+                : higherLabel === 'D1' ? Math.floor(nowEpoch / 86400) * 86400
+                  : higherLabel === 'W1' ? Math.floor((nowEpoch + 3 * 86400) / 604800) * 604800 - 3 * 86400
+                    : higherLabel === '1M' ? calendarPeriodStartEpoch(nowEpoch, 1)
+                      : higherLabel === '3M' ? calendarPeriodStartEpoch(nowEpoch, 3)
+                        : higherLabel === '12M' ? calendarPeriodStartEpoch(nowEpoch, 12) : undefined;
               const latestHigher = currentHigherBucketEpoch == null
                 ? undefined
                 : higherHistory.find((candle) => candle.epoch === currentHigherBucketEpoch);
@@ -287,6 +260,35 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
 }
 
 
+
+function calendarPeriodStartEpoch(epoch: number, months: number): number {
+  const date = new Date(epoch * 1000);
+  const monthIndex = date.getUTCFullYear() * 12 + date.getUTCMonth();
+  const bucketMonth = Math.floor(monthIndex / months) * months;
+  return Math.floor(Date.UTC(Math.floor(bucketMonth / 12), bucketMonth % 12, 1) / 1000);
+}
+
+function aggregateCalendarMonthCandles(candles: Candle[], sourceMonths: number, targetMonths: number): Candle[] {
+  if (!candles.length || sourceMonths <= 0 || targetMonths <= sourceMonths || targetMonths % sourceMonths !== 0) return [];
+  const buckets = new Map<number, Candle[]>();
+  for (const candle of candles) {
+    const epoch = calendarPeriodStartEpoch(candle.epoch, targetMonths);
+    const bucket = buckets.get(epoch) ?? [];
+    bucket.push(candle);
+    buckets.set(epoch, bucket);
+  }
+  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([epoch, items]) => {
+    const ordered = [...items].sort((a, b) => a.epoch - b.epoch);
+    return {
+      epoch,
+      open: ordered[0].open,
+      high: Math.max(...ordered.map((item) => item.high)),
+      low: Math.min(...ordered.map((item) => item.low)),
+      close: ordered[ordered.length - 1].close,
+      symbol: ordered[0].symbol,
+    };
+  });
+}
 
 function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, targetGranularity: number, epochOffset = 0): Candle[] {
   if (!Number.isInteger(sourceGranularity) || sourceGranularity <= 0 || targetGranularity <= sourceGranularity || targetGranularity % sourceGranularity !== 0) return [];
