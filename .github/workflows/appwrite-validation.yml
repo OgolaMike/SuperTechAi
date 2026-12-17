@@ -47,6 +47,8 @@ jobs:
           NODE
       - name: Type-check application
         run: npm run typecheck
+      - name: Lint application and release scripts
+        run: npm run lint
       - name: Verify independent Appwrite boundary
         run: npm run check:independent
       - name: Verify independent Worker configuration
