@@ -49,8 +49,11 @@ function buildChartContextCandle(source: Candle[], sourceGranularity: number, ta
   const weekOffset = targetGranularity === 604800 ? 3 * 86400 : 0;
   const calendarMonths = targetGranularity === 2678400 ? 1
     : targetGranularity === 7948800 ? 3
-    : targetGranularity === 15811200 ? 6
+    : targetGranularity === 15897600 ? 6
     : targetGranularity === 31622400 ? 12 : undefined;
+  // Calendar periods must be aggregated from daily candles; weekly/monthly
+  // candles can straddle calendar boundaries and distort OHLC values.
+  if (calendarMonths && sourceGranularity !== 86400) return undefined;
   const ordered = [...source].sort((a, b) => a.epoch - b.epoch);
   const currentEpoch = Math.floor(Date.now() / 1000);
   const currentBucket = calendarMonths
@@ -317,7 +320,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     : resolvedHigherTimeframeLabel === 'W1' ? 604800
     : resolvedHigherTimeframeLabel === '1M' ? 2678400
     : resolvedHigherTimeframeLabel === '3M' ? 7948800
-    : resolvedHigherTimeframeLabel === '6M' ? 15811200
+    : resolvedHigherTimeframeLabel === '6M' ? 15897600
     : resolvedHigherTimeframeLabel === '12M' ? 31622400 : undefined;
   const derivedContextCandle = contextGranularity
     ? buildChartContextCandle(candles, granularity, contextGranularity, chartLivePrice)
