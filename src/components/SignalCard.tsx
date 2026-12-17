@@ -18,7 +18,7 @@ type Props = {
   unifiedOnly?: boolean;
   showChart?: boolean;
   higherTimeframeCandle?: Candle;
-  higherTimeframeLabel?: 'H4' | 'W1';
+  higherTimeframeLabel?: string;
 };
 
 export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true, higherTimeframeCandle, higherTimeframeLabel }: Props) {
@@ -178,7 +178,7 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
   loading: boolean;
   livePrice?: number;
   higherTimeframeCandle?: Candle;
-  higherTimeframeLabel?: 'H4' | 'W1';
+  higherTimeframeLabel?: string;
 }) {
   if (candles.length < 2) {
     return (
