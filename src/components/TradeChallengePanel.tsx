@@ -417,9 +417,9 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
           className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === 'compounding' ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
           <div className="flex items-start justify-between gap-3">
             <div className="rounded-xl border border-accent/25 bg-accent/10 p-2.5 text-accent"><CircleDollarSign className="h-5 w-5" /></div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-accent">01 · Original</span>
+            <span className="flex min-w-14 flex-col items-center rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-accent"><span className="text-[10px] font-bold uppercase tracking-wider">Challenge</span><span className="text-2xl font-black leading-none tabular-nums">01</span></span>
           </div>
-          <h3 className="mt-3 font-bold text-ink">Compounding Challenge</h3>
+          <h3 className="mt-3 text-lg font-black leading-snug tracking-tight text-ink sm:text-xl">Compounding Challenge</h3>
           <p className="mt-1 text-xs leading-relaxed text-ink-2">A step-by-step tracking exercise for reviewing each planned trade and recording what actually happened. Volatility 25 Index · lot size 0.5–400 · fixed 5.00-point profit target. This is a practice specification, not a return guarantee.</p>
           <div className="mt-3 flex items-center justify-between text-xs text-ink-2">
             <span>{(progressByChallenge.compounding ?? []).length}/11 completed</span><span>{Math.round(((progressByChallenge.compounding ?? []).length / 11) * 100)}%</span>
@@ -435,9 +435,9 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
               className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === challenge.id ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
               <div className="flex items-start justify-between gap-3">
                 <div className="rounded-xl border border-line/15 bg-surface/[0.07] p-2.5 text-accent"><Icon className="h-5 w-5" /></div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-3">{challenge.number} · {challenge.level}</span>
+                <span className="flex min-w-14 flex-col items-center rounded-xl border border-accent/25 bg-accent/10 px-3 py-2 text-accent"><span className="text-[10px] font-bold uppercase tracking-wider">Challenge</span><span className="text-2xl font-black leading-none tabular-nums">{challenge.number}</span></span>
               </div>
-              <h3 className="mt-3 font-bold text-ink">{challenge.title}</h3>
+              <h3 className="mt-3 text-lg font-black leading-snug tracking-tight text-ink sm:text-xl">{challenge.title}</h3>
               <p className="mt-1 text-xs leading-relaxed text-ink-3">{challenge.subtitle}</p>
               <p className="mt-3 text-xs leading-relaxed text-ink-2 line-clamp-3">{challenge.mission}</p>
               <p className="mt-2 text-[11px] leading-relaxed text-ink-3 line-clamp-2"><span className="font-semibold text-accent">Mastery:</span> {challenge.mastery}</p>
