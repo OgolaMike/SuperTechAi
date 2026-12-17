@@ -137,12 +137,12 @@ export function AcademyAIHub({ isAdmin }: { isAdmin: boolean }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
-        <div className="space-y-2">
+        <div className="order-last space-y-2 lg:order-first">
           <div className="flex items-center justify-between"><p className="text-sm font-semibold text-ink">AI-generated lessons</p><button onClick={() => void load()} className="inline-flex items-center gap-1 text-xs text-accent"><RefreshCw className="h-3 w-3" />Refresh</button></div>
           {!lessons.length ? <div className="rounded-xl border border-dashed border-line/15 p-4 text-sm text-ink-3">{isAdmin ? 'Generate the first lesson above. Published AI lessons will appear here for members.' : 'AI lessons are being prepared by the Academy team.'}</div> : lessons.map((lesson) => <button key={lesson.id} onClick={() => setSelectedId(lesson.id)} className={'w-full rounded-xl border p-3 text-left ' + ((selected?.id === lesson.id) ? 'border-accent/40 bg-accent/[0.07]' : 'border-line/10 bg-canvas/30')}><p className="text-xs text-ink-3">{lesson.category} · {lesson.level}</p><p className="mt-1 text-sm font-semibold text-ink">{lesson.title}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-2">{lesson.content.summary}</p></button>)}
         </div>
 
-        <div className="space-y-3">
+        <div className="order-first space-y-3 lg:order-last">
           {selected ? <article className="rounded-2xl border border-line/10 bg-canvas/30 p-4">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent"><BookOpen className="h-4 w-4" /> AI lesson · {selected.duration_minutes} min</div>
             <h3 className="mt-2 text-lg font-bold text-ink">{selected.title}</h3>
