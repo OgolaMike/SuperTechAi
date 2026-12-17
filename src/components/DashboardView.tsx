@@ -167,10 +167,25 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
               </div>}
             </div>
             {(() => {
-              const higherLabel = selectedTimeframe === 'H4' || selectedTimeframe === 'D1'
-                ? 'W1'
-                : selectedDefinition.granularity < 14400 ? 'H4' : null;
-              const higherState = higherLabel === 'H4' ? assetStates[14400] : higherLabel === 'W1' ? assetStates[86400] : undefined;
+              // One context candle above every supported interval. H4 retains the
+              // weekly context; H6/H8/H12 use daily; calendar intervals use
+              // calendar-aligned monthly/quarterly aggregation.
+              const contextByTimeframe: Record<string, string | undefined> = {
+                S1: 'H4', S5: 'H4', S10: 'H4', S15: 'H4', S30: 'H4',
+                M1: 'H4', M5: 'H4', M15: 'H4', M30: 'H4',
+                H1: 'H4', H2: 'H4', H3: 'H4',
+                H4: 'W1', H6: 'D1', H8: 'D1', H12: 'D1',
+                D1: 'W1', W1: '1M', '1M': '3M', '3M': '6M',
+                '6M': '12M', '12M': undefined,
+              };
+              const higherLabel = contextByTimeframe[selectedTimeframe];
+              const higherState = higherLabel === 'H4' ? assetStates[14400]
+                : higherLabel === 'D1' ? assetStates[86400]
+                : higherLabel === 'W1' ? assetStates[86400]
+                : higherLabel === '1M' ? assetStates[2678400]
+                : higherLabel === '3M' ? assetStates[7948800]
+                : higherLabel === '12M' ? assetStates[31622400]
+                : undefined;
               const higherSource = higherState?.chartCandles?.length ? higherState.chartCandles : higherState?.candles ?? [];
               const hourlyState = higherLabel === 'H4' ? assetStates[3600] : undefined;
               const hourlySource = hourlyState?.chartCandles?.length ? hourlyState.chartCandles : hourlyState?.candles ?? [];
@@ -248,20 +263,32 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 ?? weeklyCandidates.sort((a, b) => b.granularity - a.granularity)[0];
               const weeklySource = weeklySourceState?.candles ?? [];
               const weeklyGranularity = weeklySourceState?.granularity ?? selectedGranularity;
+              // Calendar candles must be aggregated from the actual daily feed.
+              // Treating a weekly/monthly source as daily corrupts OHLC boundaries.
+              const dailySource = availableSources.find((item) => item.granularity === 86400);
+              const calendarSource = dailySource?.candles ?? [];
               const higherHistory = higherLabel === 'H4'
                 ? [...h4ByEpoch.values()].sort((a, b) => a.epoch - b.epoch)
+                : higherLabel === 'D1'
+                  ? (higherSource.length ? higherSource : selectedSource)
                 : higherLabel === 'W1' && weeklySource.length
                   ? (weeklyGranularity === 86400
                     ? buildWeeklyDisplayCandles(weeklySource)
                     : aggregateCandlesToPeriod(weeklySource, weeklyGranularity, 604800, 3 * 86400))
-                  : [];
+                : (higherLabel === '1M' || higherLabel === '3M' || higherLabel === '6M' || higherLabel === '12M') && calendarSource.length
+                  ? aggregateCalendarPeriods(calendarSource, 86400, higherLabel === '1M' ? 1 : higherLabel === '3M' ? 3 : higherLabel === '6M' ? 6 : 12)
+                : [];
               // Only display the OHLC candle for the currently forming H4/W1 bucket.
               // Old cached history must never be relabelled as a live candle.
               const nowEpoch = Math.floor(Date.now() / 1000);
               const currentHigherBucketEpoch = higherLabel === 'H4'
                 ? Math.floor(nowEpoch / 14400) * 14400
+                : higherLabel === 'D1'
+                  ? Math.floor(nowEpoch / 86400) * 86400
                 : higherLabel === 'W1'
                   ? Math.floor((nowEpoch + 3 * 86400) / 604800) * 604800 - 3 * 86400
+                : higherLabel === '1M' || higherLabel === '3M' || higherLabel === '6M' || higherLabel === '12M'
+                  ? calendarBucketEpoch(nowEpoch, higherLabel === '1M' ? 1 : higherLabel === '3M' ? 3 : higherLabel === '6M' ? 6 : 12)
                   : undefined;
               const latestHigher = currentHigherBucketEpoch == null
                 ? undefined
@@ -287,6 +314,32 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
 }
 
 
+
+function calendarBucketEpoch(epoch: number, months: number): number {
+  const date = new Date(epoch * 1000);
+  const monthIndex = date.getUTCFullYear() * 12 + date.getUTCMonth();
+  const bucketMonth = Math.floor(monthIndex / months) * months;
+  return Math.floor(Date.UTC(Math.floor(bucketMonth / 12), bucketMonth % 12, 1) / 1000);
+}
+
+function aggregateCalendarPeriods(candles: Candle[], sourceGranularity: number, months: number): Candle[] {
+  if (!candles.length || sourceGranularity !== 86400 || ![1, 3, 6, 12].includes(months)) return [];
+  const groups = new Map<number, Candle[]>();
+  for (const candle of candles) {
+    const epoch = calendarBucketEpoch(candle.epoch, months);
+    const group = groups.get(epoch) ?? [];
+    group.push(candle);
+    groups.set(epoch, group);
+  }
+  const currentEpoch = calendarBucketEpoch(Math.floor(Date.now() / 1000), months);
+  return [...groups.entries()].filter(([epoch]) => epoch === currentEpoch)
+    .map(([epoch, items]) => {
+      const ordered = [...items].sort((a, b) => a.epoch - b.epoch);
+      const latest = ordered[ordered.length - 1];
+      return { epoch, open: ordered[0].open, high: Math.max(...ordered.map((item) => item.high)),
+        low: Math.min(...ordered.map((item) => item.low)), close: latest.close, symbol: latest.symbol };
+    });
+}
 
 function aggregateCandlesToPeriod(candles: Candle[], sourceGranularity: number, targetGranularity: number, epochOffset = 0): Candle[] {
   if (!Number.isInteger(sourceGranularity) || sourceGranularity <= 0 || targetGranularity <= sourceGranularity || targetGranularity % sourceGranularity !== 0) return [];

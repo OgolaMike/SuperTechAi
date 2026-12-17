@@ -23,7 +23,7 @@ type Props = {
   livePrice?: number;
   targetHitEpochs?: { tp1?: number | null; tp2?: number | null; tp3?: number | null };
   higherTimeframeCandle?: Candle;
-  higherTimeframeLabel?: 'H4' | 'W1';
+  higherTimeframeLabel?: string;
 };
 
 const WIDTH = 1440;
@@ -37,14 +37,34 @@ const ZOOM_STEP = 0.5;
 // Keep a small projection area after the newest live candle, like TradingView.
 const RIGHT_CANDLE_SPACE = 5.5;
 
+function calendarBucketEpoch(epoch: number, months: number): number {
+  const date = new Date(epoch * 1000);
+  const monthIndex = date.getUTCFullYear() * 12 + date.getUTCMonth();
+  const bucketMonth = Math.floor(monthIndex / months) * months;
+  return Math.floor(Date.UTC(Math.floor(bucketMonth / 12), bucketMonth % 12, 1) / 1000);
+}
+
 function buildChartContextCandle(source: Candle[], sourceGranularity: number, targetGranularity: number, livePrice?: number): Candle | undefined {
   if (!source.length || sourceGranularity <= 0 || targetGranularity <= sourceGranularity) return undefined;
   const weekOffset = targetGranularity === 604800 ? 3 * 86400 : 0;
+  const calendarMonths = targetGranularity === 2678400 ? 1
+    : targetGranularity === 7948800 ? 3
+    : targetGranularity === 15897600 ? 6
+    : targetGranularity === 31622400 ? 12 : undefined;
+  // Calendar periods must be aggregated from daily candles; weekly/monthly
+  // candles can straddle calendar boundaries and distort OHLC values.
+  if (calendarMonths && sourceGranularity !== 86400) return undefined;
   const ordered = [...source].sort((a, b) => a.epoch - b.epoch);
-  const currentBucket = Math.floor((Math.floor(Date.now() / 1000) + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
+  const currentEpoch = Math.floor(Date.now() / 1000);
+  const currentBucket = calendarMonths
+    ? calendarBucketEpoch(currentEpoch, calendarMonths)
+    : Math.floor((currentEpoch + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
+  const bucketForEpoch = (epoch: number) => calendarMonths
+    ? calendarBucketEpoch(epoch, calendarMonths)
+    : Math.floor((epoch + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
   const grouped = new Map<number, Candle[]>();
   for (const candle of ordered) {
-    const bucketEpoch = Math.floor((candle.epoch + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
+    const bucketEpoch = bucketForEpoch(candle.epoch);
     const bucket = grouped.get(bucketEpoch) ?? [];
     bucket.push(candle);
     grouped.set(bucketEpoch, bucket);
@@ -294,9 +314,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : (data[data.length - 1]?.close ?? candles[candles.length - 1]?.close ?? 0);
   const resolvedHigherTimeframeLabel = higherTimeframeLabel
-    ?? (granularity < 14400 ? 'H4' : granularity === 14400 || granularity === 86400 ? 'W1' : undefined);
+    ?? (granularity < 14400 ? 'H4' : granularity === 14400 ? 'W1' : undefined);
   const contextGranularity = resolvedHigherTimeframeLabel === 'H4' ? 14400
-    : resolvedHigherTimeframeLabel === 'W1' ? 604800 : undefined;
+    : resolvedHigherTimeframeLabel === 'D1' ? 86400
+    : resolvedHigherTimeframeLabel === 'W1' ? 604800
+    : resolvedHigherTimeframeLabel === '1M' ? 2678400
+    : resolvedHigherTimeframeLabel === '3M' ? 7948800
+    : resolvedHigherTimeframeLabel === '6M' ? 15897600
+    : resolvedHigherTimeframeLabel === '12M' ? 31622400 : undefined;
   const derivedContextCandle = contextGranularity
     ? buildChartContextCandle(candles, granularity, contextGranularity, chartLivePrice)
     : undefined;
@@ -321,10 +346,19 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     : suppliedContextCandle
       ? applyLivePrice(suppliedContextCandle, chartLivePrice)
       : derivedContextCandle;
-  // Countdown follows the actual context candle boundary (H4 or Monday-based UTC week),
-  // not the selected chart interval. clockEpoch refreshes it once per second.
+  // Countdown follows the actual context boundary. Calendar intervals use UTC
+  // calendar arithmetic rather than an approximate fixed number of seconds.
+  const calendarContextMonths = resolvedHigherTimeframeLabel === '1M' ? 1
+    : resolvedHigherTimeframeLabel === '3M' ? 3
+    : resolvedHigherTimeframeLabel === '6M' ? 6
+    : resolvedHigherTimeframeLabel === '12M' ? 12 : undefined;
   const contextCloseEpoch = resolvedHigherTimeframeCandle && contextGranularity
-    ? resolvedHigherTimeframeCandle.epoch + contextGranularity
+    ? calendarContextMonths
+      ? (() => {
+          const start = new Date(resolvedHigherTimeframeCandle.epoch * 1000);
+          return Math.floor(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + calendarContextMonths, 1) / 1000);
+        })()
+      : resolvedHigherTimeframeCandle.epoch + contextGranularity
     : undefined;
   const contextSecondsRemaining = contextCloseEpoch == null
     ? undefined
