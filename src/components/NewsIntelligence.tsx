@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchNewsIntelligence } from '@/lib/independentApi';
 import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, ExternalLink, Globe2, Newspaper, RefreshCw, Search, Sparkles } from 'lucide-react';
 
@@ -125,24 +125,38 @@ export function NewsIntelligence() {
   const [calendarRange, setCalendarRange] = useState<'all' | 'today' | 'tomorrow' | 'week'>('week');
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
   const [clock, setClock] = useState(Date.now());
+  const requestSequence = useRef(0);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
   const load = useCallback(async (quiet = false) => {
+    const requestId = ++requestSequence.current;
     if (quiet) setRefreshing(true); else setLoading(true);
     setError('');
     try {
       const payload = await fetchNewsIntelligence<Feed>(category);
-      setFeed(payload);
+      // Ignore responses from older category selections or superseded refreshes.
+      if (requestId === requestSequence.current) setFeed(payload);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'News Intelligence could not load right now.');
-    } finally { setLoading(false); setRefreshing(false); }
+      if (requestId === requestSequence.current) {
+        setError(err instanceof Error ? err.message : 'News Intelligence could not load right now.');
+      }
+    } finally {
+      if (requestId === requestSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
   }, [category]);
   useEffect(() => {
     void load();
     const interval = window.setInterval(() => { void load(true); }, 5 * 60 * 1000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(interval);
+      // Prevent an in-flight request for an old category from updating this view.
+      requestSequence.current += 1;
+    };
   }, [load]);
   const visibleArticles = useMemo(() => {
     const term = search.trim().toLowerCase();
