@@ -19,19 +19,19 @@ type Challenge = {
   tasks: ChallengeTask[];
   mastery: string;
 };
-type CompoundingStep = { trade: number; amount: number; target: number };
+type CompoundingStep = { trade: number; lotSize: number };
 const COMPOUNDING_STEPS: CompoundingStep[] = [
-  { trade: 1, amount: 0.5, target: 2.5 },
-  { trade: 2, amount: 1, target: 5 },
-  { trade: 3, amount: 2, target: 10 },
-  { trade: 4, amount: 4, target: 20 },
-  { trade: 5, amount: 8, target: 40 },
-  { trade: 6, amount: 16, target: 80 },
-  { trade: 7, amount: 32, target: 160 },
-  { trade: 8, amount: 64, target: 320 },
-  { trade: 9, amount: 128, target: 640 },
-  { trade: 10, amount: 256, target: 1280 },
-  { trade: 11, amount: 400, target: 2000 },
+  { trade: 1, lotSize: 0.5 },
+  { trade: 2, lotSize: 1 },
+  { trade: 3, lotSize: 2 },
+  { trade: 4, lotSize: 4 },
+  { trade: 5, lotSize: 8 },
+  { trade: 6, lotSize: 16 },
+  { trade: 7, lotSize: 32 },
+  { trade: 8, lotSize: 64 },
+  { trade: 9, lotSize: 128 },
+  { trade: 10, lotSize: 256 },
+  { trade: 11, lotSize: 400 },
 ];
 const CHALLENGES: Challenge[] = [
   {
@@ -187,7 +187,6 @@ const CHALLENGES: Challenge[] = [
 
 ];
 const TOTAL_TASKS = COMPOUNDING_STEPS.length + CHALLENGES.reduce((sum, challenge) => sum + challenge.tasks.length, 0);
-const TOTAL_TARGET = COMPOUNDING_STEPS.reduce((sum, step) => sum + step.target, 0);
 function storageKey(memberId: string) {
   return 'supertech-challenge-centre-v1:' + memberId;
 }
@@ -263,7 +262,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
     return () => window.clearTimeout(timer);
   }, [key, cloudReady, progressByChallenge]);
   const challengeTasks = (id: string) => id === 'compounding'
-    ? COMPOUNDING_STEPS.map((step) => ({ id: 'trade-' + step.trade, label: 'Trade ' + String(step.trade).padStart(2, '0'), detail: 'Start amount $' + money(step.amount) + ' · listed ×5 target $' + money(step.target) }))
+    ? COMPOUNDING_STEPS.map((step) => ({ id: 'trade-' + step.trade, label: 'Trade ' + String(step.trade).padStart(2, '0'), detail: 'Volatility 25 Index · lot size ' + money(step.lotSize) + ' · profit target: 5.00 price points' }))
     : CHALLENGES.find((challenge) => challenge.id === id)?.tasks ?? [];
   const allIds = ['compounding', ...CHALLENGES.map((challenge) => challenge.id)];
   const totalCompleted = allIds.reduce((sum, id) => sum + (progressByChallenge[id]?.length ?? 0), 0);
@@ -271,9 +270,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
   const activeTasks = challengeTasks(activeId);
   const activeCompleted = progressByChallenge[activeId] ?? [];
   const activePercent = Math.round((activeCompleted.length / activeTasks.length) * 100);
-  const completedTarget = COMPOUNDING_STEPS.filter((step) => activeCompleted.includes('trade-' + step.trade))
-    .reduce((sum, step) => sum + step.target, 0);
-  const toggleTask = (challengeId: string, taskId: string) => {
+    const toggleTask = (challengeId: string, taskId: string) => {
     setProgressByChallenge((current) => {
       const existing = current[challengeId] ?? [];
       const next = existing.includes(taskId)
@@ -295,9 +292,9 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
     }
   };
   const challengeMeta = activeId === 'compounding' ? {
-    number: '01', title: 'Compounding Challenge', subtitle: 'Your original 11-trade checklist',
-    category: 'Personal challenge', level: 'Discipline first', mission: 'Follow the handwritten 11-step sequence as a personal tracking exercise. Tick a trade only after you have completed and reviewed it. The displayed targets are arithmetic from the original plan, not expected or guaranteed returns.',
-    learn: ['Track each step without skipping the review.', 'Keep a separate record of actual outcome and actual risk.', 'Never increase risk or force a trade just to reach the next amount.'],
+    number: '01', title: 'Compounding Challenge', subtitle: 'Volatility 25 · 11-step lot-size challenge',
+    category: 'Personal challenge', level: 'Discipline first', mission: 'Complete the 11-step practice sequence on Volatility 25 Index. The lot size progresses from 0.5 to 400; the profit target is a fixed 5.00-point price change on each step. These are challenge parameters, not a promise of profit.',
+    learn: ['Asset: Volatility 25 Index.', 'Lot size progresses from 0.5 to 400 across the 11 steps.', 'Profit target: 5.00 price points per trade; this is a price movement, not a cash amount.', 'Check margin, stop-loss and maximum loss before any live execution.'],
     mastery: 'All 11 steps reviewed and checked off. Completion does not mean the account achieved the listed targets.',
   } : CHALLENGES.find((challenge) => challenge.id === activeId);
   const ActiveIcon = activeId === 'compounding' ? CircleDollarSign : CHALLENGES.find((challenge) => challenge.id === activeId)?.icon ?? Target;
@@ -344,41 +341,6 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
           <RotateCcw className="h-3.5 w-3.5" /> Reset all progress
         </button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <button type="button" data-testid="challenge-card" onClick={() => setActiveId('compounding')}
-          className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === 'compounding' ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="rounded-xl border border-accent/25 bg-accent/10 p-2.5 text-accent"><CircleDollarSign className="h-5 w-5" /></div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-accent">01 · Original</span>
-          </div>
-          <h3 className="mt-3 font-bold text-ink">Compounding Challenge</h3>
-          <p className="mt-1 text-xs leading-relaxed text-ink-2">A step-by-step tracking exercise for reviewing each planned trade and recording what actually happened. The displayed ×5 figures are arithmetic examples—not forecasts, promised returns or a reason to increase risk.</p>
-          <div className="mt-3 flex items-center justify-between text-xs text-ink-2">
-            <span>{(progressByChallenge.compounding ?? []).length}/11 completed</span><span>{Math.round(((progressByChallenge.compounding ?? []).length / 11) * 100)}%</span>
-          </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-accent" style={{ width: String(((progressByChallenge.compounding ?? []).length / 11) * 100) + '%' }} /></div>
-        </button>
-        {CHALLENGES.map((challenge) => {
-          const Icon = challenge.icon;
-          const done = (progressByChallenge[challenge.id] ?? []).length;
-          const percent = Math.round((done / challenge.tasks.length) * 100);
-          return (
-            <button key={challenge.id} type="button" data-testid="challenge-card" onClick={() => setActiveId(challenge.id)}
-              className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === challenge.id ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="rounded-xl border border-line/15 bg-surface/[0.07] p-2.5 text-accent"><Icon className="h-5 w-5" /></div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-3">{challenge.number} · {challenge.level}</span>
-              </div>
-              <h3 className="mt-3 font-bold text-ink">{challenge.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-ink-3">{challenge.subtitle}</p>
-              <p className="mt-3 text-xs leading-relaxed text-ink-2 line-clamp-3">{challenge.mission}</p>
-              <p className="mt-2 text-[11px] leading-relaxed text-ink-3 line-clamp-2"><span className="font-semibold text-accent">Mastery:</span> {challenge.mastery}</p>
-              <div className="mt-3 flex items-center justify-between text-xs text-ink-2"><span>{done}/{challenge.tasks.length} tasks</span><span>{percent}%</span></div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up" style={{ width: String(percent) + '%' }} /></div>
-            </button>
-          );
-        })}
-      </div>
       <section className="hud-panel rounded-3xl border border-accent/25 bg-surface/[0.035] p-5 sm:p-7">
         {challengeMeta && (
           <>
@@ -417,9 +379,9 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up transition-all" style={{ width: String(activePercent) + '%' }} /></div>
             {activeId === 'compounding' && (
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Completed target figures</p><p className="mt-1 text-lg font-bold text-up tabular-nums">{'$' + money(completedTarget)}</p></div>
-                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">All listed targets total</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{'$' + money(TOTAL_TARGET)}</p></div>
-                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Trade steps remaining</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{11 - activeCompleted.length}</p></div>
+                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Completed steps</p><p className="mt-1 text-lg font-bold text-up tabular-nums">{activeCompleted.length + ' / 11'}</p></div>
+                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Asset</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{'Volatility 25 Index'}</p></div>
+                <div className="rounded-xl border border-line/15 bg-canvas/30 p-3"><p className="text-xs text-ink-3">Profit target (price change)</p><p className="mt-1 text-lg font-bold text-ink tabular-nums">{'5 points'}</p></div>
               </div>
             )}
             <div className="mt-4 space-y-2">
@@ -436,7 +398,7 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
                         {checked && <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-up"><Check className="h-3.5 w-3.5" /> Done</span>}
                       </span>
                       <span className="mt-1 block text-xs leading-relaxed text-ink-3">{task.detail}</span>
-                      {step && <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-semibold text-ink-2">{'Start: $' + money(step.amount)}</span><span className="font-semibold text-up">{'Listed target: $' + money(step.target)}</span></span>}
+                      {step && <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-semibold text-ink-2">{'Lot size: ' + money(step.lotSize)}</span><span className="font-semibold text-up">{'Profit target: 5.00 price points'}</span></span>}
                     </span>
                   </label>
                 );
@@ -450,6 +412,41 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
           </>
         )}
       </section>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <button type="button" data-testid="challenge-card" onClick={() => setActiveId('compounding')}
+          className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === 'compounding' ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="rounded-xl border border-accent/25 bg-accent/10 p-2.5 text-accent"><CircleDollarSign className="h-5 w-5" /></div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-accent">01 · Original</span>
+          </div>
+          <h3 className="mt-3 font-bold text-ink">Compounding Challenge</h3>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">A step-by-step tracking exercise for reviewing each planned trade and recording what actually happened. Volatility 25 Index · lot size 0.5–400 · fixed 5.00-point profit target. This is a practice specification, not a return guarantee.</p>
+          <div className="mt-3 flex items-center justify-between text-xs text-ink-2">
+            <span>{(progressByChallenge.compounding ?? []).length}/11 completed</span><span>{Math.round(((progressByChallenge.compounding ?? []).length / 11) * 100)}%</span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-accent" style={{ width: String(((progressByChallenge.compounding ?? []).length / 11) * 100) + '%' }} /></div>
+        </button>
+        {CHALLENGES.map((challenge) => {
+          const Icon = challenge.icon;
+          const done = (progressByChallenge[challenge.id] ?? []).length;
+          const percent = Math.round((done / challenge.tasks.length) * 100);
+          return (
+            <button key={challenge.id} type="button" data-testid="challenge-card" onClick={() => setActiveId(challenge.id)}
+              className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === challenge.id ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="rounded-xl border border-line/15 bg-surface/[0.07] p-2.5 text-accent"><Icon className="h-5 w-5" /></div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-3">{challenge.number} · {challenge.level}</span>
+              </div>
+              <h3 className="mt-3 font-bold text-ink">{challenge.title}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-ink-3">{challenge.subtitle}</p>
+              <p className="mt-3 text-xs leading-relaxed text-ink-2 line-clamp-3">{challenge.mission}</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-ink-3 line-clamp-2"><span className="font-semibold text-accent">Mastery:</span> {challenge.mastery}</p>
+              <div className="mt-3 flex items-center justify-between text-xs text-ink-2"><span>{done}/{challenge.tasks.length} tasks</span><span>{percent}%</span></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up" style={{ width: String(percent) + '%' }} /></div>
+            </button>
+          );
+        })}
+      </div>
       <div className="rounded-2xl border border-warn/25 bg-warn/[0.06] p-4">
         <div className="flex items-center gap-2 text-sm font-bold text-ink"><LockKeyhole className="h-4 w-4 text-warn" /> The SuperTech trading code</div>
         <p className="mt-2 text-xs leading-relaxed text-ink-2">
