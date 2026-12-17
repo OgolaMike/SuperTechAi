@@ -23,7 +23,7 @@ type Props = {
   livePrice?: number;
   targetHitEpochs?: { tp1?: number | null; tp2?: number | null; tp3?: number | null };
   higherTimeframeCandle?: Candle;
-  higherTimeframeLabel?: 'H4' | 'W1';
+  higherTimeframeLabel?: string;
 };
 
 const WIDTH = 1440;
@@ -294,9 +294,15 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : (data[data.length - 1]?.close ?? candles[candles.length - 1]?.close ?? 0);
   const resolvedHigherTimeframeLabel = higherTimeframeLabel
-    ?? (granularity < 14400 ? 'H4' : granularity === 14400 || granularity === 86400 ? 'W1' : undefined);
+    ?? (granularity < 14400 ? 'H4'
+      : [14400, 21600, 28800, 43200].includes(granularity) ? 'D1'
+        : granularity === 86400 ? 'W1'
+          : granularity === 604800 ? '1M'
+            : granularity === 2678400 ? '3M'
+              : granularity === 15897600 ? '12M' : undefined);
   const contextGranularity = resolvedHigherTimeframeLabel === 'H4' ? 14400
-    : resolvedHigherTimeframeLabel === 'W1' ? 604800 : undefined;
+    : resolvedHigherTimeframeLabel === 'D1' ? 86400
+      : resolvedHigherTimeframeLabel === 'W1' ? 604800 : undefined;
   const derivedContextCandle = contextGranularity
     ? buildChartContextCandle(candles, granularity, contextGranularity, chartLivePrice)
     : undefined;
@@ -323,8 +329,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       : derivedContextCandle;
   // Countdown follows the actual context candle boundary (H4 or Monday-based UTC week),
   // not the selected chart interval. clockEpoch refreshes it once per second.
-  const contextCloseEpoch = resolvedHigherTimeframeCandle && contextGranularity
-    ? resolvedHigherTimeframeCandle.epoch + contextGranularity
+  const contextCloseEpoch = resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel
+    ? ['1M', '3M', '6M', '12M'].includes(resolvedHigherTimeframeLabel)
+      ? (() => {
+          const months = Number.parseInt(resolvedHigherTimeframeLabel, 10);
+          const date = new Date(resolvedHigherTimeframeCandle.epoch * 1000);
+          return Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1) / 1000);
+        })()
+      : contextGranularity ? resolvedHigherTimeframeCandle.epoch + contextGranularity : undefined
     : undefined;
   const contextSecondsRemaining = contextCloseEpoch == null
     ? undefined
