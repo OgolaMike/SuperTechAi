@@ -57,16 +57,46 @@ async function verifyViewport(name, viewport, challengeSelector) {
     assert.equal(await chart.getAttribute('data-context-timeframe'), 'W1', name + ': chart must draw W1 context candle');
 
     const timeframeButtons = page.locator('[aria-label="Select Volatility 25 Index timeframe"] button');
-    await timeframeButtons.filter({ hasText: /^M15$/ }).click({ force: true });
-    await page.waitForFunction(() => document.querySelector('[data-testid="higher-timeframe-context-candle"]')?.getAttribute('data-context-timeframe') === 'H4');
-    assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), 'H4');
+    const contextCases = [
+      ['S1', 'H4'], ['S5', 'H4'], ['S10', 'H4'], ['S15', 'H4'], ['S30', 'H4'],
+      ['M1', 'H4'], ['M5', 'H4'], ['M15', 'H4'], ['M30', 'H4'],
+      ['H1', 'H4'], ['H2', 'H4'], ['H3', 'H4'],
+      ['H4', 'W1'], ['H6', 'D1'], ['H8', 'D1'], ['H12', 'D1'],
+      ['D1', 'W1'], ['W1', '1M'], ['1M', '3M'], ['3M', '6M'], ['6M', '12M'],
+    ];
+    for (const [timeframe, expectedContext] of contextCases) {
+      await timeframeButtons.filter({ hasText: new RegExp('^' + timeframe + '
+  } finally {
+    await page.close();
+  }
+}
 
-    await timeframeButtons.filter({ hasText: /^D1$/ }).click({ force: true });
-    await page.waitForFunction(() => document.querySelector('[data-testid="higher-timeframe-context-candle"]')?.getAttribute('data-context-timeframe') === 'W1');
-    assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), 'W1');
+try {
+  await waitForServer();
+  browser = await chromium.launch({ headless: true });
+  await verifyViewport('desktop', { width: 1440, height: 1000 }, 'desktop-challenge-centre');
+  await verifyViewport('mobile', { width: 390, height: 844 }, 'mobile-challenge-centre');
+} finally {
+  if (browser) await browser.close();
+  server.kill('SIGTERM');
+}
+) }).click({ force: true });
+      await page.waitForFunction((expected) => {
+        const statusNode = document.querySelector('[data-testid="higher-timeframe-candle-status"]');
+        const candleNode = document.querySelector('[data-testid="higher-timeframe-context-candle"]');
+        return statusNode?.getAttribute('data-context-timeframe') === expected
+          && candleNode?.getAttribute('data-context-timeframe') === expected;
+      }, expectedContext);
+      assert.equal(await page.getByTestId('higher-timeframe-candle-status').getAttribute('data-context-timeframe'), expectedContext, name + ': ' + timeframe + ' status context');
+      assert.equal(await page.getByTestId('higher-timeframe-context-candle').getAttribute('data-context-timeframe'), expectedContext, name + ': ' + timeframe + ' drawn context candle');
+    }
+    await timeframeButtons.filter({ hasText: /^12M$/ }).click({ force: true });
+    await page.waitForFunction(() => !document.querySelector('[data-testid="higher-timeframe-candle-status"]')
+      && !document.querySelector('[data-testid="higher-timeframe-context-candle"]'));
+    assert.equal(await page.getByTestId('higher-timeframe-candle-status').count(), 0, name + ': 12M is the terminal timeframe and must have no extra candle');
 
     assert.deepEqual(errors, [], name + ': browser runtime errors');
-    console.log('PASS ' + name + ': Challenge Centre renders 11 cards; H4→W1, M15→H4 and D1→W1 context candles are drawn.');
+    console.log('PASS ' + name + ': 11 challenge cards; every mapped timeframe context candle is drawn, including H8→D1 and 12M has none.');
   } finally {
     await page.close();
   }
