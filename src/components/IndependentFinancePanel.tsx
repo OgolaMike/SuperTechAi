@@ -72,6 +72,9 @@ export function IndependentFinancePanel() {
       <h2 className="mt-1 text-2xl font-semibold text-ink">Earnings Overview</h2>
       <p className="mt-2 text-sm text-ink-2">See what has been recorded under each of your four earning categories.</p>
     </div>
+    <div className="rounded-xl border border-warn/20 bg-warn/[.04] p-3 text-xs leading-relaxed text-ink-2">
+      <span className="font-semibold text-ink">Posting status:</span> This page shows only company-posted ledger and commission records. Automatic commission payouts and withdrawals are not enabled yet.
+    </div>
     <article className="rounded-2xl border border-accent/20 bg-accent/[.04] p-5">
       <p className="text-xs text-ink-3">Total recorded earnings</p>
       <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">{earnings.total.toFixed(2)} USDT</p>

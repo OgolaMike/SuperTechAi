@@ -83,7 +83,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         if (!active) return;
         const providerMessages: Record<string, string> = {
           not_configured: 'The Google Gemini API key is not configured on the secure server.',
-          configured_unverified: 'The Gemini key is configured, but a live response has not yet been verified. Send a message to test the connection.',
+          configured_unverified: '',
           invalid_api_key: 'Google Gemini rejected its API key. The platform team must correct the secure server secret.',
           personal_ai_provider_auth_failed: 'Google Gemini rejected the server API key or its permissions. The platform team must check the secure server configuration.',
           model_access_denied: 'The Google AI account does not have access to the selected Gemini model.',
@@ -98,7 +98,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         const ready = status.configured && status.providerStatus === 'ready';
         const configuredUnverified = status.configured && status.providerStatus === 'configured_unverified';
         setServiceStatus(ready ? 'connected' : configuredUnverified ? 'configured' : 'unavailable');
-        setError(ready ? '' : providerMessages[status.providerStatus] || 'The AI service is not ready. Please contact the SuperTech AI team.');
+        setError(ready || configuredUnverified ? '' : providerMessages[status.providerStatus] || 'The AI service is not ready. Please contact the SuperTech AI team.');
       })
       .catch((err) => {
         if (!active) return;
@@ -173,7 +173,7 @@ export function PersonalAIExperience({ signalsCount = 0, monitoredAssets = [], s
         <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Markets you're watching</p><p className="mt-1 text-xl font-bold text-ink">{monitoredAssets.length}</p></div>
           <div className="rounded-2xl border border-line/10 bg-canvas/50 p-3.5"><p className="text-xs text-ink-3">Current signal count</p><p className="mt-1 text-xl font-bold text-ink">{signalsCount}</p></div>
-          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'configured' ? 'Configured · not verified' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'Google Gemini has returned a response successfully.' : serviceStatus === 'configured' ? (error || 'Gemini is configured; send a message to verify it.') : serviceStatus === 'unavailable' ? (error || 'The AI provider is unavailable.') : 'Checking secure Google Gemini configuration…'}</p></div>
+          <div className="col-span-2 rounded-2xl border border-line/10 bg-canvas/50 p-3.5 sm:col-span-1"><p className="text-xs text-ink-3">AI companion</p><p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{serviceStatus === 'checking' ? 'Connecting…' : serviceStatus === 'connected' ? 'Connected' : serviceStatus === 'configured' ? 'Configured' : serviceStatus === 'unavailable' ? 'Temporarily unavailable' : 'Not yet checked'}</p><p className="mt-1 text-[11px] text-ink-3">{serviceStatus === 'connected' ? 'Google Gemini has returned a response successfully.' : serviceStatus === 'configured' ? '' : serviceStatus === 'unavailable' ? (error || 'The AI provider is unavailable.') : 'Checking secure Google Gemini configuration…'}</p></div>
         </div>
       </section>
 
