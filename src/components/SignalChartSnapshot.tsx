@@ -119,6 +119,22 @@ function timeLabel(epoch: number, granularity: number) {
     : formatLocalTime(date);
 }
 
+function packRightAxisLabels(labels: Array<{ key: string; y: number }>, minY: number, maxY: number, gap: number): Record<string, number> {
+  const ordered = [...labels].sort((a, b) => a.y - b.y);
+  if (!ordered.length) return {};
+  const positions = ordered.map((item) => Math.max(minY, Math.min(maxY, item.y)));
+  for (let index = 1; index < positions.length; index += 1) {
+    positions[index] = Math.max(positions[index], positions[index - 1] + gap);
+  }
+  if (positions[positions.length - 1] > maxY) {
+    positions[positions.length - 1] = maxY;
+    for (let index = positions.length - 2; index >= 0; index -= 1) {
+      positions[index] = Math.min(positions[index], positions[index + 1] - gap);
+    }
+  }
+  return Object.fromEntries(ordered.map((item, index) => [item.key, positions[index]]));
+}
+
 export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
@@ -488,6 +504,18 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const seconds = secondsRemaining % 60;
   const countdown = `${days > 0 ? `${days}d ` : ''}${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   const latestStats = stats[stats.length - 1];
+  // Keep the three Bollinger value tags and the live-price tag legible when
+  // their actual prices converge. The values remain exact; only tag positions
+  // are separated in the right-hand price gutter. The context countdown has
+  // its own reserved slot above this stack.
+  const rightAxisLabelY = packRightAxisLabels([
+    ...(latestStats ? [
+      { key: 'upper25', y: y(latestStats.upper25) },
+      { key: 'mean', y: y(latestStats.mean) },
+      { key: 'lower25', y: y(latestStats.lower25) },
+    ] : []),
+    { key: 'currentPrice', y: y(currentPrice) },
+  ], PAD.top + 42, HEIGHT - PAD.bottom - 16, 27);
   const gridPrices = Array.from({ length: 6 }, (_, index) => max - (range * index) / 5);
 
   const levelsToDraw = levels ? [
@@ -633,9 +661,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             aria-label={`${resolvedHigherTimeframeLabel} candle closes in ${contextCountdown}`}>
             <rect
               x={svgWidth - PAD.right + 4}
-              y={Math.max(PAD.top + 2, Math.min(HEIGHT - PAD.bottom - 22, y(chartLivePrice) + 14))}
+              y={PAD.top + 3}
               width={PAD.right - 8}
-              height="18"
+              height="22"
               rx="5"
               fill="#111d2e"
               stroke="#d6b85f"
@@ -643,12 +671,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             />
             <text
               x={svgWidth - PAD.right + PAD.right / 2}
-              y={Math.max(PAD.top + 14, Math.min(HEIGHT - PAD.bottom - 10, y(chartLivePrice) + 27))}
+              y={PAD.top + 17}
               fill="#ffe7a0"
-              fontSize="9"
+              fontSize="8"
               fontWeight="800"
               textAnchor="middle"
-              letterSpacing=".35">
+              letterSpacing=".2">
               {resolvedHigherTimeframeLabel} CLOSE · {contextCountdown}
             </text>
           </g>}
@@ -674,18 +702,18 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           </g>}
 
           {latestStats && <>
-            <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.upper25) - 12)} width="104" height="23" rx="4" fill="#ef4444" />
-            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.upper25) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.upper25.toFixed(digits)}</text>
-            <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.mean) - 12)} width="104" height="23" rx="4" fill="#eab308" />
-            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.mean) + 4)} textAnchor="middle" fill="#111827" fontSize="12" fontWeight="700">{latestStats.mean.toFixed(digits)}</text>
-            <rect x={svgWidth - PAD.right + 5} y={Math.max(PAD.top, y(latestStats.lower25) - 12)} width="104" height="23" rx="4" fill="#2563eb" />
-            <text x={svgWidth - PAD.right + 57} y={Math.max(PAD.top + 16, y(latestStats.lower25) + 4)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower25.toFixed(digits)}</text>
+            <rect data-testid="bb-upper-price-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.upper25 - 11} width="104" height="22" rx="4" fill="#ef4444" />
+            <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.upper25 + 4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.upper25.toFixed(digits)}</text>
+            <rect data-testid="bb-mean-price-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.mean - 11} width="104" height="22" rx="4" fill="#eab308" />
+            <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.mean + 4} textAnchor="middle" fill="#111827" fontSize="12" fontWeight="700">{latestStats.mean.toFixed(digits)}</text>
+            <rect data-testid="bb-lower-price-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.lower25 - 11} width="104" height="22" rx="4" fill="#2563eb" />
+            <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.lower25 + 4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower25.toFixed(digits)}</text>
           </>}
 
           <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(currentPrice)} y2={y(currentPrice)} stroke="#22d3ee" strokeWidth="2.2" strokeDasharray="8 5" strokeOpacity="0.98" />
           <circle cx={x(data.length - 1)} cy={y(currentPrice)} r="4.5" fill="#22d3ee" stroke="#ecfeff" strokeWidth="1.5" />
-          <rect x={svgWidth - PAD.right + 5} y={Math.min(HEIGHT - PAD.bottom - 25, Math.max(PAD.top, y(currentPrice) - 12))} width="104" height="24" rx="4" fill="#0891b2" stroke="#67e8f9" strokeWidth="1" />
-          <text x={svgWidth - PAD.right + 57} y={Math.min(HEIGHT - PAD.bottom - 8, Math.max(PAD.top + 16, y(currentPrice) + 5))} textAnchor="middle" fill="#ecfeff" fontSize="12" fontWeight="800">{currentPrice.toFixed(digits)}</text>
+          <rect data-testid="live-price-axis-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.currentPrice - 12} width="104" height="24" rx="4" fill="#0891b2" stroke="#67e8f9" strokeWidth="1" />
+          <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.currentPrice + 5} textAnchor="middle" fill="#ecfeff" fontSize="12" fontWeight="800">{currentPrice.toFixed(digits)}</text>
 
           {[0, 1, 2, 3, 4].map((step) => {
             const index = Math.round((data.length - 1) * step / 4);
