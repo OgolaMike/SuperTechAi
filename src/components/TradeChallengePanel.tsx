@@ -365,6 +365,14 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
               <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                 {challengeMeta.learn.map((item) => <li key={item} className="flex gap-2 text-xs leading-relaxed text-ink-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-up" />{item}</li>)}
               </ul>
+              {activeId === 'compounding' && (
+                <div className="mt-4 rounded-xl border border-up/25 bg-up/[0.06] p-4" data-testid="challenge-profit-explanation">
+                  <p className="text-xs font-bold uppercase tracking-wider text-up">How the target calculation works</p>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-2">The lot size is multiplied by the stated $5 price change to show the challenge's illustrative target amount. For example:</p>
+                  <p className="mt-3 text-center text-lg font-black tabular-nums text-ink">0.5 lot × $5 change = $2.50</p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-ink-3">This is the challenge's simplified calculation example. Actual account profit or loss depends on the broker's Volatility 25 contract specification, tick value, and execution costs.</p>
+                </div>
+              )}
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -398,7 +406,71 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
                         {checked && <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-up"><Check className="h-3.5 w-3.5" /> Done</span>}
                       </span>
                       <span className="mt-1 block text-xs leading-relaxed text-ink-3">{task.detail}</span>
-                      {step && <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-semibold text-ink-2">{'Lot size: ' + money(step.lotSize)}</span><span className="font-semibold text-up">{'Profit target: 5.00 price points'}</span></span>}
+                      {step && (
+                        <span className="mt-2 block space-y-1">
+                          <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-semibold text-ink-2">{'Lot size: ' + money(step.lotSize)}</span><span className="font-semibold text-up">{'Price change: $5'}</span></span>
+                          <span className="block rounded-lg border border-up/20 bg-up/[0.06] px-3 py-2 text-xs font-bold tabular-nums text-up" data-testid="challenge-step-calculation">{money(step.lotSize) + ' lot × $5 change = 
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="mt-5 rounded-2xl border border-accent/20 bg-accent/[0.055] p-4">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-accent"><Award className="h-4 w-4" /> Mastery standard</div>
+              <p className="mt-2 text-sm leading-relaxed text-ink-2">{challengeMeta.mastery}</p>
+              {activePercent === 100 && <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-up/30 bg-up/10 px-3 py-1.5 text-xs font-bold text-up"><Trophy className="h-4 w-4" /> Challenge checklist completed</p>}
+            </div>
+          </>
+        )}
+      </section>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <button type="button" data-testid="challenge-card" onClick={() => setActiveId('compounding')}
+          className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === 'compounding' ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="rounded-xl border border-accent/25 bg-accent/10 p-2.5 text-accent"><CircleDollarSign className="h-5 w-5" /></div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-accent">01 · Original</span>
+          </div>
+          <h3 className="mt-3 font-bold text-ink">Compounding Challenge</h3>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">A step-by-step tracking exercise for reviewing each planned trade and recording what actually happened. Volatility 25 Index · lot size 0.5–400 · fixed 5.00-point profit target. This is a practice specification, not a return guarantee.</p>
+          <div className="mt-3 flex items-center justify-between text-xs text-ink-2">
+            <span>{(progressByChallenge.compounding ?? []).length}/11 completed</span><span>{Math.round(((progressByChallenge.compounding ?? []).length / 11) * 100)}%</span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-accent" style={{ width: String(((progressByChallenge.compounding ?? []).length / 11) * 100) + '%' }} /></div>
+        </button>
+        {CHALLENGES.map((challenge) => {
+          const Icon = challenge.icon;
+          const done = (progressByChallenge[challenge.id] ?? []).length;
+          const percent = Math.round((done / challenge.tasks.length) * 100);
+          return (
+            <button key={challenge.id} type="button" data-testid="challenge-card" onClick={() => setActiveId(challenge.id)}
+              className={'rounded-2xl border p-4 text-left transition-all ' + (activeId === challenge.id ? 'border-accent/50 bg-accent/[0.09] shadow-lg shadow-accent/5' : 'border-line/15 bg-surface/[0.025] hover:border-accent/35')}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="rounded-xl border border-line/15 bg-surface/[0.07] p-2.5 text-accent"><Icon className="h-5 w-5" /></div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-3">{challenge.number} · {challenge.level}</span>
+              </div>
+              <h3 className="mt-3 font-bold text-ink">{challenge.title}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-ink-3">{challenge.subtitle}</p>
+              <p className="mt-3 text-xs leading-relaxed text-ink-2 line-clamp-3">{challenge.mission}</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-ink-3 line-clamp-2"><span className="font-semibold text-accent">Mastery:</span> {challenge.mastery}</p>
+              <div className="mt-3 flex items-center justify-between text-xs text-ink-2"><span>{done}/{challenge.tasks.length} tasks</span><span>{percent}%</span></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface/10"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up" style={{ width: String(percent) + '%' }} /></div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="rounded-2xl border border-warn/25 bg-warn/[0.06] p-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-ink"><LockKeyhole className="h-4 w-4 text-warn" /> The SuperTech trading code</div>
+        <p className="mt-2 text-xs leading-relaxed text-ink-2">
+          No challenge guarantees consistent profits. Trading involves the risk of losing capital. Complete the research and practice tasks in replay or demo first. Never increase position size to complete a checklist, recover a loss or chase the compounding targets. A completed checkbox records your own progress; it does not verify a broker fill or certify profitability.
+        </p>
+      </div>
+      <p className="text-center text-[11px] text-ink-3" role="status" aria-live="polite">{syncStatus === 'loading' ? 'Loading your saved challenge progress…' : syncStatus === 'saving' ? 'Saving challenge progress to your account…' : syncStatus === 'synced' ? 'Challenge progress is synced to your signed-in account across devices.' : 'Account sync is unavailable. Progress is saved locally on this device until sync returns.'}</p>
+    </section>
+  );
+}
+ + money(step.lotSize * 5)}</span>
+                        </span>
+                      )}
                     </span>
                   </label>
                 );
