@@ -23,7 +23,7 @@ type Props = {
   livePrice?: number;
   targetHitEpochs?: { tp1?: number | null; tp2?: number | null; tp3?: number | null };
   higherTimeframeCandle?: Candle;
-  higherTimeframeLabel?: 'H4' | 'W1';
+  higherTimeframeLabel?: string;
 };
 
 const WIDTH = 1440;
@@ -294,9 +294,13 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
   const chartLivePrice = livePrice != null && Number.isFinite(livePrice) ? livePrice : (data[data.length - 1]?.close ?? candles[candles.length - 1]?.close ?? 0);
   const resolvedHigherTimeframeLabel = higherTimeframeLabel
-    ?? (granularity < 14400 ? 'H4' : granularity === 14400 || granularity === 86400 ? 'W1' : undefined);
+    ?? (granularity < 14400 ? 'H4' : granularity === 14400 ? 'W1' : undefined);
   const contextGranularity = resolvedHigherTimeframeLabel === 'H4' ? 14400
-    : resolvedHigherTimeframeLabel === 'W1' ? 604800 : undefined;
+    : resolvedHigherTimeframeLabel === 'D1' ? 86400
+    : resolvedHigherTimeframeLabel === 'W1' ? 604800
+    : resolvedHigherTimeframeLabel === '1M' ? 2678400
+    : resolvedHigherTimeframeLabel === '3M' ? 7948800
+    : resolvedHigherTimeframeLabel === '12M' ? 31622400 : undefined;
   const derivedContextCandle = contextGranularity
     ? buildChartContextCandle(candles, granularity, contextGranularity, chartLivePrice)
     : undefined;
