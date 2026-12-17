@@ -365,6 +365,14 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
               <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                 {challengeMeta.learn.map((item) => <li key={item} className="flex gap-2 text-xs leading-relaxed text-ink-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-up" />{item}</li>)}
               </ul>
+              {activeId === 'compounding' && (
+                <div className="mt-4 rounded-xl border border-up/25 bg-up/[0.06] p-4" data-testid="challenge-profit-explanation">
+                  <p className="text-xs font-bold uppercase tracking-wider text-up">How the target calculation works</p>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-2">Asset: Volatility 25 Index. The lot-size range is 0.5–400 and the target is a 5.00-point price change.</p>
+                  <p className="mt-3 text-center text-base font-black tabular-nums text-ink">0.5 lot × 5.00-point move = &#36;2.50 illustrative amount</p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-ink-3">The amounts shown for each step are simplified illustrations, not broker-verified profit. Actual account P/L depends on Deriv’s contract specification, tick value, account currency and execution costs.</p>
+                </div>
+              )}
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -398,7 +406,12 @@ export function TradeChallengePanel({ memberId }: { memberId: string }) {
                         {checked && <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-up"><Check className="h-3.5 w-3.5" /> Done</span>}
                       </span>
                       <span className="mt-1 block text-xs leading-relaxed text-ink-3">{task.detail}</span>
-                      {step && <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-semibold text-ink-2">{'Lot size: ' + money(step.lotSize)}</span><span className="font-semibold text-up">{'Profit target: 5.00 price points'}</span></span>}
+                      {step && (
+                        <span className="mt-2 block rounded-lg border border-up/20 bg-up/[0.06] px-3 py-2 text-xs">
+                          <span className="block font-semibold text-ink-2">{'Lot size: ' + money(step.lotSize) + ' · Target price change: 5.00 points'}</span>
+                          <span className="mt-1 block font-bold tabular-nums text-up">{money(step.lotSize) + ' lot × 5.00-point move = ' + String.fromCharCode(36) + money(step.lotSize * 5) + ' illustrative amount'}</span>
+                        </span>
+                      )}
                     </span>
                   </label>
                 );
