@@ -105,6 +105,7 @@ export function appwriteFilePreviewUrl(bucketId: string, fileId: string): string
 
 export const appwriteAccount = {
   get: () => appwriteRequest<AppwriteUser>('/account'),
+  createJWT: () => appwriteRequest<{ jwt: string }>('/account/jwt', { method: 'POST', body: {} }),
   getPrefs: () => appwriteRequest<Record<string, unknown>>('/account/prefs'),
   updatePrefs: (prefs: Record<string, unknown>) => appwriteRequest<Record<string, unknown>>('/account/prefs', { method: 'PUT', body: { prefs } }),
   deleteFile: (bucketId: string, fileId: string) => appwriteRequest<void>(`/storage/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' }),
