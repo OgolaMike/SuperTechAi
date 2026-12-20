@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { appwriteAccount } from '@/lib/appwrite';
 
 export type BoolPrefKey = 'signals' | 'targets' | 'stops' | 'limitOrders' | 'pendingOrders' | 'superSignals' | 'income' | 'business';
 
@@ -8,8 +8,7 @@ export type PushPrefs = Record<BoolPrefKey, boolean> & {
 
 export const DEFAULT_PUSH_PREFS: PushPrefs = { signals: false, targets: false, stops: false, limitOrders: false, pendingOrders: false, superSignals: false, income: false, business: false, symbols: [] };
 
-const PUSH_URL = `${import.meta.env.VITE_SUPABASE_URL as string}/functions/v1/push`;
-const ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const PUSH_URL = '/api/connect/messenger/push';
 
 export function isPushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -20,27 +19,36 @@ function urlBase64ToBytes(base64: string): BufferSource {
   return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
 }
 
-async function fetchPublicKey(): Promise<string> {
-  const response = await fetch(PUSH_URL, {
-    headers: { Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY },
-  });
-  if (!response.ok) throw new Error(`Push setup is not ready (status ${response.status})`);
-  const body = await response.json();
-  if (typeof body?.publicKey !== 'string') throw new Error('Push setup returned an unexpected response');
-  return body.publicKey;
+async function accessToken(): Promise<string> {
+  const session = await appwriteAccount.createJWT();
+  if (!session?.jwt) throw new Error('Your Appwrite session could not be verified. Please sign in again.');
+  return session.jwt;
 }
 
-async function postPushAction(payload: Record<string, unknown>, accessToken?: string): Promise<void> {
-  const response = await fetch(PUSH_URL, {
-    method: 'POST',
+async function requestPush(path: string, method: 'GET' | 'POST', payload?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const jwt = await accessToken();
+  const response = await fetch(PUSH_URL + path, {
+    method,
+    credentials: 'same-origin',
     headers: {
-      Authorization: `Bearer ${accessToken ?? ANON_KEY}`,
-      apikey: ANON_KEY,
-      'Content-Type': 'application/json',
+      Authorization: `Bearer ${jwt}`,
+      ...(payload ? { 'Content-Type': 'application/json' } : {}),
     },
-    body: JSON.stringify(payload),
+    body: payload ? JSON.stringify(payload) : undefined,
+    cache: 'no-store',
   });
-  if (!response.ok) throw new Error(`Notification server responded with status ${response.status}`);
+  const body = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) {
+    const message = typeof body.detail === 'string' ? body.detail : typeof body.error === 'string' ? body.error : `Notification service responded with status ${response.status}`;
+    throw new Error(message);
+  }
+  return body;
+}
+
+async function fetchPublicKey(): Promise<string> {
+  const body = await requestPush('/public-key', 'GET');
+  if (typeof body.publicKey !== 'string' || !body.publicKey) throw new Error('Push setup returned an unexpected response');
+  return body.publicKey;
 }
 
 export async function getActiveSubscription(): Promise<PushSubscription | null> {
@@ -48,21 +56,19 @@ export async function getActiveSubscription(): Promise<PushSubscription | null> 
   return registration.pushManager.getSubscription();
 }
 
-async function saveSubscription(subscription: PushSubscription, prefs: PushPrefs): Promise<void> {
-  const { data: sessionData } = await supabase.auth.getSession();
-  const accessToken = sessionData.session?.access_token;
-  if (!accessToken) throw new Error('Please sign in to enable personal alerts.');
+async function saveSubscription(subscription: PushSubscription, _prefs: PushPrefs): Promise<void> {
   const json = subscription.toJSON();
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('Browser returned an incomplete subscription');
-  await postPushAction({
-    action: 'subscribe',
-    subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
-    prefs,
-  }, accessToken);
+  await requestPush('/subscribe', 'POST', {
+    endpoint: json.endpoint,
+    keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+  });
 }
 
-// Creates or reuses the browser subscription, then stores it on the server. Must be called from a user click.
+// Creates or reuses the browser subscription, then stores it on the Appwrite-backed server.
+// Must be called from a user click.
 export async function enablePush(prefs: PushPrefs): Promise<void> {
+  if (!isPushSupported()) throw new Error('Push notifications are not supported by this browser.');
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Notifications are blocked for this site');
   const registration = await navigator.serviceWorker.ready;
@@ -75,7 +81,7 @@ export async function enablePush(prefs: PushPrefs): Promise<void> {
   await saveSubscription(subscription, prefs);
 }
 
-// Re-sends the current subscription so the server keeps fresh keys and preferences.
+// Re-sends the current subscription so the server keeps fresh keys.
 export async function refreshPush(prefs: PushPrefs): Promise<void> {
   const subscription = await getActiveSubscription();
   if (subscription) await saveSubscription(subscription, prefs);
@@ -84,10 +90,6 @@ export async function refreshPush(prefs: PushPrefs): Promise<void> {
 export async function disablePush(): Promise<void> {
   const subscription = await getActiveSubscription();
   if (!subscription) return;
-  const endpoint = subscription.endpoint;
-  const { data: sessionData } = await supabase.auth.getSession();
-  const accessToken = sessionData.session?.access_token;
-  if (!accessToken) throw new Error('Please sign in to manage alerts.');
-  await postPushAction({ action: 'unsubscribe', endpoint }, accessToken);
+  await requestPush('/unsubscribe', 'POST', { endpoint: subscription.endpoint });
   await subscription.unsubscribe();
 }
