@@ -110,8 +110,8 @@ export function buildBreakRetestSetups(
     const asset = bySymbol.get(symbol);
     if (!asset) continue;
     for (const state of Object.values(byTimeframe)) {
-      // Fast 10s/15s/30s charts are display-only and must never enter the
-      // independent Break & Retest strategy, alerts or member signal records.
+      // Every interval below M30 is chart-only and excluded from trading strategies.
+      if (state.granularity < 1800) continue;
       if (!TIMEFRAMES.some((timeframe) => timeframe.granularity === state.granularity && timeframe.label === state.label)) continue;
       const candles = state.candles;
       for (const direction of ['BUY', 'SELL'] as const) {
