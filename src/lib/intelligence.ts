@@ -146,7 +146,7 @@ function evaluateSymbol(
   const supportingAligned = supportingReads.filter((reading) => reading.valid && reading.bias === expected).length;
   const anyTimeframeOpposes = supportingReads.some((reading) => reading.valid && reading.bias !== 'Neutral' && reading.bias !== expected);
 
-  // Keep H4 authoritative. Entry requires at least eight of twelve supporting frames and no opposing timeframe read.
+  // Keep H4 authoritative. Entry requires at least eight of nine supporting M30+ frames and no opposing M30+ read.
   if (supportingReads.length !== INTELLIGENCE_OFFICIAL_TIMEFRAMES.length - 1 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
 
   const confirmations = INTELLIGENCE_OFFICIAL_TIMEFRAMES.map((timeframe) => {
