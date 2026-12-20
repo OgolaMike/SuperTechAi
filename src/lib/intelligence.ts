@@ -1,4 +1,4 @@
-import { isStale, OFFICIAL_TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, type Asset, type TfState } from './sma';
+import { isStale, OFFICIAL_TIMEFRAMES, FAST_TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, type Asset, type TfState } from './sma';
 import type { Direction, SignalLevels } from './signals';
 
 export type Bias = 'Bullish' | 'Bearish' | 'Neutral' | 'No data';
@@ -34,7 +34,7 @@ export type SuperSignal = {
 };
 
 const PRIMARY_LABEL = 'H4';
-const INTELLIGENCE_OFFICIAL_TIMEFRAMES = OFFICIAL_TIMEFRAMES;
+const INTELLIGENCE_OFFICIAL_TIMEFRAMES = OFFICIAL_TIMEFRAMES.filter((timeframe) => timeframe.granularity >= 1800);
 const FRESH_PRIMARY_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
 const SMA_PERIOD = 20;
@@ -127,8 +127,9 @@ function evaluateSymbol(
     const bias = state && !isStale(state, nowEpoch) ? biasOf(state) : ('No data' as Bias);
     return { label: timeframe.label, valid: bias !== 'No data', bias };
   });
-  // S1/S5 are optional short-term context. They never gate the H4-led signal or core grade.
-  const shortTermReadings = ULTRA_FAST_CHART_TIMEFRAMES.map((timeframe) => {
+  // Every interval below M30 remains available for chart analysis only. It never gates
+  // the H4-led signal, contributes to the core grade, or supplies a calculated bias.
+  const shortTermReadings = [...FAST_TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].map((timeframe) => {
     const state = states[timeframe.granularity];
     const bias = state && !isStale(state, nowEpoch) ? biasOf(state) : ('No data' as Bias);
     return { label: timeframe.label, valid: bias !== 'No data', bias };
@@ -146,7 +147,7 @@ function evaluateSymbol(
   const anyTimeframeOpposes = supportingReads.some((reading) => reading.valid && reading.bias !== 'Neutral' && reading.bias !== expected);
 
   // Keep H4 authoritative. Entry requires at least eight of twelve supporting frames and no opposing timeframe read.
-  if (supportingReads.length !== 12 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
+  if (supportingReads.length !== INTELLIGENCE_OFFICIAL_TIMEFRAMES.length - 1 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
 
   const confirmations = INTELLIGENCE_OFFICIAL_TIMEFRAMES.map((timeframe) => {
     const state = states[timeframe.granularity];
@@ -167,15 +168,15 @@ function evaluateSymbol(
   );
   const confirmationTimeframe = latestConfirmation.label;
   const confirmationEpoch = latestConfirmation.epoch;
-  const gradePercent = Math.round((supportingAligned / 12) * 100);
+  const gradePercent = Math.round((supportingAligned / supportingReads.length) * 100);
 
   const classification: Classification = supportingAligned >= 6 ? 'Strong alignment' : 'Moderate alignment';
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
     `H4 generated the primary ${direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
-    `${supportingAligned} of 12 supporting timeframes confirm H4; No timeframe is pointing against the direction; the remaining frames are neutral.`,
+    `${supportingAligned} of ${supportingReads.length} supporting M30+ timeframes confirm H4; no M30+ timeframe is pointing against the direction; the remaining frames are neutral.`,
     `${confirmationTimeframe} was the latest core timeframe to join alignment, giving this H4 signal a ${gradePercent}% support grade.`,
-    'S1 and S5 are supplementary short-term context when fresh data is available; they do not alter core confirmation or signal direction.',
+    'All timeframes below M30 are chart-only and do not alter core confirmation, signal direction, or grade.',
   ].join(' ');
 
   return {
