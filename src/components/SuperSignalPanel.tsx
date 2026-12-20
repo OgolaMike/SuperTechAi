@@ -22,7 +22,7 @@ type Props = {
 };
 
 const CORE_TIMEFRAMES = ['M30', 'H1', 'H2', 'H3', 'H4', 'H6', 'H8', 'H12', 'D1', 'W1'];
-const SHORT_TERM_TIMEFRAMES = ['S1', 'S5', 'S10', 'S15', 'S30', 'M1', 'M5', 'M15'];
+const ANALYSIS_ONLY_TIMEFRAMES = ['S1', 'S5', 'S10', 'S15', 'S30', 'M1', 'M5', 'M15'];
 
 function statesForRecord(record: SuperSignalRecord, states: Record<string, Record<number, TfState>>) {
   return states[record.symbol]?.[1800]?.candles ?? [];
@@ -221,16 +221,13 @@ function SuperSignalDetails({ record, price }: {
           })}
         </div>
         <div className="mt-3 rounded-xl border border-accent/20 bg-accent/[0.04] p-3">
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-accent">Short-term trend context · optional</div>
+          <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-accent">Lower-timeframe charts · analysis only</div>
           <div className="grid grid-cols-2 gap-2">
-            {SHORT_TERM_TIMEFRAMES.map((timeframe) => {
-              const read = record.reads.find((item) => item.label === timeframe);
-              const agrees = read?.valid === true && read.agrees;
-              const neutral = read?.valid === true && read.bias === 'Neutral';
-              const label = !read?.valid ? 'Waiting for fresh data' : agrees ? 'Aligned' : neutral ? 'Neutral' : 'Opposing';
+            {ANALYSIS_ONLY_TIMEFRAMES.map((timeframe) => {
+              const label = 'Chart only';
               return <div key={timeframe} className="flex items-center justify-between gap-2 rounded-lg border border-line/10 bg-surface/[0.03] px-3 py-2">
                 <span className="text-xs font-bold text-ink">{timeframe}</span>
-                <span className={`text-[11px] font-semibold ${agrees ? 'text-up' : neutral ? 'text-amber-300' : read?.valid ? 'text-down' : 'text-ink-3'}`}>{label}</span>
+                <span className="text-[11px] font-semibold text-ink-3">{label}</span>
               </div>;
             })}
           </div>
