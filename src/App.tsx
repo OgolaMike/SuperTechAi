@@ -300,7 +300,7 @@ function App() {
               <h2 className="text-xl font-semibold tracking-tight text-ink">One clear signal · 13 core + S1/S5 context</h2>
               <p className="max-w-2xl text-sm text-ink-2">H4 sets the primary direction. All 13 core readings must be fresh, at least eight of the twelve supporting frames must agree, and no core timeframe may oppose the signal. S1/S5 add optional short-term context when fresh data is available.</p>
             </div>
-            <SuperSignalPanel signals={superSignals} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} />
+            <SuperSignalPanel signals={superSignals} timeframeSignals={views} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} />
           </section>
         )}
 
