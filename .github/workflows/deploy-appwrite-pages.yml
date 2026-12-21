@@ -106,6 +106,14 @@ jobs:
           APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
         run: npm run provision:marketing
 
+      - name: Provision private Appwrite Connect tables and media storage
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
+          APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
+        run: npm run provision:connect
+
       - name: Require Cloudflare deployment credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
