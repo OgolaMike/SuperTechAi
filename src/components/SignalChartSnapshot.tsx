@@ -672,6 +672,28 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               vectorEffect="non-scaling-stroke"
             />
             <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3.5" fill="#f8df91" fillOpacity="0.72" />
+            <g data-testid="higher-timeframe-open-label" pointerEvents="none">
+              <rect
+                x={Math.min(x(contextOpenAnchorIndex) + 7, higherCandleX - 126)}
+                y={y(resolvedHigherTimeframeCandle.open) - 25}
+                width={Math.max(112, (resolvedHigherTimeframeLabel.length + 13) * 6.2)}
+                height="19"
+                rx="5"
+                fill="#111d2e"
+                fillOpacity="0.94"
+                stroke="#d6b85f"
+                strokeOpacity="0.58"
+              />
+              <text
+                x={Math.min(x(contextOpenAnchorIndex) + 13, higherCandleX - 120)}
+                y={y(resolvedHigherTimeframeCandle.open) - 12}
+                fill="#ffe7a0"
+                fontSize="10"
+                fontWeight="800"
+                letterSpacing=".15">
+                Current {resolvedHigherTimeframeLabel} Open
+              </text>
+            </g>
           </g>}
           {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
             <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} strokeWidth="4" strokeLinecap="round" />
