@@ -236,9 +236,9 @@ function SuperSignalDetails({ record, price }: {
     <article className="min-w-0 space-y-4 rounded-2xl border border-line/15 bg-surface/[0.035] p-4 sm:p-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-3">Selected Super Signal · 10 M30+ core · lower intervals chart-only</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-3">Selected Super Signal · {record.timeframe ?? 'Timeframe from signal key'}</div>
           <h3 className="mt-1 break-words text-xl font-bold text-ink">{record.asset_name}</h3>
-          <p className="text-sm text-ink-3">{record.symbol} · M30 trigger</p>
+          <p className="text-sm text-ink-3">{record.symbol} · {record.timeframe ?? 'Signal timeframe'}</p>
         </div>
         <span className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-black ${isBuy ? 'border-up/30 bg-up/10 text-up' : 'border-down/30 bg-down/10 text-down'}`}><DirectionIcon className="h-4 w-4" />{record.direction}</span>
       </header>
@@ -249,31 +249,23 @@ function SuperSignalDetails({ record, price }: {
       </div>
 
       <div>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div className="text-xs font-bold uppercase tracking-wider text-ink-3">Core confirmation · {record.reads.filter((item) => CORE_TIMEFRAMES.includes(item.label) && item.valid && item.agrees).length}/10 agree</div><span className="rounded-lg border border-up/25 bg-up/10 px-3 py-1.5 text-sm font-black text-up">{record.grade_percent == null ? 'Grade unavailable for this older record' : `${record.grade_percent}% · ${record.confirmation_timeframe} completed alignment`}</span></div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div className="text-xs font-bold uppercase tracking-wider text-ink-3">Timeframe alignment · {record.reads.filter((item) => item.valid && item.agrees).length}/{record.reads.filter((item) => item.valid).length} agree</div><span className="rounded-lg border border-up/25 bg-up/10 px-3 py-1.5 text-sm font-black text-up">{record.grade_percent == null ? 'Grade unavailable for this older record' : `${record.grade_percent}% · ${record.confirmation_timeframe} completed alignment`}</span></div>
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-7">
-          {CORE_TIMEFRAMES.map((timeframe) => {
-            const read = record.reads.find((item) => item.label === timeframe);
-            const agrees = read?.agrees === true;
-            const neutral = read?.valid === true && read.bias === 'Neutral';
-            const label = !read?.valid ? '—' : agrees ? '✓' : neutral ? 'N' : '!';
-            return <div key={timeframe} title={`${timeframe}: ${!read?.valid ? 'No data' : agrees ? 'Supports direction' : neutral ? 'Neutral' : 'Opposes direction'}`} className={`rounded-lg border px-1.5 py-2 text-center ${agrees ? 'border-up/25 bg-up/10 text-up' : neutral ? 'border-amber-400/25 bg-amber-400/10 text-amber-300' : 'border-line/10 bg-surface/[0.03] text-ink-3'}`}>
+          {record.reads.map(({label: timeframe, ...read}) => {
+            const currentRead = read;
+            const agrees = currentRead?.agrees === true;
+            const neutral = currentRead?.valid === true && currentRead.bias === 'Neutral';
+            const label = !currentRead?.valid ? '—' : agrees ? '✓' : neutral ? 'N' : '!';
+            return <div key={timeframe} title={`${timeframe}: ${!currentRead?.valid ? 'No data' : agrees ? 'Supports direction' : neutral ? 'Neutral' : 'Opposes direction'}`} className={`rounded-lg border px-1.5 py-2 text-center ${agrees ? 'border-up/25 bg-up/10 text-up' : neutral ? 'border-amber-400/25 bg-amber-400/10 text-amber-300' : 'border-line/10 bg-surface/[0.03] text-ink-3'}`}>
               <div className="text-[10px] font-bold">{timeframe}</div>
               <div className="mt-1 flex justify-center text-[10px] font-black">{label}</div>
             </div>;
           })}
         </div>
-        <div className="mt-3 rounded-xl border border-accent/20 bg-accent/[0.04] p-3">
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-accent">Lower-timeframe charts · analysis only</div>
-          <div className="grid grid-cols-2 gap-2">
-            {ANALYSIS_ONLY_TIMEFRAMES.map((timeframe) => {
-              const label = 'Chart only';
-              return <div key={timeframe} className="flex items-center justify-between gap-2 rounded-lg border border-line/10 bg-surface/[0.03] px-3 py-2">
-                <span className="text-xs font-bold text-ink">{timeframe}</span>
-                <span className="text-[11px] font-semibold text-ink-3">{label}</span>
-              </div>;
+      </div>;
             })}
           </div>
-          <p className="mt-2 text-[10px] leading-relaxed text-ink-3">Every interval below M30 is chart-only. None contributes to H4 confirmation or the 10-timeframe core grade.</p>
+          <p className="mt-2 text-[10px] leading-relaxed text-ink-3">Each displayed timeframe contributes independent analytical context; execution eligibility is controlled separately.</p>
         </div>
       </div>
 
