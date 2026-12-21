@@ -63,15 +63,15 @@ try { bucket=await storageRequest(mediaBucketUrl); }
 catch(error) {
  if(error.status!==404)throw error;
  try { bucket=await storageRequest(endpoint+"/storage/buckets","POST",{
-  bucketId:mediaBucketId,name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,
+  bucketId:mediaBucketId,name:"SuperTech Private Messenger Media",permissions:['create("users")'],fileSecurity:true,enabled:true,encryption:true,
   maximumFileSize:20971520,
   allowedFileExtensions:["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]
  }); } catch(createError) { if(createError.status!==409)throw createError;bucket=await storageRequest(mediaBucketUrl); }
 }
-if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true||JSON.stringify(bucket.allowedFileExtensions||[])!==JSON.stringify(["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"])) {
- await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:[],fileSecurity:true,enabled:true,encryption:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
+if(JSON.stringify(bucket.$permissions||[])!==JSON.stringify(['create("users")'])||bucket.fileSecurity!==true||bucket.encryption!==true||JSON.stringify(bucket.allowedFileExtensions||[])!==JSON.stringify(["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"])) {
+ await storageRequest(mediaBucketUrl,"PUT",{name:"SuperTech Private Messenger Media",permissions:['create("users")'],fileSecurity:true,enabled:true,encryption:true,maximumFileSize:20971520,allowedFileExtensions:["jpg","jpeg","jfif","pjpeg","pjp","png","webp","gif","avif","heic","heif","bmp","tif","tiff","mp4","webm","mov","mp3","wav","m4a","ogg","pdf","txt","doc","docx","xls","xlsx","ppt","pptx","zip"]});
  bucket=await storageRequest(mediaBucketUrl);
 }
-if((bucket.$permissions||[]).length||bucket.fileSecurity!==true||bucket.encryption!==true)throw new Error("Messenger media bucket must be private, file-secured and encrypted at rest.");
+if(JSON.stringify(bucket.$permissions||[])!==JSON.stringify(['create("users")'])||bucket.fileSecurity!==true||bucket.encryption!==true)throw new Error("Messenger media bucket must allow authenticated uploads while keeping every file permission-secured and encrypted at rest.");
 console.log("Verified private media bucket:",mediaBucketId);
 console.log("SUCCESS: Connect schema provisioned. No member content was created or modified.");
