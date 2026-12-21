@@ -27,7 +27,7 @@ const CORE_TIMEFRAMES = ['M30', 'H1', 'H2', 'H3', 'H4', 'H6', 'H8', 'H12', 'D1',
 const ANALYSIS_ONLY_TIMEFRAMES = ['S1', 'S5', 'S10', 'S15', 'S30', 'M1', 'M5', 'M15'];
 
 function statesForRecord(record: SuperSignalRecord, states: Record<string, Record<number, TfState>>) {
-  return states[record.symbol]?.[1800]?.candles ?? [];
+  return states[record.symbol]?.[record.timeframe_granularity ?? 1800]?.candles ?? [];
 }
 
 function signalKey(signal: Pick<SuperSignal, 'symbol' | 'direction' | 'signalEpoch'>) {
@@ -147,7 +147,7 @@ export function SuperSignalPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Super Signal history</div>
-          <p className="mt-1 text-sm text-ink-2">Select one signal to inspect its entry, 10 core timeframes and lower-timeframe chart-only context and recorded result.</p>
+          <p className="mt-1 text-sm text-ink-2">Select a signal to inspect its timeframe-specific entry, stop-loss, targets and recorded result.</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-line/15 bg-surface/[0.04] px-3 py-1.5 text-xs font-semibold text-ink-2">{allRecords.length} saved</span>
@@ -163,7 +163,7 @@ export function SuperSignalPanel({
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-line/10 bg-surface/[0.03] px-6 py-12 text-center">
           <Sparkles className="h-6 w-6 text-accent" />
           <h3 className="text-lg font-semibold text-ink">No Super Signal recorded yet</h3>
-          <p className="max-w-md text-sm text-ink-2">When the H4 primary signal has fresh readings from all 10 M30+ core timeframes, at least eight of its nine supporting frames agree, and none points the other way, the signal is saved for outcome tracking. All intervals below M30 remain chart-only and never gate the signal.</p>
+          <p className="max-w-md text-sm text-ink-2">When a timeframe produces a confirmed signal, its own levels and outcome are saved independently. Cross-timeframe alignment is shown as context, not as a gate that suppresses the signal.</p>
         </div>
       ) : (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(250px,0.78fr)_minmax(0,1.7fr)]">
@@ -188,7 +188,7 @@ export function SuperSignalPanel({
                         <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-black tracking-wider ${record.direction === 'BUY' ? 'bg-up/10 text-up' : 'bg-down/10 text-down'}`}>{record.direction}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-accent">{record.reads.filter((item) => CORE_TIMEFRAMES.includes(item.label) && item.valid && item.agrees).length}/10 CORE</span><span className="rounded-md border border-up/25 bg-up/10 px-2 py-1 text-[11px] font-black text-up">{record.grade_percent == null ? '—' : `${record.grade_percent}%`}</span>
+                        <span className="text-[11px] font-semibold text-accent">{record.reads.filter((item) => item.valid && item.agrees).length} ALIGNED</span><span className="rounded-md border border-up/25 bg-up/10 px-2 py-1 text-[11px] font-black text-up">{record.grade_percent == null ? '—' : `${record.grade_percent}%`}</span>
                         <OutcomeBadge status={record.status} closed={record.closed} />
                       </div>
                       <div className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-3"><Clock3 className="h-3 w-3" />{formatDateTime(record.signal_epoch)}</div>
