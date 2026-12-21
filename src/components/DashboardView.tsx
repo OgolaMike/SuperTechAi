@@ -40,16 +40,6 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   return (
     <>
       <style>{`@keyframes timeframe-slide-in { from { opacity: 0; transform: translateX(18px); filter: blur(3px); } to { opacity: 1; transform: translateX(0); filter: blur(0); } }`}</style>
-      <section className="mt-5 overflow-hidden rounded-2xl border-2 border-amber-300/40 bg-gradient-to-r from-amber-300/[0.13] via-surface/[0.06] to-accent/[0.08] p-4 shadow-[0_10px_34px_rgba(0,0,0,0.16)] sm:p-5" data-testid="dashboard-challenge-centre">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-300/10 text-amber-200"><Trophy className="h-6 w-6" /></span>
-            <div><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200">11 practical trading challenges</p><h3 className="mt-1 text-lg font-black text-ink">Challenge Centre</h3><p className="mt-1 text-xs leading-relaxed text-ink-2">Build market knowledge, risk discipline and consistent execution with guided lessons and checklists.</p></div>
-          </div>
-          <button type="button" onClick={() => onNavigate('trade-challenge')} data-testid="open-dashboard-challenge-centre" className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-300 to-yellow-500 px-5 py-3 text-sm font-black tracking-wide text-slate-950 shadow-[0_0_18px_rgba(245,190,65,.2)] transition-transform hover:-translate-y-0.5 sm:w-auto">OPEN CHALLENGE CENTRE <Trophy className="h-4 w-4" /></button>
-        </div>
-      </section>
-
       <section className="mt-7 overflow-hidden rounded-3xl border border-line/15 bg-gradient-to-br from-accent/[0.13] via-surface/[0.055] to-surface/[0.015] p-5 shadow-lg sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
