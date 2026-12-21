@@ -23,15 +23,12 @@ type Props = {
   onOpenDashboard: (symbol: string, granularity: number) => void;
 };
 
-const CORE_TIMEFRAMES = ['M30', 'H1', 'H2', 'H3', 'H4', 'H6', 'H8', 'H12', 'D1', 'W1'];
-const ANALYSIS_ONLY_TIMEFRAMES = ['S1', 'S5', 'S10', 'S15', 'S30', 'M1', 'M5', 'M15'];
-
 function statesForRecord(record: SuperSignalRecord, states: Record<string, Record<number, TfState>>) {
   return states[record.symbol]?.[record.timeframe_granularity ?? 1800]?.candles ?? [];
 }
 
-function signalKey(signal: Pick<SuperSignal, 'symbol' | 'direction' | 'signalEpoch'>) {
-  return `${signal.symbol}|1800|${signal.signalEpoch}|${signal.direction}`;
+function signalKey(signal: Pick<SuperSignal, 'symbol' | 'direction' | 'signalEpoch' | 'timeframeGranularity'>) {
+  return `${signal.symbol}|${signal.timeframeGranularity}|${signal.signalEpoch}|${signal.direction}`;
 }
 
 function fromLiveSignal(signal: SuperSignal): SuperSignalRecord {
@@ -40,6 +37,8 @@ function fromLiveSignal(signal: SuperSignal): SuperSignalRecord {
     symbol: signal.symbol,
     asset_name: signal.name,
     digits: signal.digits,
+    timeframe_granularity: signal.timeframeGranularity,
+    timeframe: signal.timeframe,
     direction: signal.direction,
     signal_epoch: signal.signalEpoch,
     entry: signal.levels.entry,
