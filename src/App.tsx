@@ -111,8 +111,8 @@ function App() {
   const assetMap = useMemo(() => new Map(assets.map((asset) => [asset.symbol, asset])), [assets]);
   const views = useMemo(() => flattenSignals(assets, states), [assets, states]);
   const superSignals = useMemo(() => buildSuperSignals(assets, states, now), [assets, states, now]);
-  // H4 is the single primary trigger. It is allowed to alert only after the
-  // complete ten-timeframe confluence engine confirms the same direction.
+  // Every timeframe now owns an independent analytical signal. The existing
+  // H4 notification stream remains intentionally separate from lower-frame analysis.
   const unifiedViews = useMemo(() => views.filter((item) => item.granularity === 14400 && superSignals.some((signal) =>
     signal.symbol === item.symbol && signal.direction === item.signal.direction && signal.signalEpoch === item.signal.signalEpoch,
   )), [views, superSignals]);
@@ -297,10 +297,10 @@ function App() {
           <section className="mt-8">
             <div className="mb-5 flex flex-col gap-1">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Super Signal</p>
-              <h2 className="text-xl font-semibold tracking-tight text-ink">One clear signal · 13 core + S1/S5 context</h2>
-              <p className="max-w-2xl text-sm text-ink-2">H4 sets the primary direction. All 13 core readings must be fresh, at least eight of the twelve supporting frames must agree, and no core timeframe may oppose the signal. S1/S5 add optional short-term context when fresh data is available.</p>
+              <h2 className="text-xl font-semibold tracking-tight text-ink">Independent signals · every timeframe</h2>
+              <p className="max-w-2xl text-sm text-ink-2">Every timeframe calculates its own confirmed direction, entry, stop-loss and three targets. Other intervals provide alignment context without suppressing that timeframe's signal. Automated execution remains M30+ only; Break & Retest execution remains M30-only.</p>
             </div>
-            <SuperSignalPanel signals={superSignals} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} />
+            <SuperSignalPanel signals={superSignals} timeframeSignals={views} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} />
           </section>
         )}
 

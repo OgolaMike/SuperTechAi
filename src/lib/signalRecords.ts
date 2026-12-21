@@ -1,5 +1,5 @@
 import type { SignalStatus, SignalView } from './signals';
-import { TIMEFRAMES } from './sma';
+import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES } from './sma';
 import { fetchIndependentSignalRecords, upsertIndependentSignalRecords } from './independentApi';
 
 export type SignalRecordRow = {
@@ -28,9 +28,9 @@ function readRows(): SignalRecordRow[] {
 function isSignalRecordRow(value: unknown): value is SignalRecordRow {
   if (!value || typeof value !== 'object') return false;
   const row = value as Partial<SignalRecordRow>;
-  const official = TIMEFRAMES.find(timeframe => timeframe.label === row.timeframe);
+  const official = [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].find(timeframe => timeframe.label === row.timeframe);
   return typeof row.signal_key === 'string' && typeof row.symbol === 'string' &&
-    typeof row.asset_name === 'string' && Boolean(official && official.granularity === row.granularity && official.granularity >= 900) &&
+    typeof row.asset_name === 'string' && Boolean(official && official.granularity === row.granularity && official.granularity >= 1) &&
     (row.direction === 'BUY' || row.direction === 'SELL') &&
     typeof row.signal_epoch === 'number' && Number.isFinite(row.signal_epoch) &&
     ['Open', 'TP1', 'TP2', 'TP3', 'Stopped'].includes(String(row.status)) &&
@@ -46,21 +46,26 @@ async function syncRowsInBatches(rows: SignalRecordRow[]): Promise<void> {
 
 function cacheRows(rows: SignalRecordRow[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(
-    [...new Map(rows.filter(row => row.granularity >= 900).map(row => [row.signal_key, row])).values()]
+    [...new Map(rows.filter(row => row.granularity >= 1).map(row => [row.signal_key, row])).values()]
       .sort((a, b) => b.signal_epoch - a.signal_epoch)
       .slice(0, RECORD_LIMIT),
   ));
 }
 
 export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
-  const eligibleRows = rows.filter(row => row.granularity >= 900);
-  const byKey = new Map(readRows().filter(row => row.granularity >= 900).map(row => [row.signal_key, row]));
+  const eligibleRows = rows.filter(row => row.granularity >= 1);
+  const existingRows = readRows().filter(row => row.granularity >= 1);
+  const byKey = new Map(existingRows.map(row => [row.signal_key, row]));
+  const changedRows = eligibleRows.filter(row => {
+    const previous = byKey.get(row.signal_key);
+    return !previous || JSON.stringify(previous) !== JSON.stringify(row);
+  });
   eligibleRows.forEach(row => byKey.set(row.signal_key, row));
   const merged = [...byKey.values()].sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
   cacheRows(merged);
-  // Keep the local cache available offline, but propagate remote failures so the
-  // trading terminal can clearly show that cross-device sync is not complete.
-  if (eligibleRows.length) await syncRowsInBatches(eligibleRows);
+  // Keep the local cache available offline, and only send changed rows to avoid
+  // repeatedly rewriting the full lower-timeframe history on each market update.
+  if (changedRows.length) await syncRowsInBatches(changedRows);
 }
 
 export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
@@ -75,7 +80,7 @@ export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
     cacheRows(merged);
     return merged;
   } catch {
-    const official = new Map(TIMEFRAMES.map(timeframe => [timeframe.label, timeframe.granularity]));
+    const official = new Map([...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].map(timeframe => [timeframe.label, timeframe.granularity]));
     return local.filter(row => official.get(row.timeframe) === row.granularity)
       .sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
   }

@@ -24,7 +24,7 @@ type Props = {
 export function DashboardView({ selectedSymbols, assetMap, states, prices, loaded, soundsEnabled, unifiedSignals, onNavigate }: Props) {
   const [selectedTimeframe, setSelectedTimeframe] = useState('H4');
   const [showAllTimeframes, setShowAllTimeframes] = useState(false);
-  const unifiedSignal = unifiedSignals.find((signal) => signal.symbol === selectedSymbols[0]) ?? null;
+  const unifiedSignal = unifiedSignals.find((signal) => signal.symbol === selectedSymbols[0] && signal.timeframe === selectedTimeframe) ?? null;
   const chartTimeframes = [...ULTRA_FAST_CHART_TIMEFRAMES, ...TIMEFRAMES];
   const totalSignals = unifiedSignal ? 1 : 0;
 
@@ -40,16 +40,6 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   return (
     <>
       <style>{`@keyframes timeframe-slide-in { from { opacity: 0; transform: translateX(18px); filter: blur(3px); } to { opacity: 1; transform: translateX(0); filter: blur(0); } }`}</style>
-      <section className="mt-5 overflow-hidden rounded-2xl border-2 border-amber-300/40 bg-gradient-to-r from-amber-300/[0.13] via-surface/[0.06] to-accent/[0.08] p-4 shadow-[0_10px_34px_rgba(0,0,0,0.16)] sm:p-5" data-testid="dashboard-challenge-centre">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-300/10 text-amber-200"><Trophy className="h-6 w-6" /></span>
-            <div><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200">11 practical trading challenges</p><h3 className="mt-1 text-lg font-black text-ink">Challenge Centre</h3><p className="mt-1 text-xs leading-relaxed text-ink-2">Build market knowledge, risk discipline and consistent execution with guided lessons and checklists.</p></div>
-          </div>
-          <button type="button" onClick={() => onNavigate('trade-challenge')} data-testid="open-dashboard-challenge-centre" className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-300 to-yellow-500 px-5 py-3 text-sm font-black tracking-wide text-slate-950 shadow-[0_0_18px_rgba(245,190,65,.2)] transition-transform hover:-translate-y-0.5 sm:w-auto">OPEN CHALLENGE CENTRE <Trophy className="h-4 w-4" /></button>
-        </div>
-      </section>
-
       <section className="mt-7 overflow-hidden rounded-3xl border border-line/15 bg-gradient-to-br from-accent/[0.13] via-surface/[0.055] to-surface/[0.015] p-5 shadow-lg sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
@@ -111,7 +101,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
         </div>
       </div>
 
-      {unifiedSignal ? <section className="hud-panel mt-6 rounded-2xl border-2 border-accent/40 bg-accent/[0.06] p-5" aria-live="polite"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-accent">Unified dual-engine decision · Super 13 intelligence</p><h3 className={`mt-1 text-2xl font-black ${unifiedSignal.direction === 'BUY' ? 'text-up' : 'text-down'}`}>{unifiedSignal.direction} · {unifiedSignal.name}</h3><p className="mt-1 text-sm text-ink-2">{unifiedSignal.gradePercent}% alignment · {unifiedSignal.agreeing}/13 timeframes aligned</p></div><span className="rounded-full border border-accent/30 px-3 py-1.5 text-xs font-bold text-accent">ONE ACTIVE DECISION</span></div><p className="mt-3 text-sm leading-relaxed text-ink-2">{unifiedSignal.explanation}</p><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"><Metric label="Entry" value={unifiedSignal.levels.entry.toFixed(unifiedSignal.digits)} /><Metric label="Stop-loss" value={unifiedSignal.levels.stopLoss.toFixed(unifiedSignal.digits)} /><Metric label="Target 1" value={unifiedSignal.levels.tp1.toFixed(unifiedSignal.digits)} /><Metric label="Target 3" value={unifiedSignal.levels.tp3.toFixed(unifiedSignal.digits)} /></div><button type="button" onClick={() => onNavigate('super')} className="mt-4 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-canvas">View full unified signal</button></section> : <section className="mt-6 rounded-2xl border border-dashed border-line/20 bg-surface/[0.025] p-5"><p className="text-xs font-bold uppercase tracking-wider text-accent">Unified decision</p><p className="mt-1 text-sm text-ink-2">Waiting for all 13 timeframes to validate one direction. Each timeframe keeps its own entry, stop-loss and three targets below. H4 supplies the primary unified trade levels; the other timeframe levels remain separate context, never averaged together.</p></section>}
+      {unifiedSignal ? <section className="hud-panel mt-6 rounded-2xl border-2 border-accent/40 bg-accent/[0.06] p-5" aria-live="polite"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-accent">Independent timeframe decision · {unifiedSignal.timeframe}</p><h3 className={`mt-1 text-2xl font-black ${unifiedSignal.direction === 'BUY' ? 'text-up' : 'text-down'}`}>{unifiedSignal.direction} · {unifiedSignal.name}</h3><p className="mt-1 text-sm text-ink-2">{unifiedSignal.gradePercent}% cross-timeframe alignment · {unifiedSignal.agreeing}/{unifiedSignal.validReads} aligned</p></div><span className="rounded-full border border-accent/30 px-3 py-1.5 text-xs font-bold text-accent">{unifiedSignal.timeframe} SIGNAL</span></div><p className="mt-3 text-sm leading-relaxed text-ink-2">{unifiedSignal.explanation}</p><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"><Metric label="Entry" value={unifiedSignal.levels.entry.toFixed(unifiedSignal.digits)} /><Metric label="Stop-loss" value={unifiedSignal.levels.stopLoss.toFixed(unifiedSignal.digits)} /><Metric label="Target 1" value={unifiedSignal.levels.tp1.toFixed(unifiedSignal.digits)} /><Metric label="Target 3" value={unifiedSignal.levels.tp3.toFixed(unifiedSignal.digits)} /></div><button type="button" onClick={() => onNavigate('super')} className="mt-4 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-canvas">View full unified signal</button></section> : <section className="mt-6 rounded-2xl border border-dashed border-line/20 bg-surface/[0.025] p-5"><p className="text-xs font-bold uppercase tracking-wider text-accent">Unified decision</p><p className="mt-1 text-sm text-ink-2">Waiting for a confirmed {selectedTimeframe} signal. Each timeframe calculates its own direction, entry, stop-loss and three targets independently; no timeframe borrows or averages another timeframe's trade levels.</p></section>}
       {selectedSymbols.map((symbol) => {
         const asset = assetMap.get(symbol) ?? { symbol, name: symbol, fullName: symbol, digits: 4 };
         const assetStates = states[symbol] ?? {};
@@ -131,8 +121,8 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
             </div>
             <div className="hud-panel rounded-2xl border border-accent/25 bg-gradient-to-br from-accent/[0.10] via-surface/[0.05] to-surface/[0.02] p-4 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Select timeframe</p><p className="mt-1 text-xs text-ink-3">Choose a chart interval. S1 and S5 are analysis-only; signal timeframes retain their own levels.</p></div>
-                <span className="rounded-full border border-accent/25 px-3 py-1 text-[10px] font-semibold text-accent">18 chart intervals · 16 signal timeframes</span>
+                <div><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Select timeframe</p><p className="mt-1 text-xs text-ink-3">Choose a chart interval. Every interval has independent analysis and its own entry, stop-loss and targets.</p></div>
+                <span className="rounded-full border border-accent/25 px-3 py-1 text-[10px] font-semibold text-accent">22 chart and signal timeframes</span>
               </div>
               <div className="mt-4 overflow-hidden rounded-xl border border-[#293244] bg-[#111722] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_8px_24px_rgba(0,0,0,0.18)]"><div className="mb-2 flex items-center justify-between gap-2 px-1"><span className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Chart interval</span><span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-bold text-amber-200">{selectedTimeframe} selected</span></div><div className="flex snap-x gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]" role="group" aria-label={`Select ${asset.fullName} timeframe`}>
                 {chartTimeframes.map((timeframe) => (

@@ -1,5 +1,5 @@
 import type { Candle } from './deriv';
-import { TIMEFRAMES, type Asset, type TfState } from './sma';
+import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, type Asset, type TfState } from './sma';
 
 export type Direction = 'BUY' | 'SELL';
 export type SignalStatus = 'Open' | 'TP1' | 'TP2' | 'TP3' | 'Stopped';
@@ -119,9 +119,9 @@ export function flattenSignals(
   for (const [symbol, byGranularity] of Object.entries(states)) {
     const asset = assetBySymbol.get(symbol);
     for (const state of Object.values(byGranularity)) {
-      if (state.granularity < 1800) continue;
-      if (!TIMEFRAMES.some((timeframe) => timeframe.granularity === state.granularity && timeframe.label === state.label)) continue;
-      const officialTimeframe = TIMEFRAMES.find((timeframe) =>
+      const supportedTimeframes = [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES];
+      if (!supportedTimeframes.some((timeframe) => timeframe.granularity === state.granularity && timeframe.label === state.label)) continue;
+      const officialTimeframe = supportedTimeframes.find((timeframe) =>
         timeframe.granularity === state.granularity && timeframe.label === state.label,
       );
       if (!officialTimeframe) continue;

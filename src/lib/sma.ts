@@ -12,9 +12,9 @@ export type Timeframe = {
 const CHART_HISTORY_CANDLES = 1440;
 
 export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
-  { granularity: 60, label: 'M1', role: 'Chart analysis only · 1-minute candles', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 300, label: 'M5', role: 'Chart analysis only · 5-minute candles', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 900, label: 'M15', role: 'Chart analysis only · 15-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 60, label: 'M1', role: 'Full signal analysis · 1-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 300, label: 'M5', role: 'Full signal analysis · 5-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 900, label: 'M15', role: 'Full signal analysis · 15-minute candles', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 1800, label: 'M30', role: 'Market structure and confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 3600, label: 'H1', role: 'Short-term confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 7200, label: 'H2', role: 'Short-term structure', candleCount: CHART_HISTORY_CANDLES },
@@ -32,16 +32,16 @@ export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
 ];
 
 export const FAST_TIMEFRAMES: Timeframe[] = [
-  { granularity: 10, label: 'S10', role: 'Chart analysis only · 10-second candles', candleCount: 1500 },
-  { granularity: 15, label: 'S15', role: 'Chart analysis only · 15-second candles', candleCount: 1500 },
-  { granularity: 30, label: 'S30', role: 'Chart analysis only · 30-second candles', candleCount: 1500 },
+  { granularity: 10, label: 'S10', role: 'Full signal analysis · 10-second candles · execution disabled', candleCount: 1500 },
+  { granularity: 15, label: 'S15', role: 'Full signal analysis · 15-second candles · execution disabled', candleCount: 1500 },
+  { granularity: 30, label: 'S30', role: 'Full signal analysis · 30-second candles · execution disabled', candleCount: 1500 },
 ];
 
-// M30 and higher are signal timeframes. Every lower interval remains chart-only.
+// Every configured timeframe receives full analysis; execution eligibility is gated separately at M30.
 export const TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...OFFICIAL_TIMEFRAMES];
 export const ULTRA_FAST_CHART_TIMEFRAMES: Timeframe[] = [
-  { granularity: 1, label: 'S1', role: 'Chart analysis only · 1-second candles', candleCount: 1500 },
-  { granularity: 5, label: 'S5', role: 'Chart analysis only · 5-second candles', candleCount: 1500 },
+  { granularity: 1, label: 'S1', role: 'Full signal analysis · 1-second candles · execution disabled', candleCount: 1500 },
+  { granularity: 5, label: 'S5', role: 'Full signal analysis · 5-second candles · execution disabled', candleCount: 1500 },
 ];
 export const CHART_ONLY_TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES];
 
@@ -210,8 +210,9 @@ function rollingStats(values: number[], period: number): Stats[] {
 // Signals follow the simple rule: a confirmed close above SMA20 is BUY; below is SELL.
 // Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
 
-// Timeframes below M30 are chart/visual-analysis only; they never produce
-// indicator-derived trading outputs or signals.
+// M30 is the minimum timeframe eligible for automated execution.
+// Lower intervals still receive their own full indicator, crossover, and signal
+// calculations for dashboard analysis; execution consumers must enforce this gate.
 export const MIN_SIGNAL_GRANULARITY = 1800;
 
 // Only candles whose period has fully closed are used; the forming candle is ignored.
@@ -219,26 +220,8 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const orderedCandles = [...candles].sort((a, b) => a.epoch - b.epoch);
   const confirmed = orderedCandles.filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
 
-  // Preserve candle history for charts below M30, but deliberately skip SMA,
-  // Bollinger, crossover, and outcome calculations on those intervals.
-  if (timeframe.granularity < MIN_SIGNAL_GRANULARITY) {
-    return {
-      granularity: timeframe.granularity,
-      label: timeframe.label,
-      role: timeframe.role,
-      candles: confirmed,
-      chartCandles: orderedCandles,
-      signals: [],
-      latestSignal: null,
-      currentSma: null,
-      stdDev: null,
-      lastClose: null,
-      bbHigh: null,
-      bbLow: null,
-      updatedEpoch: confirmed[confirmed.length - 1]?.epoch ?? null,
-    };
-  }
-
+  // Every timeframe receives independent SMA20, Bollinger, crossover, and
+  // outcome calculations. A signal's timeframe remains explicit in its state.
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
@@ -270,7 +253,7 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
 
     signals.push({
       direction,
-      signalEpoch: confirmed[i - 1].epoch + timeframe.granularity * fraction,
+      signalEpoch: Math.floor(confirmed[i - 1].epoch + timeframe.granularity * fraction),
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });

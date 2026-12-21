@@ -62,7 +62,7 @@ for (const [label, condition] of [
   ['signal history is scoped to the authenticated member', worker.includes('column: "user_id", values: [account.$id]')],
   ['signal history uses deterministic member-specific row IDs', worker.includes('sha256(`${account.$id}|${record.signal_key}`)')],
   ['signal history batches are bounded', worker.includes('body.records.length > 50') && worker.includes('contentLength > 64_000')],
-  ['signal records accept all sixteen timeframes including 10s, 15s, and 30s', worker.includes("'10s': 10, '15s': 15, '30s': 30, M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H2: 7200, H3: 10800, H4: 14400, H6: 21600, H8: 28800, H12: 43200, D1: 86400, W1: 604800")],
+  ['signal records accept all twenty-two analysis timeframes including S1/S5, seconds, minutes, hours, and months', worker.includes("S1: 1, S5: 5, S10: 10, S15: 15, S30: 30, M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H2: 7200, H3: 10800, H4: 14400, H6: 21600, H8: 28800, H12: 43200, D1: 86400, W1: 604800, '1M': 2678400, '3M': 7948800, '6M': 15897600, '12M': 31622400")],
   ['referral API enforces company membership approval', worker.includes('isApprovedMember') && worker.includes('membership_approval_required')],
   ['company genesis root is bootstrapped idempotently', referrals.includes('ensureGenesisRootRow') && referrals.includes('company_genesis_profile_invalid')],
   ['approved members without an upline can be assigned to company genesis', referrals.includes('/api/referrals/assign-genesis') && referrals.includes('sponsor_user_id: genesis.user_id')],
