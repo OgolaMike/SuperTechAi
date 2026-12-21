@@ -210,8 +210,9 @@ function rollingStats(values: number[], period: number): Stats[] {
 // Signals follow the simple rule: a confirmed close above SMA20 is BUY; below is SELL.
 // Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
 
-// Timeframes below M30 are chart/visual-analysis only; they never produce
-// indicator-derived trading outputs or signals.
+// M30 is the minimum timeframe eligible for automated execution.
+// Lower intervals still receive their own full indicator, crossover, and signal
+// calculations for dashboard analysis; execution consumers must enforce this gate.
 export const MIN_SIGNAL_GRANULARITY = 1800;
 
 // Only candles whose period has fully closed are used; the forming candle is ignored.
@@ -219,26 +220,8 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const orderedCandles = [...candles].sort((a, b) => a.epoch - b.epoch);
   const confirmed = orderedCandles.filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
 
-  // Preserve candle history for charts below M30, but deliberately skip SMA,
-  // Bollinger, crossover, and outcome calculations on those intervals.
-  if (timeframe.granularity < MIN_SIGNAL_GRANULARITY) {
-    return {
-      granularity: timeframe.granularity,
-      label: timeframe.label,
-      role: timeframe.role,
-      candles: confirmed,
-      chartCandles: orderedCandles,
-      signals: [],
-      latestSignal: null,
-      currentSma: null,
-      stdDev: null,
-      lastClose: null,
-      bbHigh: null,
-      bbLow: null,
-      updatedEpoch: confirmed[confirmed.length - 1]?.epoch ?? null,
-    };
-  }
-
+  // Every timeframe receives independent SMA20, Bollinger, crossover, and
+  // outcome calculations. A signal's timeframe remains explicit in its state.
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
