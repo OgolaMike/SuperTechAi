@@ -54,13 +54,18 @@ function cacheRows(rows: SignalRecordRow[]): void {
 
 export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
   const eligibleRows = rows.filter(row => row.granularity >= 1);
-  const byKey = new Map(readRows().filter(row => row.granularity >= 1).map(row => [row.signal_key, row]));
+  const existingRows = readRows().filter(row => row.granularity >= 1);
+  const byKey = new Map(existingRows.map(row => [row.signal_key, row]));
+  const changedRows = eligibleRows.filter(row => {
+    const previous = byKey.get(row.signal_key);
+    return !previous || JSON.stringify(previous) !== JSON.stringify(row);
+  });
   eligibleRows.forEach(row => byKey.set(row.signal_key, row));
   const merged = [...byKey.values()].sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
   cacheRows(merged);
-  // Keep the local cache available offline, but propagate remote failures so the
-  // trading terminal can clearly show that cross-device sync is not complete.
-  if (eligibleRows.length) await syncRowsInBatches(eligibleRows);
+  // Keep the local cache available offline, and only send changed rows to avoid
+  // repeatedly rewriting the full lower-timeframe history on each market update.
+  if (changedRows.length) await syncRowsInBatches(changedRows);
 }
 
 export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
