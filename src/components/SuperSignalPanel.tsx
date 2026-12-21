@@ -23,8 +23,12 @@ type Props = {
   onOpenDashboard: (symbol: string, granularity: number) => void;
 };
 
+function recordGranularity(record: SuperSignalRecord): number {
+  return record.timeframe_granularity ?? Number(record.signal_key.split('|')[1]) || 1800;
+}
+
 function statesForRecord(record: SuperSignalRecord, states: Record<string, Record<number, TfState>>) {
-  return states[record.symbol]?.[record.timeframe_granularity ?? 1800]?.candles ?? [];
+  return states[record.symbol]?.[recordGranularity(record)]?.candles ?? [];
 }
 
 function signalKey(signal: Pick<SuperSignal, 'symbol' | 'direction' | 'signalEpoch' | 'timeframeGranularity'>) {
@@ -37,8 +41,6 @@ function fromLiveSignal(signal: SuperSignal): SuperSignalRecord {
     symbol: signal.symbol,
     asset_name: signal.name,
     digits: signal.digits,
-    timeframe_granularity: signal.timeframeGranularity,
-    timeframe: signal.timeframe,
     direction: signal.direction,
     signal_epoch: signal.signalEpoch,
     entry: signal.levels.entry,
