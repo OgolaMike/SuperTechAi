@@ -32,16 +32,16 @@ export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
 ];
 
 export const FAST_TIMEFRAMES: Timeframe[] = [
-  { granularity: 10, label: 'S10', role: 'Chart analysis only · 10-second candles', candleCount: 1500 },
-  { granularity: 15, label: 'S15', role: 'Chart analysis only · 15-second candles', candleCount: 1500 },
-  { granularity: 30, label: 'S30', role: 'Chart analysis only · 30-second candles', candleCount: 1500 },
+  { granularity: 10, label: 'S10', role: 'Full signal analysis · 10-second candles · execution disabled', candleCount: 1500 },
+  { granularity: 15, label: 'S15', role: 'Full signal analysis · 15-second candles · execution disabled', candleCount: 1500 },
+  { granularity: 30, label: 'S30', role: 'Full signal analysis · 30-second candles · execution disabled', candleCount: 1500 },
 ];
 
-// M30 and higher are signal timeframes. Every lower interval remains chart-only.
+// Every configured timeframe receives full analysis; execution eligibility is gated separately at M30.
 export const TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...OFFICIAL_TIMEFRAMES];
 export const ULTRA_FAST_CHART_TIMEFRAMES: Timeframe[] = [
-  { granularity: 1, label: 'S1', role: 'Chart analysis only · 1-second candles', candleCount: 1500 },
-  { granularity: 5, label: 'S5', role: 'Chart analysis only · 5-second candles', candleCount: 1500 },
+  { granularity: 1, label: 'S1', role: 'Full signal analysis · 1-second candles · execution disabled', candleCount: 1500 },
+  { granularity: 5, label: 'S5', role: 'Full signal analysis · 5-second candles · execution disabled', candleCount: 1500 },
 ];
 export const CHART_ONLY_TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES];
 
