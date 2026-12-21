@@ -12,9 +12,9 @@ export type Timeframe = {
 const CHART_HISTORY_CANDLES = 1440;
 
 export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
-  { granularity: 60, label: 'M1', role: 'Chart analysis only · 1-minute candles', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 300, label: 'M5', role: 'Chart analysis only · 5-minute candles', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 900, label: 'M15', role: 'Chart analysis only · 15-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 60, label: 'M1', role: 'Full signal analysis · 1-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 300, label: 'M5', role: 'Full signal analysis · 5-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 900, label: 'M15', role: 'Full signal analysis · 15-minute candles', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 1800, label: 'M30', role: 'Market structure and confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 3600, label: 'H1', role: 'Short-term confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 7200, label: 'H2', role: 'Short-term structure', candleCount: CHART_HISTORY_CANDLES },
