@@ -560,8 +560,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
-          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <span className="rounded-md border border-amber-300/35 bg-amber-300/10 px-2 py-1 text-[10px] font-bold tracking-wide text-amber-200">{resolvedHigherTimeframeLabel} CONTEXT · SHARED PRICE SCALE</span>}
-          <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB 2.5 / 3.0 / 3.5σ</span>
+          <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <span className="rounded-md border border-amber-300/25 bg-amber-300/[0.06] px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">{resolvedHigherTimeframeLabel} context</span>}
+          <span className="text-[9px] font-medium text-slate-400">SMA 20 · BB 2.5 / 3 / 3.5σ</span>
           <ChartStylePicker value={chartStyle} onChange={setChartStyle} />
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.5 — SOLID</span><span>3.0 – DASHED</span><span>3.5 · DOTTED</span></span>
         </div>
@@ -587,16 +587,16 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.20" />
             </linearGradient>
             <linearGradient id={`${gradientId}-left`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stopColor={leftRegime} stopOpacity="0.42" />
-              <stop offset="100%" stopColor={leftRegime} stopOpacity="0.20" />
+              <stop offset="0%" stopColor={leftRegime} stopOpacity="0.16" />
+              <stop offset="100%" stopColor={leftRegime} stopOpacity="0.07" />
             </linearGradient>
             <linearGradient id={`${gradientId}-right`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stopColor={rightRegime} stopOpacity="0.24" />
-              <stop offset="100%" stopColor={rightRegime} stopOpacity="0.42" />
+              <stop offset="0%" stopColor={rightRegime} stopOpacity="0.07" />
+              <stop offset="100%" stopColor={rightRegime} stopOpacity="0.16" />
             </linearGradient>
           </defs>
 
-          {direction ? <><rect x={PAD.left} y={PAD.top} width={Math.max(0, transitionX - PAD.left)} height={plotH} fill={`url(#${gradientId}-left)`} /><rect x={transitionX} y={PAD.top} width={Math.max(0, svgWidth - PAD.right - transitionX)} height={plotH} fill={`url(#${gradientId}-right)`} /></> : null}
+          {direction ? <><rect x={PAD.left} y={PAD.top} width={Math.max(0, transitionX - PAD.left)} height={plotH} fill={`url(#${gradientId}-left)`} opacity="0.28" /><rect x={transitionX} y={PAD.top} width={Math.max(0, svgWidth - PAD.right - transitionX)} height={plotH} fill={`url(#${gradientId}-right)`} opacity="0.28" /></> : null}
 
           {gridPrices.map((price, index) => {
             const gy = y(price);
@@ -617,8 +617,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
           {levelsToDraw.map((level) => <g key={level.label}>
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(level.value)} y2={y(level.value)} stroke={level.color} strokeWidth={level.width} strokeDasharray={level.dash} strokeOpacity="0.92" />
-            <rect x={PAD.left + 8} y={(levelLabelY.get(level.label) ?? y(level.value)) - 13} width={level.label.length * 7.4 + 22} height="21" rx="5" fill="#07111f" fillOpacity="0.96" stroke={level.color} strokeWidth="1.2" />
-            <text x={PAD.left + 17} y={(levelLabelY.get(level.label) ?? y(level.value)) + 1} fill={level.color} fontSize="11" fontWeight="800" letterSpacing="0.45">{level.label}</text>
+            <rect x={PAD.left + 8} y={(levelLabelY.get(level.label) ?? y(level.value)) - 13} width={level.label.length * 6.4 + 18} height="18" rx="4" fill="#07111f" fillOpacity="0.82" stroke={level.color} strokeOpacity="0.72" strokeWidth="1" />
+            <text x={PAD.left + 17} y={(levelLabelY.get(level.label) ?? y(level.value)) + 1} fill={level.color} fontSize="9" fontWeight="700" letterSpacing="0.25">{level.label}</text>
           </g>)}
 
           {isLineStyle ? <g>
@@ -666,16 +666,16 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               y1={y(resolvedHigherTimeframeCandle.open)}
               y2={y(resolvedHigherTimeframeCandle.open)}
               stroke="#f8df91"
-              strokeWidth="1.6"
-              strokeDasharray="4 5"
-              strokeOpacity="0.58"
+              strokeWidth="1.25"
+              strokeDasharray="3 5"
+              strokeOpacity="0.42"
               vectorEffect="non-scaling-stroke"
             />
-            <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3.5" fill="#f8df91" fillOpacity="0.72" />
+            <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3" fill="#f8df91" fillOpacity="0.62" />
             <g data-testid="higher-timeframe-open-label" pointerEvents="none">
               <rect
-                x={Math.min(x(contextOpenAnchorIndex) + 7, higherCandleX - 126)}
-                y={y(resolvedHigherTimeframeCandle.open) - 25}
+                x={Math.max(PAD.left + 8, Math.min(higherCandleX - 132, x(contextOpenAnchorIndex) + (higherCandleX - x(contextOpenAnchorIndex)) * 0.62))}
+                y={Math.max(PAD.top + 4, y(resolvedHigherTimeframeCandle.open) - 31)}
                 width={Math.max(112, (resolvedHigherTimeframeLabel.length + 13) * 6.2)}
                 height="19"
                 rx="5"
@@ -685,8 +685,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
                 strokeOpacity="0.58"
               />
               <text
-                x={Math.min(x(contextOpenAnchorIndex) + 13, higherCandleX - 120)}
-                y={y(resolvedHigherTimeframeCandle.open) - 12}
+                x={Math.max(PAD.left + 14, Math.min(higherCandleX - 126, x(contextOpenAnchorIndex) + (higherCandleX - x(contextOpenAnchorIndex)) * 0.62 + 6))}
+                y={Math.max(PAD.top + 17, y(resolvedHigherTimeframeCandle.open) - 18)}
                 fill="#ffe7a0"
                 fontSize="10"
                 fontWeight="800"
