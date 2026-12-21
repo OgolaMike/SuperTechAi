@@ -88,7 +88,10 @@ export function MemberProfileDialBox({ email }: { email: string }) {
     let newFileId = '';
     try {
       const uploaded = await appwriteUploadFile(AVATAR_BUCKET, file, [
-        `read("user:${profile.id}")`, `update("user:${profile.id}")`, `delete("user:${profile.id}")`,
+        `create("user:${profile.id}")`,
+        `read("user:${profile.id}")`,
+        `update("user:${profile.id}")`,
+        `delete("user:${profile.id}")`,
       ]);
       newFileId = uploaded.$id;
       const prefs = await appwriteAccount.getPrefs();
