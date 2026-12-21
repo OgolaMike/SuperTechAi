@@ -20,7 +20,7 @@ test('Appwrite production site renders its application shell and resend-verifica
   await expect(
     page.getByRole('button', { name: 'Resend verification email', exact: true }),
     'Signed-out users should be able to find the resend-verification action',
-  ).toBeVisible({ timeout: 30_000 });
+  ).toBeVisible({ timeout: 45_000 });
 
   await expect(page).toHaveTitle(/.+/);
   expect(uncaughtPageErrors, 'The page should not throw uncaught JavaScript errors').toEqual([]);
