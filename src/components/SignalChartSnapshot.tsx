@@ -408,17 +408,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
   const higherCandleX = x(data.length - 1) + candleSpacing * 3.5;
-  // Link the context candle's open to the selected-timeframe candle containing
-  // its opening timestamp. Use the visible left edge if its origin is off-screen.
+  // Anchor the higher-timeframe open only to a selected-timeframe candle
+  // whose opening epoch exactly matches the parent candle's opening epoch.
+  // Never substitute a containing, nearest, first, or last candle: that would
+  // visually claim an opening-time relationship that the feed has not supplied.
   const contextOpenAnchorIndex = resolvedHigherTimeframeCandle
-    ? (() => {
-        const originIndex = data.findIndex((candle) =>
-          candle.epoch <= resolvedHigherTimeframeCandle.epoch
-          && candle.epoch + granularity > resolvedHigherTimeframeCandle.epoch,
-        );
-        if (originIndex >= 0) return originIndex;
-        return resolvedHigherTimeframeCandle.epoch < data[0].epoch ? 0 : data.length - 1;
-      })()
+    ? data.findIndex((candle) => candle.epoch === resolvedHigherTimeframeCandle.epoch)
     : -1;
 
   useEffect(() => {
