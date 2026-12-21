@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowUpRight, Clock3, Loader2, RefreshCw, Sparkles } fr
 import { formatDateTime, formatPrice } from '@/lib/sma';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import type { SuperSignal } from '@/lib/intelligence';
+import type { SignalView } from '@/lib/signals';
 import type { SuperSignalRecord } from '@/hooks/useSuperSignalRecords';
 import type { TfState } from '@/lib/sma';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
@@ -10,6 +11,7 @@ import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
 type Props = {
   selectedSignalKey?: string;
   signals: SuperSignal[];
+  timeframeSignals: SignalView[];
   records: SuperSignalRecord[];
   recordsLoading: boolean;
   recordsError: string | null;
@@ -65,10 +67,19 @@ function fromLiveSignal(signal: SuperSignal): SuperSignalRecord {
 
 export function SuperSignalPanel({
   selectedSignalKey,
-  signals, records, recordsLoading, recordsError, onRefreshRecords,
+  signals, timeframeSignals, records, recordsLoading, recordsError, onRefreshRecords,
   prices, loaded, states, onOpenDashboard,
 }: Props) {
   const [selectedKey, setSelectedKey] = useState('');
+  const latestByTimeframe = useMemo(() => {
+    const latest = new Map<string, SignalView>();
+    for (const item of timeframeSignals) {
+      const key = `${item.symbol}|${item.granularity}`;
+      const current = latest.get(key);
+      if (!current || item.signal.signalEpoch > current.signal.signalEpoch) latest.set(key, item);
+    }
+    return [...latest.values()].sort((a, b) => a.granularity - b.granularity || a.symbol.localeCompare(b.symbol));
+  }, [timeframeSignals]);
 
   const allRecords = useMemo(() => {
     const byKey = new Map(records.map((record) => [record.signal_key, record]));
@@ -103,6 +114,36 @@ export function SuperSignalPanel({
 
   return (
     <div className="space-y-4">
+      <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Independent timeframe signals</div>
+            <p className="mt-1 text-sm text-ink-2">Each timeframe has its own confirmed entry, stop-loss and three targets. These are analytical signals, not broker execution instructions.</p>
+          </div>
+          <span className="rounded-full border border-line/15 px-3 py-1 text-xs font-semibold text-ink-2">{latestByTimeframe.length} active timeframe reads</span>
+        </div>
+        {latestByTimeframe.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line/15 p-4 text-sm text-ink-3">Waiting for enough confirmed candles to calculate timeframe-specific signals.</p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {latestByTimeframe.map((item) => (
+              <button key={item.key} type="button" onClick={() => onOpenDashboard(item.symbol, item.granularity)}
+                className="min-w-0 rounded-xl border border-line/10 bg-surface/[0.035] p-3 text-left transition-colors hover:border-accent/30 hover:bg-surface/[0.06]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-semibold text-ink">{item.assetName} · {item.timeframe}</span>
+                  <span className={`rounded-md px-2 py-1 text-[10px] font-black ${item.signal.direction === 'BUY' ? 'bg-up/10 text-up' : 'bg-down/10 text-down'}`}>{item.signal.direction}</span>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                  <span className="text-ink-3">Entry</span><span className="text-right font-mono text-ink">{formatPrice(item.signal.levels.entry, item.digits)}</span>
+                  <span className="text-ink-3">Stop-loss</span><span className="text-right font-mono text-down">{formatPrice(item.signal.levels.stopLoss, item.digits)}</span>
+                  <span className="text-ink-3">TP1 / TP2 / TP3</span><span className="text-right font-mono text-up">{formatPrice(item.signal.levels.tp1, item.digits)} / {formatPrice(item.signal.levels.tp2, item.digits)} / {formatPrice(item.signal.levels.tp3, item.digits)}</span>
+                </div>
+                <div className="mt-2 text-[10px] text-ink-3">{formatDateTime(item.signal.signalEpoch)} · {item.signal.outcome.status}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Super Signal history</div>
