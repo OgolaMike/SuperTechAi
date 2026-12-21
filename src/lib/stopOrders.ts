@@ -142,6 +142,8 @@ export function buildStopOrderIdeas(
     const price = prices[asset.symbol];
     if (price == null) continue;
     for (const timeframe of OFFICIAL_TIMEFRAMES) {
+      // Lower-timeframe signals are analytical only and must never stage order ideas.
+      if (timeframe.granularity < 1800) continue;
       ideas.push(...scanTimeframe(asset, statesBySymbol[asset.symbol]?.[timeframe.granularity], price, nowEpoch));
     }
   }
