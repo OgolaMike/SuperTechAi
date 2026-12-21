@@ -1,24 +1,17 @@
-import { isStale, OFFICIAL_TIMEFRAMES, FAST_TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, type Asset, type TfState } from './sma';
+import { isStale, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, type Asset, type TfState } from './sma';
 import type { Direction, SignalLevels } from './signals';
 
 export type Bias = 'Bullish' | 'Bearish' | 'Neutral' | 'No data';
-export type Classification =
-  | 'Strong alignment'
-  | 'Moderate alignment'
-  | 'Early signal'
-  | 'Counter-trend';
+export type Classification = 'Strong alignment' | 'Moderate alignment' | 'Early signal' | 'Counter-trend';
 
-export type TimeframeRead = {
-  label: string;
-  bias: Bias;
-  valid: boolean;
-  agrees: boolean;
-};
+export type TimeframeRead = { label: string; bias: Bias; valid: boolean; agrees: boolean };
 
 export type SuperSignal = {
   symbol: string;
   name: string;
   digits: number;
+  timeframe: string;
+  timeframeGranularity: number;
   direction: Direction;
   classification: Classification;
   levels: SignalLevels;
@@ -33,14 +26,9 @@ export type SuperSignal = {
   confirmationEpoch: number;
 };
 
-const PRIMARY_LABEL = 'H4';
-const INTELLIGENCE_OFFICIAL_TIMEFRAMES = OFFICIAL_TIMEFRAMES.filter((timeframe) => timeframe.granularity >= 1800);
-const FRESH_PRIMARY_CANDLES = 8;
+const ALL_ANALYSIS_TIMEFRAMES = [...ULTRA_FAST_CHART_TIMEFRAMES, ...TIMEFRAMES];
+const FRESH_SIGNAL_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
-const SMA_PERIOD = 20;
-
-// H4 owns the signal. Supporting frames contribute confirmation, never a competing direction.
-const MIN_SUPPORTING_ALIGNMENT = 8;
 const CLASSIFICATION_RANK: Record<Classification, number> = {
   'Strong alignment': 0,
   'Moderate alignment': 1,
@@ -117,79 +105,62 @@ function describeAge(seconds: number): string {
   return `${Math.floor(seconds / 86400)} days ago`;
 }
 
-function evaluateSymbol(
+function evaluateTimeframeSignal(
   asset: Asset,
   states: Record<number, TfState>,
+  timeframe: (typeof ALL_ANALYSIS_TIMEFRAMES)[number],
   nowEpoch: number,
 ): SuperSignal | null {
-  const readings = INTELLIGENCE_OFFICIAL_TIMEFRAMES.map((timeframe) => {
-    const state = states[timeframe.granularity];
-    const bias = state && !isStale(state, nowEpoch) ? biasOf(state) : ('No data' as Bias);
-    return { label: timeframe.label, valid: bias !== 'No data', bias };
-  });
-  // Every interval below M30 remains available for chart analysis only. It never gates
-  // the H4-led signal, contributes to the core grade, or supplies a calculated bias.
-  const shortTermReadings = [...FAST_TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].map((timeframe) => {
-    const state = states[timeframe.granularity];
-    const bias = state && !isStale(state, nowEpoch) ? biasOf(state) : ('No data' as Bias);
-    return { label: timeframe.label, valid: bias !== 'No data', bias };
-  });
-
-  const primaryState = states[INTELLIGENCE_OFFICIAL_TIMEFRAMES.find((tf) => tf.label === PRIMARY_LABEL)!.granularity];
+  const primaryState = states[timeframe.granularity];
   const signal = primaryState?.latestSignal;
-  if (!signal || signal.outcome.closed) return null;
-  if (nowEpoch - signal.signalEpoch > FRESH_PRIMARY_CANDLES * primaryState.granularity) return null;
+  if (!primaryState || !signal || signal.outcome.closed || isStale(primaryState, nowEpoch)) return null;
+  if (nowEpoch - signal.signalEpoch > FRESH_SIGNAL_CANDLES * timeframe.granularity) return null;
 
-  const { direction, levels } = signal;
-  const expected = expectedBias(direction);
-  const supportingReads = readings.filter((reading) => reading.label !== PRIMARY_LABEL);
-  const supportingAligned = supportingReads.filter((reading) => reading.valid && reading.bias === expected).length;
-  const anyTimeframeOpposes = supportingReads.some((reading) => reading.valid && reading.bias !== 'Neutral' && reading.bias !== expected);
-
-  // Keep H4 authoritative. Entry requires at least eight of nine supporting M30+ frames and no opposing M30+ read.
-  if (supportingReads.length !== INTELLIGENCE_OFFICIAL_TIMEFRAMES.length - 1 || supportingReads.some((reading) => !reading.valid) || supportingAligned < MIN_SUPPORTING_ALIGNMENT || anyTimeframeOpposes) return null;
-
-  const confirmations = INTELLIGENCE_OFFICIAL_TIMEFRAMES.map((timeframe) => {
-    const state = states[timeframe.granularity];
-    return {
-      label: timeframe.label,
-      epoch: state ? latestAlignmentEpoch(state, expected) : null,
-    };
+  const expected = expectedBias(signal.direction);
+  const readings = ALL_ANALYSIS_TIMEFRAMES.map((item) => {
+    const state = states[item.granularity];
+    const bias = state && !isStale(state, nowEpoch) ? biasOf(state) : ('No data' as Bias);
+    return { label: item.label, valid: bias !== 'No data', bias };
   });
-
-  // A missing transition history is not allowed to invent a stronger grade.
-  if (confirmations.some((item) => item.epoch == null)) return null;
-
-  const validConfirmations = confirmations.filter(
-    (item): item is { label: string; epoch: number } => item.epoch !== null,
-  );
-  const latestConfirmation = validConfirmations.reduce((latest, item) =>
-    item.epoch > latest.epoch ? item : latest,
-  );
-  const confirmationTimeframe = latestConfirmation.label;
-  const confirmationEpoch = latestConfirmation.epoch;
-  const gradePercent = Math.round((supportingAligned / supportingReads.length) * 100);
-
-  const classification: Classification = supportingAligned >= 6 ? 'Strong alignment' : 'Moderate alignment';
+  const supporting = readings.filter((reading) => reading.label !== timeframe.label);
+  const validSupporting = supporting.filter((reading) => reading.valid);
+  const aligned = validSupporting.filter((reading) => reading.bias === expected).length;
+  const opposing = validSupporting.filter((reading) => reading.bias !== 'Neutral' && reading.bias !== expected).length;
+  const gradePercent = validSupporting.length
+    ? Math.round((aligned / validSupporting.length) * 100)
+    : 0;
+  const classification: Classification = opposing > 0
+    ? 'Counter-trend'
+    : gradePercent >= 75 ? 'Strong alignment'
+      : gradePercent >= 50 ? 'Moderate alignment' : 'Early signal';
+  const confirmation = validSupporting
+    .filter((reading) => reading.bias === expected)
+    .map((reading) => ({
+      label: reading.label,
+      epoch: ALL_ANALYSIS_TIMEFRAMES.find((item) => item.label === reading.label)?.granularity ?? 0,
+    }))
+    .sort((a, b) => b.epoch - a.epoch)[0];
   const dailyBias = readings.find((reading) => reading.label === 'D1')?.bias ?? 'No data';
   const explanation = [
-    `H4 generated the primary ${direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
-    `${supportingAligned} of ${supportingReads.length} supporting M30+ timeframes confirm H4; no M30+ timeframe is pointing against the direction; the remaining frames are neutral.`,
-    `${confirmationTimeframe} was the latest core timeframe to join alignment, giving this H4 signal a ${gradePercent}% support grade.`,
-    'All timeframes below M30 are chart-only and do not alter core confirmation, signal direction, or grade.',
+    `${timeframe.label} generated its own ${signal.direction} signal ${describeAge(nowEpoch - signal.signalEpoch)}.`,
+    `${aligned} of ${validSupporting.length} other available timeframes currently agree; ${opposing} oppose the direction.`,
+    `This timeframe's independent signal has a ${gradePercent}% cross-timeframe alignment grade. Its entry, stop-loss and targets are calculated from its own candle data.`,
+    'Signal visibility is available on every timeframe. Automated execution remains separately gated to M30 and above; Break & Retest execution remains M30-only.',
   ].join(' ');
 
   return {
     symbol: asset.symbol,
     name: asset.name,
     digits: asset.digits,
-    direction,
+    timeframe: timeframe.label,
+    timeframeGranularity: timeframe.granularity,
+    direction: signal.direction,
     classification,
-    levels,
+    levels: signal.levels,
     dailyBias,
-    agreeing: supportingAligned + 1,
-    validReads: INTELLIGENCE_OFFICIAL_TIMEFRAMES.length,
-    reads: [...readings, ...shortTermReadings].map((reading) => ({
+    agreeing: aligned + 1,
+    validReads: validSupporting.length + 1,
+    reads: readings.map((reading) => ({
       label: reading.label,
       bias: reading.bias,
       valid: reading.valid,
@@ -198,8 +169,8 @@ function evaluateSymbol(
     explanation,
     signalEpoch: signal.signalEpoch,
     gradePercent,
-    confirmationTimeframe,
-    confirmationEpoch,
+    confirmationTimeframe: confirmation?.label ?? timeframe.label,
+    confirmationEpoch: confirmation?.epoch ?? signal.signalEpoch,
   };
 }
 
@@ -212,8 +183,10 @@ export function buildSuperSignals(
   for (const asset of assets) {
     const states = statesBySymbol[asset.symbol];
     if (!states) continue;
-    const signal = evaluateSymbol(asset, states, nowEpoch);
-    if (signal) signals.push(signal);
+    for (const timeframe of ALL_ANALYSIS_TIMEFRAMES) {
+      const signal = evaluateTimeframeSignal(asset, states, timeframe, nowEpoch);
+      if (signal) signals.push(signal);
+    }
   }
   return signals.sort(
     (a, b) =>
