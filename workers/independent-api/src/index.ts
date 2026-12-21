@@ -1204,7 +1204,7 @@ export default {
         });
         if (!response.ok) return json({ error: "signal_history_read_failed" }, 503, cors);
         const payload = await response.json() as { rows?: Array<Record<string, unknown>> };
-        const rows = (payload.rows || []).filter(row => row.user_id === account.$id && Number(row.granularity) >= 900).map(row => {
+        const rows = (payload.rows || []).filter(row => row.user_id === account.$id && Number(row.granularity) >= 1).map(row => {
           const record = { ...row };
           for (const key of ["$id", "$createdAt", "$updatedAt", "$permissions", "user_id"]) delete record[key];
           return record;
@@ -1226,7 +1226,7 @@ export default {
         if (!body || !Array.isArray(body.records) || body.records.length < 1 || body.records.length > 50) {
           return json({ error: "invalid_signal_batch" }, 400, cors);
         }
-        const timeframeSeconds: Record<string, number> = { '10s': 10, '15s': 15, '30s': 30, M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H2: 7200, H3: 10800, H4: 14400, H6: 21600, H8: 28800, H12: 43200, D1: 86400, W1: 604800 };
+        const timeframeSeconds: Record<string, number> = { S1: 1, S5: 5, S10: 10, S15: 15, S30: 30, M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H2: 7200, H3: 10800, H4: 14400, H6: 21600, H8: 28800, H12: 43200, D1: 86400, W1: 604800, '1M': 2678400, '3M': 7948800, '6M': 15897600, '12M': 31622400 };
         const numericFields = ["entry", "stop_loss", "tp1", "tp2", "tp3", "band_mean", "band_deviation"];
         const optionalEpochFields = ["tp1_hit_epoch", "tp2_hit_epoch", "tp3_hit_epoch", "sl_hit_epoch"];
         const endpoint = env.APPWRITE_ENDPOINT.replace(/\/$/, "");
@@ -1235,7 +1235,6 @@ export default {
         let saved = 0;
         for (const raw of body.records) {
           const record = raw || {};
-          if (typeof record.timeframe === "string" && timeframeSeconds[record.timeframe] < 900) return json({ error: "minimum_signal_timeframe_m15" }, 422, cors);
           const valid = typeof record.signal_key === "string" && record.signal_key.length > 0 && record.signal_key.length <= 160 &&
             typeof record.symbol === "string" && record.symbol.length > 0 && record.symbol.length <= 64 &&
             typeof record.asset_name === "string" && record.asset_name.length <= 120 &&
