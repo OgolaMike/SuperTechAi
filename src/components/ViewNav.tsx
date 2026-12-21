@@ -3,10 +3,10 @@ import {
   Activity, BarChart3, Bell, Bot, Cable, ScanSearch, ChevronUp, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, Link2, ListOrdered,
   Megaphone, MoreHorizontal, Repeat2, Sparkles, Users, CreditCard,
-  UserRoundPlus, X, Archive,
+  UserRoundPlus, X, Archive, Gauge,
 } from 'lucide-react';
 
-export type View = 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
+export type View = 'personal-ai' | 'performance' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'marketing' | 'connections' | 'smart-community';
 
 type NavItem = { id: View; label: string; mobileLabel?: string; icon: typeof LayoutDashboard; adminOnly?: boolean };
 
@@ -45,6 +45,7 @@ const MORE_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { id: 'okx', label: 'OKX Futures', icon: Activity },
   ] },
   { title: 'Your space', items: [
+    { id: 'performance', label: 'Signal Performance Centre', icon: Gauge },
     { id: 'alerts', label: 'Alerts & service health', icon: Bell },
     { id: 'records', label: 'Signal History', icon: Archive },
     { id: 'earnings', label: 'Earnings & Wallet', icon: CreditCard },
