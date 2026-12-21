@@ -249,24 +249,28 @@ function SuperSignalDetails({ record, price }: {
       </div>
 
       <div>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div className="text-xs font-bold uppercase tracking-wider text-ink-3">Timeframe alignment · {record.reads.filter((item) => item.valid && item.agrees).length}/{record.reads.filter((item) => item.valid).length} agree</div><span className="rounded-lg border border-up/25 bg-up/10 px-3 py-1.5 text-sm font-black text-up">{record.grade_percent == null ? 'Grade unavailable for this older record' : `${record.grade_percent}% · ${record.confirmation_timeframe} completed alignment`}</span></div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-ink-3">
+            Timeframe alignment · {record.reads.filter((item) => item.valid && item.agrees).length}/{record.reads.filter((item) => item.valid).length} agree
+          </div>
+          <span className="rounded-lg border border-up/25 bg-up/10 px-3 py-1.5 text-sm font-black text-up">
+            {record.grade_percent == null ? 'Grade unavailable for this older record' : `${record.grade_percent}% · ${record.confirmation_timeframe} completed alignment`}
+          </span>
+        </div>
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-7">
-          {record.reads.map(({label: timeframe, ...read}) => {
-            const currentRead = read;
-            const agrees = currentRead?.agrees === true;
-            const neutral = currentRead?.valid === true && currentRead.bias === 'Neutral';
-            const label = !currentRead?.valid ? '—' : agrees ? '✓' : neutral ? 'N' : '!';
-            return <div key={timeframe} title={`${timeframe}: ${!currentRead?.valid ? 'No data' : agrees ? 'Supports direction' : neutral ? 'Neutral' : 'Opposes direction'}`} className={`rounded-lg border px-1.5 py-2 text-center ${agrees ? 'border-up/25 bg-up/10 text-up' : neutral ? 'border-amber-400/25 bg-amber-400/10 text-amber-300' : 'border-line/10 bg-surface/[0.03] text-ink-3'}`}>
-              <div className="text-[10px] font-bold">{timeframe}</div>
-              <div className="mt-1 flex justify-center text-[10px] font-black">{label}</div>
-            </div>;
+          {record.reads.map((read) => {
+            const agrees = read.agrees === true;
+            const neutral = read.valid && read.bias === 'Neutral';
+            const marker = !read.valid ? '—' : agrees ? '✓' : neutral ? 'N' : '!';
+            return (
+              <div key={read.label} title={`${read.label}: ${!read.valid ? 'No data' : agrees ? 'Supports direction' : neutral ? 'Neutral' : 'Opposes direction'}`} className={`rounded-lg border px-1.5 py-2 text-center ${agrees ? 'border-up/25 bg-up/10 text-up' : neutral ? 'border-amber-400/25 bg-amber-400/10 text-amber-300' : 'border-line/10 bg-surface/[0.03] text-ink-3'}`}>
+                <div className="text-[10px] font-bold">{read.label}</div>
+                <div className="mt-1 flex justify-center text-[10px] font-black">{marker}</div>
+              </div>
+            );
           })}
         </div>
-      </div>;
-            })}
-          </div>
-          <p className="mt-2 text-[10px] leading-relaxed text-ink-3">Each displayed timeframe contributes independent analytical context; execution eligibility is controlled separately.</p>
-        </div>
+        <p className="mt-2 text-[10px] leading-relaxed text-ink-3">Each displayed timeframe contributes independent analytical context; execution eligibility is controlled separately.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
