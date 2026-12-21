@@ -27,7 +27,6 @@ export type SuperSignal = {
 };
 
 const ALL_ANALYSIS_TIMEFRAMES = [...ULTRA_FAST_CHART_TIMEFRAMES, ...TIMEFRAMES];
-const SMA_PERIOD = 20;
 const FRESH_SIGNAL_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
 const CLASSIFICATION_RANK: Record<Classification, number> = {
@@ -54,49 +53,6 @@ function biasOf(state: TfState): Bias {
 
 function expectedBias(direction: Direction): Bias {
   return direction === 'BUY' ? 'Bullish' : 'Bearish';
-}
-
-/**
- * Finds the most recent confirmed candle on which this timeframe entered
- * the required direction. This measures when it joined alignment, rather
- * than treating the newest small-timeframe candle as a fresh confirmation.
- */
-function latestAlignmentEpoch(state: TfState, expected: Bias): number | null {
-  const candles = state.candles;
-  if (candles.length < SMA_PERIOD) return null;
-
-  let previousBias: Bias = 'No data';
-  let latestEntryEpoch: number | null = null;
-  const baseline = candles[0].close;
-  let rollingSum = 0;
-  let rollingSquares = 0;
-
-  for (let index = 0; index < candles.length; index += 1) {
-    const value = candles[index].close - baseline;
-    rollingSum += value;
-    rollingSquares += value * value;
-
-    if (index >= SMA_PERIOD) {
-      const removed = candles[index - SMA_PERIOD].close - baseline;
-      rollingSum -= removed;
-      rollingSquares -= removed * removed;
-    }
-    if (index < SMA_PERIOD - 1) continue;
-
-    const meanOffset = rollingSum / SMA_PERIOD;
-    const mean = baseline + meanOffset;
-    const variance = Math.max(0, rollingSquares / SMA_PERIOD - meanOffset * meanOffset);
-    const bias = biasOfValues(candles[index].close, mean, Math.sqrt(variance));
-
-    if (bias === expected && previousBias !== expected && previousBias !== 'No data') {
-      const candleEpoch = candles[index].epoch;
-      if (candleEpoch != null) latestEntryEpoch = candleEpoch + state.granularity;
-    }
-    previousBias = bias;
-  }
-
-  // If the transition predates available history, treat it as older than every observed transition.
-  return latestEntryEpoch ?? 0;
 }
 
 function describeAge(seconds: number): string {
