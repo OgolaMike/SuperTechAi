@@ -24,7 +24,7 @@ type Props = {
 };
 
 function recordGranularity(record: SuperSignalRecord): number {
-  return record.timeframe_granularity ?? Number(record.signal_key.split('|')[1]) || 1800;
+  return (record.timeframe_granularity ?? Number(record.signal_key.split('|')[1])) || 1800;
 }
 
 function statesForRecord(record: SuperSignalRecord, states: Record<string, Record<number, TfState>>) {
