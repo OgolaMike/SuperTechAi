@@ -253,7 +253,7 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
 
     signals.push({
       direction,
-      signalEpoch: confirmed[i - 1].epoch + timeframe.granularity * fraction,
+      signalEpoch: Math.floor(confirmed[i - 1].epoch + timeframe.granularity * fraction),
       levels,
       outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
     });
