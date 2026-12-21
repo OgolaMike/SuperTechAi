@@ -110,8 +110,9 @@ export function buildBreakRetestSetups(
     const asset = bySymbol.get(symbol);
     if (!asset) continue;
     for (const state of Object.values(byTimeframe)) {
-      // Every interval below M30 is chart-only and excluded from trading strategies.
-      if (state.granularity < 1800) continue;
+      // Break & Retest execution setups are generated on M30 only.
+      // The chart overlay helper remains available to show analytical zones on other frames.
+      if (state.granularity !== 1800) continue;
       if (!TIMEFRAMES.some((timeframe) => timeframe.granularity === state.granularity && timeframe.label === state.label)) continue;
       const candles = state.candles;
       for (const direction of ['BUY', 'SELL'] as const) {
