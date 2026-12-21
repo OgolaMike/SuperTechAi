@@ -27,6 +27,7 @@ export type SuperSignal = {
 };
 
 const ALL_ANALYSIS_TIMEFRAMES = [...ULTRA_FAST_CHART_TIMEFRAMES, ...TIMEFRAMES];
+const SMA_PERIOD = 20;
 const FRESH_SIGNAL_CANDLES = 8;
 const NEUTRAL_BAND = 0.1;
 const CLASSIFICATION_RANK: Record<Classification, number> = {
