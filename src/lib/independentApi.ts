@@ -248,3 +248,20 @@ export function getCompanyJust4YouDashboard(): Promise<CompanyJust4YouDashboard>
 export function runCompanyJust4YouDraw(): Promise<{ drawn: boolean; winnerName: string; prizeAmount: number; eligibleMembers: number; weekStart: string; weekEnd: string }> {
   return authenticatedRequest('/api/company/just4you/draw', { method: 'POST', body: JSON.stringify({}) });
 }
+
+export type IndependentAIMessage = { role: 'user' | 'model'; content: string };
+export function getIndependentAIGoal(): Promise<{ goal: string; configured: boolean }> {
+  return authenticatedRequest('/api/ai/profile');
+}
+export function saveIndependentAIGoal(goal: string): Promise<{ goal: string; saved: boolean }> {
+  return authenticatedRequest('/api/ai/profile', { method: 'PUT', body: JSON.stringify({ goal }) });
+}
+export function getIndependentAIHistory(): Promise<{ messages: IndependentAIMessage[] }> {
+  return authenticatedRequest('/api/ai/history');
+}
+export function clearIndependentAIHistory(): Promise<{ cleared: boolean }> {
+  return authenticatedRequest('/api/ai/history', { method: 'DELETE' });
+}
+export function sendIndependentAIMessage(message: string): Promise<{ reply: string; messages: IndependentAIMessage[] }> {
+  return authenticatedRequest('/api/ai/chat', { method: 'POST', body: JSON.stringify({ message }) });
+}
