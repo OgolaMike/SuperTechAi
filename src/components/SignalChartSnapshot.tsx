@@ -408,6 +408,18 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
   const higherCandleX = x(data.length - 1) + candleSpacing * 3.5;
+  // Link the context candle's open to the selected-timeframe candle containing
+  // its opening timestamp. Use the visible left edge if its origin is off-screen.
+  const contextOpenAnchorIndex = resolvedHigherTimeframeCandle
+    ? (() => {
+        const originIndex = data.findIndex((candle) =>
+          candle.epoch <= resolvedHigherTimeframeCandle.epoch
+          && candle.epoch + granularity > resolvedHigherTimeframeCandle.epoch,
+        );
+        if (originIndex >= 0) return originIndex;
+        return resolvedHigherTimeframeCandle.epoch < data[0].epoch ? 0 : data.length - 1;
+      })()
+    : -1;
 
   useEffect(() => {
     const viewport = chartViewportRef.current;
@@ -644,6 +656,23 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
+          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && contextOpenAnchorIndex >= 0 && <g
+            data-testid="higher-timeframe-open-connector"
+            data-context-timeframe={resolvedHigherTimeframeLabel}
+            aria-label={`${resolvedHigherTimeframeLabel} candle open connected to its originating ${timeframe} candle`}>
+            <line
+              x1={x(contextOpenAnchorIndex)}
+              x2={higherCandleX}
+              y1={y(resolvedHigherTimeframeCandle.open)}
+              y2={y(resolvedHigherTimeframeCandle.open)}
+              stroke="#f8df91"
+              strokeWidth="1.6"
+              strokeDasharray="4 5"
+              strokeOpacity="0.58"
+              vectorEffect="non-scaling-stroke"
+            />
+            <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3.5" fill="#f8df91" fillOpacity="0.72" />
+          </g>}
           {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
             <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} strokeWidth="4" strokeLinecap="round" />
             <rect x={higherCandleX - 9} y={y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)) - y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)))} rx="2" fill={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} stroke="#f8df91" strokeWidth="1.2" />
