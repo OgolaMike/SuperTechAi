@@ -24,6 +24,8 @@ export interface Env {
   COMMISSION_RECORDS_TABLE_ID?: string;
   JUST4YOU_DRAWS_TABLE_ID?: string;
   ACADEMY_PROGRESS_TABLE_ID?: string;
+  MEMBER_AI_TABLE_ID?: string;
+  GEMINI_API_KEY?: string;
 }
 
 type AppwriteAccount = {
@@ -807,6 +809,98 @@ export default {
         }));
         return json({ members }, 200, cors);
       } catch { return json({ error: "membership_admin_failed" }, 503, cors); }
+    }
+
+
+    if (url.pathname.startsWith("/api/ai/")) {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const tableId = env.MEMBER_AI_TABLE_ID;
+        if (!tableId || !env.APPWRITE_API_KEY) return json({ error: "ai_storage_not_configured" }, 503, cors);
+        const base = `${env.APPWRITE_ENDPOINT.replace(/\\/$/, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${tableId}/rows`;
+        const rowUrl = `${base}/${encodeURIComponent(account.$id)}`;
+        const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
+        const read = async () => {
+          const response = await fetch(rowUrl, { headers });
+          if (response.status === 404) return null;
+          if (!response.ok) throw new Error("ai_storage_read_failed");
+          const row = await response.json() as { user_id?: string; goal?: string; chat_json?: string };
+          if (row.user_id !== account.$id) throw new Error("ai_storage_ownership_mismatch");
+          return row;
+        };
+        const save = async (goal: string, messages: Array<{role:"user"|"model";content:string}>) => {
+          const existing = await fetch(rowUrl, { headers });
+          const data = { user_id: account.$id, goal, chat_json: JSON.stringify(messages.slice(-20)), updated_at: new Date().toISOString() };
+          const response = await fetch(existing.ok ? rowUrl : base, {
+            method: existing.ok ? "PATCH" : "POST", headers,
+            body: JSON.stringify(existing.ok ? { data, permissions: [] } : { rowId: account.$id, data: { ...data, created_at: new Date().toISOString() }, permissions: [] }),
+          });
+          if (!response.ok && response.status !== 409) throw new Error("ai_storage_write_failed");
+          if (response.status === 409) {
+            const retry = await fetch(rowUrl, { method: "PATCH", headers, body: JSON.stringify({ data, permissions: [] }) });
+            if (!retry.ok) throw new Error("ai_storage_write_failed");
+          }
+        };
+        if (url.pathname === "/api/ai/profile" && request.method === "GET") {
+          const row = await read();
+          return json({ goal: row?.goal || "", configured: Boolean(env.GEMINI_API_KEY) }, 200, cors);
+        }
+        if (url.pathname === "/api/ai/profile" && request.method === "PUT") {
+          const body = await request.json().catch(() => null) as { goal?: unknown } | null;
+          const goal = typeof body?.goal === "string" ? body.goal.trim().slice(0, 500) : null;
+          if (goal === null) return json({ error: "invalid_ai_goal" }, 400, cors);
+          const row = await read();
+          let messages: Array<{role:"user"|"model";content:string}> = [];
+          try { messages = JSON.parse(row?.chat_json || "[]"); } catch { messages = []; }
+          await save(goal, Array.isArray(messages) ? messages.slice(-20) : []);
+          return json({ goal, saved: true }, 200, cors);
+        }
+        if (url.pathname === "/api/ai/history" && request.method === "GET") {
+          const row = await read();
+          let messages: Array<{role:"user"|"model";content:string}> = [];
+          try { messages = JSON.parse(row?.chat_json || "[]"); } catch { messages = []; }
+          return json({ messages: Array.isArray(messages) ? messages.slice(-20) : [] }, 200, cors);
+        }
+        if (url.pathname === "/api/ai/history" && request.method === "DELETE") {
+          const row = await read();
+          await save(row?.goal || "", []);
+          return json({ cleared: true }, 200, cors);
+        }
+        if (url.pathname === "/api/ai/chat" && request.method === "POST") {
+          if (!env.GEMINI_API_KEY) return json({ error: "gemini_not_configured" }, 503, cors);
+          const length = Number(request.headers.get("content-length") || 0);
+          if (length > 12000) return json({ error: "ai_message_too_large" }, 413, cors);
+          const body = await request.json().catch(() => null) as { message?: unknown } | null;
+          const message = typeof body?.message === "string" ? body.message.trim() : "";
+          if (!message || message.length > 4000) return json({ error: "invalid_ai_message" }, 400, cors);
+          const row = await read();
+          let messages: Array<{role:"user"|"model";content:string}> = [];
+          try { messages = JSON.parse(row?.chat_json || "[]"); } catch { messages = []; }
+          if (!Array.isArray(messages)) messages = [];
+          const safeHistory = messages.filter(item => item && (item.role === "user" || item.role === "model") && typeof item.content === "string").slice(-10);
+          const contents = [...safeHistory.map(item => ({ role: item.role, parts: [{ text: item.content.slice(0, 4000) }] })), { role: "user", parts: [{ text: message }] }];
+          const provider = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
+            method: "POST",
+            headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: `You are SuperTech AI's trading education companion. Be clear, practical and cautious. Help the member build consistent trading habits and protect capital. Never promise profits, fabricate live prices/signals, or place trades. Treat trading as risky. Member's stated goal: ${(row?.goal || "Build consistent trading habits and protect my capital").slice(0,500)}. Explain that market decisions require independent verification.` }] },
+              contents, generationConfig: { temperature: 0.5, maxOutputTokens: 900 },
+            }),
+          });
+          const result = await provider.json().catch(() => ({})) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+          if (!provider.ok) return json({ error: provider.status === 429 ? "gemini_rate_limited" : "gemini_request_failed" }, 502, cors);
+          const reply = (result.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("").trim();
+          if (!reply) return json({ error: "gemini_empty_response" }, 502, cors);
+          const next = [...safeHistory, { role: "user" as const, content: message }, { role: "model" as const, content: reply }].slice(-20);
+          await save(row?.goal || "", next);
+          return json({ reply, messages: next }, 200, cors);
+        }
+        return json({ error: "not_found" }, 404, cors);
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "ai_service_unavailable";
+        return json({ error: code === "ai_storage_ownership_mismatch" ? code : "ai_service_unavailable" }, 503, cors);
+      }
     }
 
     if (url.pathname === "/api/profile" && (request.method === "GET" || request.method === "PATCH")) {
