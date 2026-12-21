@@ -818,7 +818,7 @@ export default {
         if (!account) return json({ error: "unauthorized" }, 401, cors);
         const tableId = env.MEMBER_AI_TABLE_ID;
         if (!tableId || !env.APPWRITE_API_KEY) return json({ error: "ai_storage_not_configured" }, 503, cors);
-        const base = `${env.APPWRITE_ENDPOINT.replace(/\/$/,, "")}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${tableId}/rows`;
+        const base = `${env.APPWRITE_ENDPOINT.endsWith("/") ? env.APPWRITE_ENDPOINT.slice(0, -1) : env.APPWRITE_ENDPOINT}/tablesdb/${env.APPWRITE_DATABASE_ID}/tables/${tableId}/rows`;
         const rowUrl = `${base}/${encodeURIComponent(account.$id)}`;
         const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT_ID, "X-Appwrite-Key": env.APPWRITE_API_KEY, "Content-Type": "application/json" };
         const read = async () => {
