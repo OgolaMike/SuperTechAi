@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SignalLearningModel } from '@/lib/aiLearning';
-import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, GraduationCap, MessageCircle, Sparkles, Wallet, VolumeX } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
 import { TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
@@ -32,6 +32,10 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
     { label: 'Crypto markets', detail: 'Movers and opportunities', view: 'crypto', icon: Compass },
     { label: 'Trading accounts', detail: 'Connect or manage trading', view: 'binance', icon: CircleDot },
     { label: 'My account', detail: 'Referrals and earnings', view: 'referrals', icon: Wallet },
+    { label: 'AI Companion', detail: 'Get guided help with your trading routine', view: 'personal-ai', icon: Sparkles },
+    { label: 'Trading Academy', detail: 'Learn strategies and platform skills', view: 'academy', icon: GraduationCap },
+    { label: 'Community', detail: 'Connect with the SuperTech community', view: 'smart-community', icon: MessageCircle },
+    { label: 'Alerts & service health', detail: 'Manage notifications and check services', view: 'alerts', icon: BellRing },
   ];
 
   return (
