@@ -3,7 +3,7 @@ import type { SuperSignal } from '@/lib/intelligence';
 import { fetchIndependentSuperSignalRecords, upsertIndependentSuperSignalRecords } from '@/lib/independentApi';
 
 export type SuperSignalRecord = {
-  signal_key:string; symbol:string; asset_name:string; digits:number; direction:'BUY'|'SELL';
+  signal_key:string; symbol:string; asset_name:string; digits:number; timeframe_granularity?:number; timeframe?:string; direction:'BUY'|'SELL';
   signal_epoch:number; entry:number; stop_loss:number; tp1:number; tp2:number; tp3:number;
   band_mean:number; band_deviation:number; daily_bias:string; reads:SuperSignal['reads'];
   explanation:string; grade_percent:number|null; confirmation_timeframe:string|null;
@@ -13,8 +13,8 @@ export type SuperSignalRecord = {
 };
 const KEY='supertech-independent-super-signal-records-v1';
 function toRow(signal:SuperSignal):SuperSignalRecord {
- return {signal_key:`${signal.symbol}|900|${signal.signalEpoch}|${signal.direction}`,symbol:signal.symbol,
- asset_name:signal.name,digits:signal.digits,direction:signal.direction,signal_epoch:signal.signalEpoch,
+ return {signal_key:`${signal.symbol}|${signal.timeframeGranularity}|${signal.signalEpoch}|${signal.direction}`,symbol:signal.symbol,
+ asset_name:signal.name,digits:signal.digits,timeframe_granularity:signal.timeframeGranularity,timeframe:signal.timeframe,direction:signal.direction,signal_epoch:signal.signalEpoch,
  entry:signal.levels.entry,stop_loss:signal.levels.stopLoss,tp1:signal.levels.tp1,tp2:signal.levels.tp2,
  tp3:signal.levels.tp3,band_mean:signal.levels.mean,band_deviation:signal.levels.deviation,
  daily_bias:signal.dailyBias,reads:signal.reads,explanation:signal.explanation,grade_percent:signal.gradePercent,
