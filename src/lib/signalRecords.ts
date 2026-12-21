@@ -1,5 +1,5 @@
 import type { SignalStatus, SignalView } from './signals';
-import { TIMEFRAMES } from './sma';
+import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES } from './sma';
 import { fetchIndependentSignalRecords, upsertIndependentSignalRecords } from './independentApi';
 
 export type SignalRecordRow = {
@@ -28,7 +28,7 @@ function readRows(): SignalRecordRow[] {
 function isSignalRecordRow(value: unknown): value is SignalRecordRow {
   if (!value || typeof value !== 'object') return false;
   const row = value as Partial<SignalRecordRow>;
-  const official = TIMEFRAMES.find(timeframe => timeframe.label === row.timeframe);
+  const official = [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].find(timeframe => timeframe.label === row.timeframe);
   return typeof row.signal_key === 'string' && typeof row.symbol === 'string' &&
     typeof row.asset_name === 'string' && Boolean(official && official.granularity === row.granularity && official.granularity >= 1) &&
     (row.direction === 'BUY' || row.direction === 'SELL') &&
@@ -75,7 +75,7 @@ export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
     cacheRows(merged);
     return merged;
   } catch {
-    const official = new Map(TIMEFRAMES.map(timeframe => [timeframe.label, timeframe.granularity]));
+    const official = new Map([...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].map(timeframe => [timeframe.label, timeframe.granularity]));
     return local.filter(row => official.get(row.timeframe) === row.granularity)
       .sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
   }
