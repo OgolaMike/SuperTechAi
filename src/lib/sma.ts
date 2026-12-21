@@ -12,9 +12,9 @@ export type Timeframe = {
 const CHART_HISTORY_CANDLES = 1440;
 
 export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
-  { granularity: 60, label: 'M1', role: 'Fast independent entry analysis', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 300, label: 'M5', role: 'Short-term independent confirmation', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 900, label: 'M15', role: 'Intraday setup and confirmation', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 60, label: 'M1', role: 'Chart analysis only · 1-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 300, label: 'M5', role: 'Chart analysis only · 5-minute candles', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 900, label: 'M15', role: 'Chart analysis only · 15-minute candles', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 1800, label: 'M30', role: 'Market structure and confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 3600, label: 'H1', role: 'Short-term confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 7200, label: 'H2', role: 'Short-term structure', candleCount: CHART_HISTORY_CANDLES },
@@ -32,13 +32,12 @@ export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
 ];
 
 export const FAST_TIMEFRAMES: Timeframe[] = [
-  { granularity: 10, label: 'S10', role: 'Fast independent signal and entry analysis', candleCount: 1500 },
-  { granularity: 15, label: 'S15', role: 'Fast independent signal and confirmation', candleCount: 1500 },
-  { granularity: 30, label: 'S30', role: 'Short-term independent signal and confirmation', candleCount: 1500 },
+  { granularity: 10, label: 'S10', role: 'Chart analysis only · 10-second candles', candleCount: 1500 },
+  { granularity: 15, label: 'S15', role: 'Chart analysis only · 15-second candles', candleCount: 1500 },
+  { granularity: 30, label: 'S30', role: 'Chart analysis only · 30-second candles', candleCount: 1500 },
 ];
 
-// All 16 intervals are first-class signal timeframes. The original 13 remain
-// separately available for the established H4-led Super Signal and strategy rules.
+// M30 and higher are signal timeframes. Every lower interval remains chart-only.
 export const TIMEFRAMES: Timeframe[] = [...FAST_TIMEFRAMES, ...OFFICIAL_TIMEFRAMES];
 export const ULTRA_FAST_CHART_TIMEFRAMES: Timeframe[] = [
   { granularity: 1, label: 'S1', role: 'Chart analysis only · 1-second candles', candleCount: 1500 },
@@ -211,11 +210,35 @@ function rollingStats(values: number[], period: number): Stats[] {
 // Signals follow the simple rule: a confirmed close above SMA20 is BUY; below is SELL.
 // Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
 
+// Timeframes below M30 are chart/visual-analysis only; they never produce
+// indicator-derived trading outputs or signals.
+export const MIN_SIGNAL_GRANULARITY = 1800;
+
 // Only candles whose period has fully closed are used; the forming candle is ignored.
 export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch: number): TfState {
-  const confirmed = [...candles]
-    .sort((a, b) => a.epoch - b.epoch)
-    .filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
+  const orderedCandles = [...candles].sort((a, b) => a.epoch - b.epoch);
+  const confirmed = orderedCandles.filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
+
+  // Preserve candle history for charts below M30, but deliberately skip SMA,
+  // Bollinger, crossover, and outcome calculations on those intervals.
+  if (timeframe.granularity < MIN_SIGNAL_GRANULARITY) {
+    return {
+      granularity: timeframe.granularity,
+      label: timeframe.label,
+      role: timeframe.role,
+      candles: confirmed,
+      chartCandles: orderedCandles,
+      signals: [],
+      latestSignal: null,
+      currentSma: null,
+      stdDev: null,
+      lastClose: null,
+      bbHigh: null,
+      bbLow: null,
+      updatedEpoch: confirmed[confirmed.length - 1]?.epoch ?? null,
+    };
+  }
+
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
