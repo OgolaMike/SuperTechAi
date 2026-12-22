@@ -86,10 +86,15 @@ async function ensureTable(spec) {
     console.log(`  Creating column ${key} (${apiType})`);
     await request(`${root}/tables/${spec.id}/columns/${apiType}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
   }
-  for (let attempt=0; attempt<45; attempt++) {
+  for (let attempt=0; attempt<120; attempt++) {
     columns = await list(`${root}/tables/${spec.id}/columns?limit=100`, "columns");
-    if (spec.columns.every(expected => columns.some(actual => actual.key===expected.key && actual.status==="available"))) break;
-    if (attempt===44) throw new Error(`Columns for ${spec.id} are still processing.`);
+    const pending = spec.columns.map(expected => columns.find(actual => actual.key===expected.key)).filter(actual => !actual || actual.status!=="available");
+    if (!pending.length) break;
+    if (pending.some(actual => actual && ["failed","stuck"].includes(String(actual.status)))) {
+      throw new Error(`Column provisioning failed for ${spec.id}: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
+    }
+    if (attempt % 10 === 0) console.log(`  Still waiting for ${spec.id} columns: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
+    if (attempt===119) throw new Error(`Columns for ${spec.id} are still processing: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
     await sleep(2000);
   }
   console.log(`  Columns available in ${spec.id}; ensuring indexes`);
@@ -99,10 +104,15 @@ async function ensureTable(spec) {
     await request(`${root}/tables/${spec.id}/indexes`, "POST", { indexId:index.key, key:index.key, type:index.type, columns:index.columns });
   }
   console.log(`  Waiting for indexes in ${spec.id}`);
-  for (let attempt=0; attempt<45; attempt++) {
+  for (let attempt=0; attempt<120; attempt++) {
     indexes = await list(`${root}/tables/${spec.id}/indexes?limit=100`, "indexes");
-    if (spec.indexes.every(expected=>indexes.some(actual=>actual.key===expected.key && actual.status==="available"))) break;
-    if (attempt===44) throw new Error(`Indexes for ${spec.id} are still processing.`);
+    const pending = spec.indexes.map(expected => indexes.find(actual => actual.key===expected.key)).filter(actual => !actual || actual.status!=="available");
+    if (!pending.length) break;
+    if (pending.some(actual => actual && ["failed","stuck"].includes(String(actual.status)))) {
+      throw new Error(`Index provisioning failed for ${spec.id}: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
+    }
+    if (attempt % 10 === 0) console.log(`  Still waiting for ${spec.id} indexes: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
+    if (attempt===119) throw new Error(`Indexes for ${spec.id} are still processing: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
     await sleep(2000);
   }
   console.log(`Verified ${spec.id}: row security ON, no client table permissions.`);
