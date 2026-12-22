@@ -224,20 +224,18 @@ export async function handleAutomationLedgerRequest(
           last_seen_at: now,
         };
         const result = await createOnce(env, opportunitiesTable, opportunityId, row);
-        if (result === "created") {
-          created++;
-          const eventId = (await digest(`${opportunityId}|eligible`)).slice(0, 32);
-          await createOnce(env, eventsTable, eventId, {
-            user_id: userId,
-            opportunity_id: opportunityId,
-            event_type: "eligible_opportunity_recorded",
-            event_source: "authenticated_signal_pipeline",
-            occurred_at: now,
-            details_json: JSON.stringify({ timeframe: candidate.timeframe, symbol: candidate.symbol, direction: candidate.direction }),
-          });
-        } else {
-          alreadyTracked++;
-        }
+        if (result === "created") created++;
+        else alreadyTracked++;
+        // Always ensure the initial event exists, including after a partial prior write.
+        const eventId = (await digest(`${opportunityId}|eligible`)).slice(0, 32);
+        await createOnce(env, eventsTable, eventId, {
+          user_id: userId,
+          opportunity_id: opportunityId,
+          event_type: "eligible_opportunity_recorded",
+          event_source: "authenticated_signal_pipeline",
+          occurred_at: now,
+          details_json: JSON.stringify({ timeframe: candidate.timeframe, symbol: candidate.symbol, direction: candidate.direction }),
+        });
       }
       return json({ created, alreadyTracked, executionEnabled: false, note: "Recorded as eligible opportunities only. No order was submitted." }, 200, cors);
     } catch {
