@@ -26,7 +26,7 @@ function readRows(): SignalRecordRow[] {
   try { const value=JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]'); return Array.isArray(value) ? value as SignalRecordRow[] : []; }
   catch { return []; }
 }
-function isSignalRecordRow(value: unknown): value is SignalRecordRow {
+export function isSimpleSignalRecordRow(value: unknown): value is SignalRecordRow {
   if (!value || typeof value !== 'object') return false;
   const row = value as Partial<SignalRecordRow>;
   const official = [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].find(timeframe => timeframe.label === row.timeframe);
@@ -55,7 +55,7 @@ function cacheRows(rows: SignalRecordRow[]): void {
 
 export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
   const eligibleRows = rows.filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY);
-  const existingRows = readRows().filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY && isSignalRecordRow(row));
+  const existingRows = readRows().filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY && isSimpleSignalRecordRow(row));
   const byKey = new Map(existingRows.map(row => [row.signal_key, row]));
   const changedRows = eligibleRows.filter(row => {
     const previous = byKey.get(row.signal_key);
@@ -70,10 +70,12 @@ export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void
 }
 
 export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
-  const local = readRows().filter(isSignalRecordRow);
+  const local = readRows().filter(isSimpleSignalRecordRow);
+  // Purge legacy S1–M1 rows from this device's Simple Signals cache.
+  cacheRows(local);
   try {
     const response = await fetchIndependentSignalRecords();
-    const remote = response.records.filter(isSignalRecordRow);
+    const remote = response.records.filter(isSimpleSignalRecordRow);
     const byKey = new Map(remote.map(row => [row.signal_key, row]));
     local.forEach(row => byKey.set(row.signal_key, row));
     const merged = [...byKey.values()].sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
