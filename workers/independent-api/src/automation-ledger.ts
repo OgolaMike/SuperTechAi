@@ -44,8 +44,9 @@ async function digest(value: string): Promise<string> {
 function validCandidate(value: unknown): value is Candidate {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
-  const timeframe = String(item.timeframe || "");
-  const granularity = Number(item.granularity);
+  if (typeof item.timeframe !== "string" || typeof item.granularity !== "number" || !Number.isInteger(item.granularity)) return false;
+  const timeframe = item.timeframe;
+  const granularity = item.granularity;
   const direction = item.direction;
   const numbers = ["entry", "stopLoss", "tp1", "tp2", "tp3"];
   if (typeof item.signalKey !== "string" || !item.signalKey.trim() || item.signalKey.length > 160) return false;
@@ -60,7 +61,7 @@ function validCandidate(value: unknown): value is Candidate {
   const entry = Number(item.entry), stop = Number(item.stopLoss), tp2 = Number(item.tp2);
   if (direction === "BUY" && !(stop < entry && tp2 > entry)) return false;
   if (direction === "SELL" && !(stop > entry && tp2 < entry)) return false;
-  if (item.bollingerGrade !== undefined && !["A+", "A", "B", "C", "D"].includes(String(item.bollingerGrade))) return false;
+  if (item.bollingerGrade !== undefined && (typeof item.bollingerGrade !== "string" || !["A+", "A", "B", "C", "D"].includes(item.bollingerGrade))) return false;
   if (item.bollingerScore !== undefined && (!Number.isInteger(item.bollingerScore) || Number(item.bollingerScore) < 0 || Number(item.bollingerScore) > 100)) return false;
   if (item.bollingerBandwidthPercent !== undefined && (typeof item.bollingerBandwidthPercent !== "number" || !Number.isFinite(item.bollingerBandwidthPercent) || Number(item.bollingerBandwidthPercent) < 0)) return false;
   return true;
