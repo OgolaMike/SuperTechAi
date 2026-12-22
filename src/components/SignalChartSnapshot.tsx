@@ -130,6 +130,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const rightRegime = direction === 'BUY' ? '#2563eb' : '#ef4444';
   const latest = data[data.length - 1];
   const currentPrice = livePrice ?? latest.close;
+  const candleProgressPercent = granularity > 0
+    ? Math.max(0, Math.min(100, ((clockEpoch - latest.epoch) / granularity) * 100))
+    : 0;
   const secondsRemaining = Math.max(0, latest.epoch + granularity - clockEpoch);
   const days = Math.floor(secondsRemaining / 86400);
   const hours = Math.floor((secondsRemaining % 86400) / 3600);
@@ -159,9 +162,20 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
           <span className="rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[10px] font-semibold tracking-wide text-amber-200">SMA 20 · BB ±2.5σ</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label="Live price and current candle countdown">
-            <span className="text-cyan-200/70">LIVE</span><span>{currentPrice.toFixed(digits)}</span><span className="text-cyan-200/40">·</span><span className="text-cyan-200/70">CLOSES IN</span><span>{countdown}</span>
-          </span>
+          <div className="flex w-full max-w-[340px] flex-col gap-1.5 sm:w-auto">
+            <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-cyan-100" aria-label={`Live price and ${timeframe} candle countdown`}>
+              <span className="text-cyan-200/70">LIVE</span><span>{currentPrice.toFixed(digits)}</span><span className="text-cyan-200/40">·</span><span className="text-cyan-200/70">CLOSES IN</span><span>{countdown}</span>
+            </span>
+            <div className="rounded-lg border border-amber-300/35 bg-[#0a1727] px-2.5 py-2 shadow-[0_0_14px_rgba(34,211,238,0.12),inset_0_0_12px_rgba(245,158,11,0.06)]" role="progressbar" aria-label={`${timeframe} candle progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={candleProgressPercent}>
+              <div className="mb-1 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-[0.14em]">
+                <span className="text-cyan-200/75">{timeframe} candle progress</span>
+                <span className="font-mono tabular-nums text-amber-200">{candleProgressPercent.toFixed(1)}%</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-slate-700/80">
+                <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-400 to-amber-300 shadow-[0_0_10px_rgba(34,211,238,0.8)] transition-[width] duration-700 ease-linear" style={{ width: `${candleProgressPercent}%` }} />
+              </div>
+            </div>
+          </div>
           <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} candles</span>
           <button type="button" onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))} disabled={zoom === MIN_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom out chart" title="Zoom out chart"><ZoomOut className="h-4 w-4" /></button>
           <span className="min-w-10 text-center text-[10px] tabular-nums text-slate-300">{zoom.toFixed(1)}×</span>
