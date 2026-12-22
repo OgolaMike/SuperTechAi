@@ -33,13 +33,13 @@ const specs = [
       ["user_id","varchar",36,true],["opportunity_key","varchar",32,true],["signal_key","varchar",160,true],
       ["symbol","varchar",64,true],["asset_name","varchar",120,true],["timeframe","varchar",8,true],
       ["granularity","integer",null,true],["direction","varchar",4,true],["signal_epoch","integer",null,true],
-      ["entry","double",null,true],["stop_loss","double",null,true],["tp1","double",null,true],["tp2","double",null,true],["tp3","double",null,true],
-      ["bollinger_grade","varchar",2,false],["bollinger_score","integer",null,false],["bollinger_bandwidth_percent","double",null,false],
+      ["entry","float",null,true],["stop_loss","float",null,true],["tp1","float",null,true],["tp2","float",null,true],["tp3","float",null,true],
+      ["bollinger_grade","varchar",2,false],["bollinger_score","integer",null,false],["bollinger_bandwidth_percent","float",null,false],
       ["eligibility_status","varchar",24,true],["execution_status","varchar",24,true],["execution_attempts","integer",null,true],
       ["outcome_status","varchar",24,true],["index_eligible","boolean",null,true],
-      ["broker_id","varchar",40,false],["broker_order_id","varchar",100,false],["actual_entry","double",null,false],
-      ["slippage","double",null,false],["stop_protected","boolean",null,false],["risk_compliant","boolean",null,false],["tp2_hit","boolean",null,false],
-      ["gross_pnl","double",null,false],["fees","double",null,false],["funding","double",null,false],["net_pnl","double",null,false],
+      ["broker_id","varchar",40,false],["broker_order_id","varchar",100,false],["actual_entry","float",null,false],
+      ["slippage","float",null,false],["stop_protected","boolean",null,false],["risk_compliant","boolean",null,false],["tp2_hit","boolean",null,false],
+      ["gross_pnl","float",null,false],["fees","float",null,false],["funding","float",null,false],["net_pnl","float",null,false],
       ["closed_at","varchar",40,false],["created_at","varchar",40,true],["updated_at","varchar",40,true],["last_seen_at","varchar",40,true],
     ].map(([key,type,size,required]) => ({ key,type,size,required })),
     indexes: [
@@ -77,12 +77,12 @@ async function ensureTable(spec) {
   for (const column of spec.columns) {
     const existing = columns.find(item => item.key === column.key);
     if (existing) {
-      const normalizeType = (value) => value === "double" ? "float" : value;
+      const normalizeType = (value) => value === "float" ? "float" : value;
       if (normalizeType(existing.type) !== normalizeType(column.type)) throw new Error(`Column type mismatch: ${spec.id}.${column.key} is ${existing.type}, expected ${column.type}.`);
       continue;
     }
     const {key,type,size,required} = column;
-    const apiType = type === "double" ? "float" : type;
+    const apiType = type === "float" ? "float" : type;
     console.log(`  Creating column ${key} (${apiType})`);
     await request(`${root}/tables/${spec.id}/columns/${apiType}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
   }
