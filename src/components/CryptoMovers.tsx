@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CandlestickChart, ChartNoAxesCombined, Loader2, Search, Sparkles } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CandlestickChart, BarChart3, Loader2, Search, Sparkles } from 'lucide-react';
 import { isStale, TIMEFRAMES, type Asset, type TfState } from '@/lib/sma';
 
 type Props = {
