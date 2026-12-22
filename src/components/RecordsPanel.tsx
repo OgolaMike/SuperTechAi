@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, Clock3, Loader2, RefreshCw, Signal, Target } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, Clock3, Loader2, RefreshCw, ChartCandlestick, Target } from 'lucide-react';
 import { fetchSignalRecords, isSimpleSignalRecordRow, type SignalRecordRow } from '@/lib/signalRecords';
 import { formatDateTime, formatPrice } from '@/lib/sma';
 
@@ -41,7 +41,7 @@ export function RecordsPanel({ version }: Props) {
       <header className="rounded-2xl border border-accent/20 bg-gradient-to-br from-accent/[0.09] via-surface/[0.035] to-surface/[0.02] p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-accent"><Signal className="h-4 w-4" /> Simple Signals</div>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-accent"><ChartCandlestick className="h-4 w-4" /> Simple Signals</div>
             <h2 className="mt-2 text-xl font-semibold tracking-tight text-ink sm:text-2xl">Clear signal history. Key levels at a glance.</h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">A focused record of confirmed BUY and SELL signals from M5 and higher. Review the entry, stop-loss, targets and recorded outcome without the advanced alignment detail shown in Super Signals.</p>
           </div>
@@ -84,7 +84,7 @@ export function RecordsPanel({ version }: Props) {
           <p className="mx-auto mt-1 max-w-md text-sm text-ink-3">When a confirmed signal forms on M5 or a higher timeframe, it will appear here with its own fixed levels and outcome.</p>
         </div>
       ) : (
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div className="grid gap-3">
           {visible.map((row) => <SignalRecordCard key={row.signal_key} row={row} />)}
         </div>
       )}
