@@ -56,7 +56,7 @@ import { fetchSignalRecords } from '@/lib/signalRecords';
 import { buildStopOrderIdeas } from '@/lib/stopOrders';
 import { useSession } from '@/lib/sessionContext';
 import { flattenSignals } from '@/lib/signals';
-import { DEFAULT_ASSET } from '@/lib/sma';
+import { DEFAULT_ASSET, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES } from '@/lib/sma';
 import { loadMemberAlertModes } from '@/lib/alertPreferences';
 
 const ASSET_STORAGE_KEY = 'supertech-selected-assets';
