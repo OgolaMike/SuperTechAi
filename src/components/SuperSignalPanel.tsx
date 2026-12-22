@@ -120,6 +120,7 @@ export function SuperSignalPanel({
   return (
     <div className="space-y-4">
       {simpleMode && <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Independent timeframe signals</div><h2 className="mt-1 text-xl font-bold tracking-tight text-ink">Simple Signals</h2><p className="mt-1 max-w-2xl text-sm text-ink-2">Every timeframe stands on its own, with its own confirmed entry, stop-loss and three targets. Analytical signals only — no broker execution instructions.</p></div><select value={simpleTimeframe} onChange={(event) => setSimpleTimeframe(event.target.value)} aria-label="Choose Simple Signals timeframe" className="h-10 min-w-32 rounded-xl border border-line/15 bg-surface px-3 text-sm font-semibold text-ink"><option value="all">All timeframes</option>{availableTimeframes.map((timeframe) => <option key={timeframe} value={timeframe}>{timeframe}</option>)}</select></div></section>}
+      {simpleMode && <>
       <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -150,6 +151,8 @@ export function SuperSignalPanel({
           </div>
         )}
       </section>
+      </>}
+
       {!simpleMode && (() => {
         const aligned = signals
           .filter((item) => item.agreeing >= 2 && item.classification !== 'Counter-trend')
