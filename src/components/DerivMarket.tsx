@@ -4,6 +4,7 @@ import { SignalCard } from '@/components/SignalCard';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import type { Asset, TfState, Timeframe } from '@/lib/sma';
 import { TIMEFRAMES, formatPrice } from '@/lib/sma';
+import { useChartVerticalScale } from '@/hooks/useChartVerticalScale';
 
 type Props = {
   assets: Asset[];
@@ -49,7 +50,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
   const [timeframe, setTimeframe] = useState<Timeframe>(TIMEFRAMES.find((item) => item.label === 'M15') ?? TIMEFRAMES[0]);
   const [visibleCount, setVisibleCount] = useState(60);
   const [spacing, setSpacing] = useState(12);
-  const [verticalZoom, setVerticalZoom] = useState(1);
+  const { scale: verticalZoom, setScale: setVerticalZoom, onTouchStart, onTouchMove, onTouchEnd, onWheel } = useChartVerticalScale('supertech-chart-deriv');
   const [showSma, setShowSma] = useState(true);
   const [showBands, setShowBands] = useState(true);
   const [query, setQuery] = useState('');
@@ -222,7 +223,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
             </label>
             {chart ? (
               <div className="w-full overflow-x-auto overscroll-x-contain">
-                <svg viewBox={`0 0 ${chart.width} ${chart.height}`} role="img" aria-label={`${active.name} ${timeframe.label} live Deriv candlestick chart`} style={{ width: `${chart.width}px`, maxWidth: 'none', height: 'auto' }} className="block">
+                <svg onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} viewBox={`0 0 ${chart.width} ${chart.height}`} role="img" aria-label={`${active.name} ${timeframe.label} live Deriv candlestick chart`} style={{ width: `${chart.width}px`, maxWidth: 'none', height: 'auto' }} className="block">
                   {[0, 1, 2, 3].map((step) => {
                     const y = 16 + ((chart.height - 42) * step) / 3;
                     const value = chart.max - ((chart.max - chart.min) * step) / 3;
