@@ -96,7 +96,7 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
     const x = (index: number) => 18 + index * spacing;
     const y = (value: number) => 16 + ((scaleMax - value) / scaledRange) * (height - 42);
     const path = (key: 'average' | 'upper' | 'lower') => stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '').filter(Boolean).join(' ');
-    return { width, height, min, max, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
+    return { width, height, min: scaleMax - scaledRange, max: scaleMax, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
   }, [visible, candles, spacing, showSma, showBands, verticalZoom]);
 
   return (
