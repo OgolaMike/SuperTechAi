@@ -120,19 +120,34 @@ export async function handleAutomationLedgerRequest(
 
   if (request.method === "GET") {
     try {
-      const queryUrl = tableUrl(env, opportunitiesTable);
-      queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", column: "user_id", values: [userId] }));
-      queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "orderDesc", column: "created_at" }));
-      queryUrl.searchParams.set("limit", "100");
-      const response = await appwriteRows(env, queryUrl);
-      if (!response.ok) return json({ error: "automation_ledger_read_failed" }, 503, cors);
-      const payload = await response.json() as { rows?: Array<Record<string, unknown>> };
-      const records = (payload.rows || []).filter((row) => row.user_id === userId).map((row) => {
+      const rawRows: Array<Record<string, unknown>> = [];
+      let cursorAfter = "";
+      let expectedTotal = 0;
+      let page = 0;
+      while (page < 100) {
+        const queryUrl = tableUrl(env, opportunitiesTable);
+        queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", column: "user_id", values: [userId] }));
+        if (cursorAfter) queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "cursorAfter", values: [cursorAfter] }));
+        queryUrl.searchParams.set("limit", "100");
+        const response = await appwriteRows(env, queryUrl);
+        if (!response.ok) return json({ error: "automation_ledger_read_failed" }, 503, cors);
+        const payload = await response.json() as { rows?: Array<Record<string, unknown>>; total?: number };
+        const rows = (payload.rows || []).filter((row) => row.user_id === userId);
+        if (page === 0) expectedTotal = Number(payload.total) || rows.length;
+        rawRows.push(...rows);
+        if (rows.length < 100 || rawRows.length >= expectedTotal) break;
+        const lastId = String(rows[rows.length - 1]?.$id || "");
+        if (!lastId || lastId === cursorAfter) break;
+        cursorAfter = lastId;
+        page++;
+      }
+      const historyComplete = rawRows.length >= expectedTotal;
+      const records = rawRows.map((row) => {
         const safe = { ...row };
         const id = String(safe.$id || '');
         for (const key of ['$id', '$createdAt', '$updatedAt', '$permissions', 'user_id']) delete safe[key];
         return { id, ...safe };
-      });
+      }).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
       // The member API cannot set index_eligible. Only future executor-written,
       // broker-confirmed automated orders with reconciled outcomes enter this sample.
       const executed = records.filter((row) => row.index_eligible === true && row.execution_status === "broker_confirmed");
@@ -149,7 +164,7 @@ export async function handleAutomationLedgerRequest(
       const totalLosses = Math.abs(closed.reduce((sum, row) => sum + Math.min(0, Number(row.net_pnl) || 0), 0));
       const profitFactor = totalLosses > 0 ? totalWins / totalLosses : totalWins > 0 ? 2 : 0;
       const profitFactorScore = Math.min(100, profitFactor / 2 * 100);
-      const indexReady = closed.length >= 20 && executionAttempts > 0;
+      const indexReady = historyComplete && closed.length >= 20 && executionAttempts > 0;
       const performanceIndex = indexReady
         ? Math.round((executionSuccess * 20 + protectionRate * 25 + winRate * 20 + tp2Rate * 20 + (profitFactorScore / 100) * 15) * 10) / 10
         : null;
@@ -157,7 +172,8 @@ export async function handleAutomationLedgerRequest(
       return json({
         records,
         summary: {
-          eligibleOpportunities: records.length,
+          eligibleOpportunities: expectedTotal,
+          historyComplete,
           executionAttempts,
           executionSuccessPercent: executionAttempts ? Math.round(executionSuccess * 1000) / 10 : null,
           protectionRatePercent: executed.length ? Math.round(protectionRate * 1000) / 10 : null,
@@ -169,7 +185,7 @@ export async function handleAutomationLedgerRequest(
           netRealizedPnl: Math.round(netRealizedPnl * 100) / 100,
           profitFactor: Math.round(profitFactor * 100) / 100,
           performanceIndex,
-          performanceIndexStatus: indexReady ? "calculated" : "insufficient_verified_orders",
+          performanceIndexStatus: !historyComplete ? "history_incomplete" : indexReady ? "calculated" : "insufficient_verified_orders",
           indexSampleRequired: 20,
         },
         executionEnabled: false,
