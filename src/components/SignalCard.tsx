@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Sparkles, Target, X } from 'lucide-react';
 import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, directionExplanation, statusTone } from '@/components/SignalParts';
 import { formatDateTime, type Asset, type TfState } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
 import type { Candle } from '@/lib/deriv';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
 import type { SignalLearningModel } from '@/lib/aiLearning';
+import { gradeBollingerOpportunity } from '@/lib/bollingerOpportunity';
 
 type Props = {
   asset: Asset;
@@ -41,6 +42,12 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
   const marketClosed = asset.exchange === 'DERIV' && isWeekend && !weekendTrading;
   const isBuy = signal?.direction === 'BUY';
   const isSell = signal?.direction === 'SELL';
+  const bollingerGrade = signal ? gradeBollingerOpportunity(tf.candles, signal.signalEpoch, tf.granularity, signal.levels) : null;
+  const bollingerTone = !bollingerGrade ? 'border-line/15 bg-surface/[0.025] text-ink-2'
+    : bollingerGrade.grade === 'A+' || bollingerGrade.grade === 'A' ? 'border-emerald-400/30 bg-emerald-400/[.06] text-emerald-300'
+    : bollingerGrade.grade === 'B' ? 'border-accent/30 bg-accent/[.06] text-accent'
+    : bollingerGrade.grade === 'C' ? 'border-amber-400/25 bg-amber-400/[.05] text-amber-200'
+    : 'border-line/15 bg-surface/[0.025] text-ink-2';
   const gradeTone = confluenceCount === 13
     ? 'border-up/60 bg-up/15 text-up shadow-[0_0_22px_rgba(34,197,94,0.18)]'
     : confluenceCount !== undefined && confluenceCount >= 10
@@ -97,6 +104,35 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
               <div className="text-3xl font-black tabular-nums">{confluenceCount}<span className="text-lg font-bold opacity-70">/13</span></div>
             </div>
           )}
+
+          <div className={`rounded-xl border p-3 ${bollingerTone}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[.14em] opacity-80">BB opportunity grade</p>
+                  <p className="text-xs font-semibold">{bollingerGrade?.label ?? 'Building volatility history'}</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="text-2xl font-black tabular-nums">{bollingerGrade ? bollingerGrade.grade : '—'}</span>
+                {bollingerGrade && <span className="ml-1 text-xs font-semibold opacity-75">{bollingerGrade.score}/100</span>}
+              </div>
+            </div>
+            {bollingerGrade ? (
+              <>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-[10px]">
+                  <div><p className="opacity-70">BB width</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.bandwidthPercent.toFixed(2)}%</p></div>
+                  <div><p className="opacity-70">Width rank</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.historicalPercentile}th pct</p></div>
+                  <div><p className="opacity-70">Expansion</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.expansionRatio.toFixed(2)}×</p></div>
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed opacity-80">{bollingerGrade.reasons.join(' · ')}</p>
+              </>
+            ) : (
+              <p className="mt-1 text-[10px] leading-relaxed opacity-75">More confirmed candles are needed to compare this timeframe's band width with its own recent history.</p>
+            )}
+            <p className="mt-2 border-t border-current/10 pt-2 text-[9px] leading-relaxed opacity-65">Volatility opportunity, not a win probability or profit guarantee. Uses the existing 20-period, 2.5-deviation Bollinger Bands.</p>
+          </div>
 
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
