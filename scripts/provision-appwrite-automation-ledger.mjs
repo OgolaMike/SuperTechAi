@@ -38,7 +38,7 @@ const specs = [
       ["eligibility_status","varchar",24,true],["execution_status","varchar",24,true],["execution_attempts","integer",null,true],
       ["outcome_status","varchar",24,true],["index_eligible","boolean",null,true],
       ["broker_id","varchar",40,false],["broker_order_id","varchar",100,false],["actual_entry","double",null,false],
-      ["slippage","double",null,false],["stop_protected","boolean",null,false],["tp2_hit","boolean",null,false],
+      ["slippage","double",null,false],["stop_protected","boolean",null,false],["risk_compliant","boolean",null,false],["tp2_hit","boolean",null,false],
       ["gross_pnl","double",null,false],["fees","double",null,false],["funding","double",null,false],["net_pnl","double",null,false],
       ["closed_at","varchar",40,false],["created_at","varchar",40,true],["updated_at","varchar",40,true],["last_seen_at","varchar",40,true],
     ].map(([key,type,size,required]) => ({ key,type,size,required })),
