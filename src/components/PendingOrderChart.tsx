@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import { formatPrice } from '@/lib/sma';
+import { ChartFullscreenButton } from '@/components/ChartFullscreenButton';
 import { useChartVerticalScale } from '@/hooks/useChartVerticalScale';
 
 type Props = {
@@ -58,11 +59,12 @@ export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, curren
     { label: 'MARKET', value: currentPrice, color: '#facc15' },
   ];
   return (
-    <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-line/15 bg-[#0b1220] text-white" aria-label={`Price-action ${patternType} chart for ${symbol}`}>
+    <section data-chart-fullscreen className="chart-fullscreen-target min-w-0 max-w-full overflow-hidden rounded-xl border border-line/15 bg-[#0b1220] text-white" aria-label={`Price-action ${patternType} chart for ${symbol}`}>
       <div className="flex flex-col gap-3 border-b border-white/10 px-3 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${direction === 'BUY' ? 'bg-emerald-400' : 'bg-rose-400'}`} /><span className="text-xs font-semibold tracking-wide">PRICE ACTION · {symbol}</span><span className={`rounded px-2 py-1 text-[10px] font-bold ${direction === 'BUY' ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-400/15 text-rose-300'}`}>{patternType}</span></div>
           <span className="text-[10px] tabular-nums text-slate-400">{data.length} candles · {history.length} loaded</span>
+          <ChartFullscreenButton />
         </div>
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={() => setVisibleCount(v => Math.min(120, v + 10))} disabled={visibleCount >= 120} aria-label="Zoom out chart" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 bg-white/5 disabled:opacity-35"><ZoomOut className="h-3.5 w-3.5" /></button>
