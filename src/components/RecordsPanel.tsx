@@ -92,7 +92,7 @@ export function RecordsPanel({ version, onOpenDashboard }: Props) {
         </div>
       ) : (
         <div className="grid gap-3">
-          {visible.map((row) => <SignalRecordCard key={row.signal_key} row={row} onClick={() => onOpenDashboard(row.symbol, row.timeframe_granularity ?? (Number(row.signal_key.split('|')[1]) || 1800))} />)}
+          {visible.map((row) => <SignalRecordCard key={row.signal_key} row={row} onClick={() => onOpenDashboard(row.symbol, row.granularity ?? (Number(row.signal_key.split('|')[1]) || 1800))} />)}
         </div>
       )}
       <p className="text-[11px] leading-relaxed text-ink-3">Simple Signals are analytical records, not guarantees or automatic broker instructions. Like Super Signals, every signal is clickable and opens the matching asset and timeframe on the dashboard.</p>
