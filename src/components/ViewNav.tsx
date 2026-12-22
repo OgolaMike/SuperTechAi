@@ -80,7 +80,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
               const active = isActive(id);
               return (
                 <button key={id} type="button" onClick={() => onChange(id)} aria-current={active ? 'page' : undefined}
-                  aria-label={label} title={label}
+                  aria-label={label} title={label} data-testid={id === 'trade-challenge' ? 'mobile-challenge-centre' : undefined}
                   className={`flex w-[76px] shrink-0 snap-center flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all duration-200 ${active ? 'text-accent' : 'text-ink-3 hover:text-ink-2'}`}>
                   <span className={`flex h-9 w-11 items-center justify-center rounded-xl transition-all ${active ? 'border border-accent/45 bg-accent/12 shadow-[0_0_8px_rgb(var(--accent)/.28),0_0_22px_-6px_rgb(var(--accent)/.9),inset_0_0_12px_rgb(var(--accent)/.12)]' : 'border border-transparent bg-surface/[0.035]'}`}>
                     <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.15 : 1.7}/>
