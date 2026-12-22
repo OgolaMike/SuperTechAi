@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Check, Clock3, Loader2, RefreshCw, Signal, Target } from 'lucide-react';
-import { fetchSignalRecords, type SignalRecordRow } from '@/lib/signalRecords';
+import { fetchSignalRecords, isSimpleSignalRecordRow, type SignalRecordRow } from '@/lib/signalRecords';
 import { formatDateTime, formatPrice } from '@/lib/sma';
 
 type Filter = 'all' | 'open' | 'closed';
@@ -22,7 +22,7 @@ export function RecordsPanel({ version }: Props) {
     setState((previous) => ({ ...previous, loading: true }));
     fetchSignalRecords()
       .then((rows) => {
-        if (!cancelled) setState({ rows: rows.filter((row) => row.granularity >= 300), error: null, loading: false });
+        if (!cancelled) setState({ rows: rows.filter(isSimpleSignalRecordRow), error: null, loading: false });
       })
       .catch((error: Error) => {
         if (!cancelled) setState((previous) => ({ rows: previous.rows, error: error.message, loading: false }));
