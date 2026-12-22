@@ -22,7 +22,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
   onExpand?: () => void;
 }) {
   const [zoom, setZoom] = useState(1);
-  const { scale: verticalZoom, setScale: setVerticalZoom, onTouchStart, onTouchMove, onTouchEnd, onWheel } = useChartVerticalScale('supertech-chart-break-retest');
+  const { scale: verticalZoom, setScale: setVerticalZoom, onTouchStart, onTouchMove, onTouchEnd, onWheel, onPointerDown, onPointerMove, onPointerUp } = useChartVerticalScale('supertech-chart-break-retest');
   const chartSvgRef = useRef<SVGSVGElement>(null);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
@@ -101,7 +101,7 @@ function PriceActionChart({ setup, candles, fullscreen = false, onExpand }: {
       {bullish ? <ArrowUpRight className="h-5 w-5"/> : <ArrowDownRight className="h-5 w-5"/>}
       {bullish ? 'BUY' : 'SELL'} SETUP
     </div>
-    <svg onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} ref={chartSvgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Live pure price action chart showing ${setup.direction} break and retest in one zone, closed-candle confirmation and 5R risk/reward target`} style={{ width: fullscreen ? '100%' : `${zoom*100}%`, minWidth: fullscreen ? '760px' : '560px', height: fullscreen ? 'min(68vh, 650px)' : 'auto', display: 'block' }}>
+    <svg onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} ref={chartSvgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Live pure price action chart showing ${setup.direction} break and retest in one zone, closed-candle confirmation and 5R risk/reward target`} style={{ width: fullscreen ? '100%' : `${zoom*100}%`, minWidth: fullscreen ? '760px' : '560px', height: fullscreen ? 'min(68vh, 650px)' : 'auto', display: 'block' }}>
       <defs>
         <linearGradient id={`zone-${setup.key.replace(/[^a-zA-Z0-9]/g,'')}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={accent} stopOpacity=".25"/><stop offset="100%" stopColor={accent} stopOpacity=".07"/></linearGradient>
       </defs>
