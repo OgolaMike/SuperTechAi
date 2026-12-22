@@ -54,7 +54,7 @@ function cacheRows(rows: SignalRecordRow[]): void {
 
 export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
   const eligibleRows = rows.filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY);
-  const existingRows = readRows().filter(row => row.granularity >= 1);
+  const existingRows = readRows().filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY && isSignalRecordRow(row));
   const byKey = new Map(existingRows.map(row => [row.signal_key, row]));
   const changedRows = eligibleRows.filter(row => {
     const previous = byKey.get(row.signal_key);
