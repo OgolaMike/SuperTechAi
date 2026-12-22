@@ -490,6 +490,7 @@ export type AutomationLedgerSummary = {
   executionAttempts: number;
   executionSuccessPercent: number | null;
   protectionRatePercent: number | null;
+  riskCompliancePercent: number | null;
   brokerConfirmedOrders: number;
   closedAutomatedOrders: number;
   profitableClosedOrders: number;
@@ -497,6 +498,7 @@ export type AutomationLedgerSummary = {
   tp2AchievementPercent: number | null;
   netRealizedPnl: number;
   profitFactor: number;
+  gradePerformance: Array<{ grade: string; closedOrders: number; winRatePercent: number | null; tp2AchievementPercent: number | null; netPnl: number; profitFactor: number }>;
   performanceIndex: number | null;
   performanceIndexStatus: string;
   indexSampleRequired: number;
