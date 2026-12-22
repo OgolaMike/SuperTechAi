@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { TouchEvent, WheelEvent } from 'react';
+import type { PointerEvent, TouchEvent, WheelEvent } from 'react';
 
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 4;
@@ -16,20 +16,17 @@ function distance(touches: TouchList) {
 
 /** Persistent, independent vertical price scaling with mobile pinch and Ctrl/trackpad wheel support. */
 export function useChartVerticalScale(storageKey: string) {
-  const [scale, setScale] = useState(1);
-  const pinchStart = useRef<{ distance: number; scale: number } | null>(null);
-
-  useEffect(() => {
+  const [scale, setScale] = useState(() => {
     try {
       const saved = window.localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = Number(saved);
-        if (Number.isFinite(parsed)) setScale(clamp(parsed));
-      }
+      const parsed = saved == null ? 1 : Number(saved);
+      return Number.isFinite(parsed) ? clamp(parsed) : 1;
     } catch {
-      // Storage may be unavailable in private browsing; chart controls still work.
+      return 1;
     }
-  }, [storageKey]);
+  });
+  const dragStart = useRef<{ y: number; scale: number } | null>(null);
+  const pinchStart = useRef<{ distance: number; scale: number } | null>(null);
 
   useEffect(() => {
     try {
@@ -56,11 +53,29 @@ export function useChartVerticalScale(storageKey: string) {
     if (event.touches.length < 2) pinchStart.current = null;
   }, []);
 
+  const onPointerDown = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    // The right-hand price axis is the dedicated drag-to-scale handle.
+    if (event.clientX < bounds.right - 112) return;
+    dragStart.current = { y: event.clientY, scale };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }, [scale]);
+
+  const onPointerMove = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    if (!dragStart.current) return;
+    const delta = dragStart.current.y - event.clientY;
+    setScale(clamp(dragStart.current.scale * Math.exp(delta * 0.012)));
+  }, []);
+
+  const onPointerUp = useCallback(() => {
+    dragStart.current = null;
+  }, []);
+
   const onWheel = useCallback((event: WheelEvent<SVGSVGElement>) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     setScale((current) => clamp(current * Math.exp(-event.deltaY * 0.003)));
   }, []);
 
-  return { scale, setScale, onTouchStart, onTouchMove, onTouchEnd, onWheel };
+  return { scale, setScale, onTouchStart, onTouchMove, onTouchEnd, onWheel, onPointerDown, onPointerMove, onPointerUp };
 }
