@@ -47,15 +47,15 @@ async function syncRowsInBatches(rows: SignalRecordRow[]): Promise<void> {
 
 function cacheRows(rows: SignalRecordRow[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(
-    [...new Map(rows.filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY).map(row => [row.signal_key, row])).values()]
+    [...new Map(rows.filter(isSimpleSignalRecordRow).map(row => [row.signal_key, row])).values()]
       .sort((a, b) => b.signal_epoch - a.signal_epoch)
       .slice(0, RECORD_LIMIT),
   ));
 }
 
 export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
-  const eligibleRows = rows.filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY);
-  const existingRows = readRows().filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY && isSimpleSignalRecordRow(row));
+  const eligibleRows = rows.filter(isSimpleSignalRecordRow);
+  const existingRows = readRows().filter(isSimpleSignalRecordRow);
   const byKey = new Map(existingRows.map(row => [row.signal_key, row]));
   const changedRows = eligibleRows.filter(row => {
     const previous = byKey.get(row.signal_key);
@@ -65,7 +65,7 @@ export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void
   const merged = [...byKey.values()].sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
   cacheRows(merged);
   // Keep the local cache available offline, and only send changed rows to avoid
-  // repeatedly rewriting the full lower-timeframe history on each market update.
+  // repeatedly rewriting unchanged history on each market update.
   if (changedRows.length) await syncRowsInBatches(changedRows);
 }
 
