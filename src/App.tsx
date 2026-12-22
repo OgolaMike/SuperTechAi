@@ -150,17 +150,17 @@ function App() {
   const monitorAsset = (symbol: string) => {
     if (selectedSymbols[0] === symbol) return;
     updateSelected([symbol]);
-    if (granularity != null) {
-      const match = TIMEFRAMES.concat(ULTRA_FAST_CHART_TIMEFRAMES).find((item) => item.granularity === granularity);
-      if (match) setDashboardTimeframe(match.label);
-    }
     setView('dashboard');
   };
 
   const openSignalChart = (symbol: string, granularity?: number) => {
     // Every signal source returns to the single-asset dashboard. Selecting a signal
-    // changes the dashboard asset rather than adding another monitored asset.
+    // changes the dashboard asset and opens its exact timeframe rather than default H4.
     updateSelected([symbol]);
+    if (granularity != null) {
+      const match = TIMEFRAMES.concat(ULTRA_FAST_CHART_TIMEFRAMES).find((item) => item.granularity === granularity);
+      if (match) setDashboardTimeframe(match.label);
+    }
     setView('dashboard');
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       document.getElementById(`asset-dashboard-${encodeURIComponent(symbol)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
