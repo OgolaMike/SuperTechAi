@@ -396,6 +396,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const contextProgressPercent = resolvedHigherTimeframeCandle && contextCloseEpoch != null && contextCloseEpoch > resolvedHigherTimeframeCandle.epoch
     ? Math.max(0, Math.min(100, ((clockEpoch - resolvedHigherTimeframeCandle.epoch) / (contextCloseEpoch - resolvedHigherTimeframeCandle.epoch)) * 100))
     : 0;
+  const plotW = (WIDTH - PAD.left - PAD.right) * zoom;
+  const svgWidth = PAD.left + plotW + PAD.right;
   const contextProgressTrackWidth = Math.max(12, PAD.right - 24);
   const contextProgressTrackX = svgWidth - PAD.right + 12;
   const contextProgressFrontX = contextProgressTrackX + contextProgressTrackWidth * contextProgressPercent / 100;
@@ -421,8 +423,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const range = fittedRange / verticalScale;
   const min = fittedCenter - range / 2;
   const max = fittedCenter + range / 2;
-  const plotW = (WIDTH - PAD.left - PAD.right) * zoom;
-  const svgWidth = PAD.left + plotW + PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const candleSlots = Math.max(data.length - 1, 1) + RIGHT_CANDLE_SPACE;
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
