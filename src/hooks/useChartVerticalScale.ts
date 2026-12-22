@@ -54,6 +54,9 @@ export function useChartVerticalScale(storageKey: string) {
   }, []);
 
   const onPointerDown = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    // Keep touch pointers exclusively for the two-finger pinch gesture. This
+    // prevents a finger on the price axis from competing with mobile pinch zoom.
+    if (event.pointerType !== 'mouse') return;
     const bounds = event.currentTarget.getBoundingClientRect();
     // The right-hand price axis is the dedicated drag-to-scale handle.
     if (event.clientX < bounds.right - 112) return;
@@ -71,11 +74,17 @@ export function useChartVerticalScale(storageKey: string) {
     dragStart.current = null;
   }, []);
 
+  const onPointerCancel = useCallback(() => {
+    // A cancelled gesture (for example, the browser interrupting a drag)
+    // must never leave the chart in a stuck scaling state.
+    dragStart.current = null;
+  }, []);
+
   const onWheel = useCallback((event: WheelEvent<SVGSVGElement>) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     setScale((current) => clamp(current * Math.exp(-event.deltaY * 0.003)));
   }, []);
 
-  return { scale, setScale, onTouchStart, onTouchMove, onTouchEnd, onWheel, onPointerDown, onPointerMove, onPointerUp };
+  return { scale, setScale, onTouchStart, onTouchMove, onTouchEnd, onWheel, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
 }
