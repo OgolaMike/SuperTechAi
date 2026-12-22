@@ -70,6 +70,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
   const [error, setError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(80);
   const [spacing, setSpacing] = useState(12);
+  const [verticalZoom, setVerticalZoom] = useState(1);
   const [showSma, setShowSma] = useState(true);
   const [showBands, setShowBands] = useState(true);
 
@@ -138,15 +139,17 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
     const min = Math.min(...values);
     const max = Math.max(...values);
     const range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
+    const scaledRange = range / verticalZoom;
+    const scaleMax = (max + min) / 2 + scaledRange / 2;
     const plotWidth = Math.max(600, data.length * spacing);
     const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
     const x = (index: number) => PADDING.left + index * spacing;
-    const y = (price: number) => PADDING.top + ((max - price) / range) * plotHeight;
+    const y = (price: number) => PADDING.top + ((scaleMax - price) / scaledRange) * plotHeight;
     const path = (key: 'mean' | 'upper' | 'lower') => visibleStats
       .map((item, index) => item ? `${index === 0 || !visibleStats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
       .filter(Boolean).join(' ');
     return { min, max, x, y, path, width: PADDING.left + plotWidth + PADDING.right, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
-  }, [data, visibleStats, showBands, showSma, spacing]);
+  }, [data, visibleStats, showBands, showSma, spacing, verticalZoom]);
 
   return (
     <section className="mt-5 overflow-hidden rounded-2xl border border-line/10 bg-surface/[0.03]">
@@ -232,6 +235,12 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
                 <button type="button" onClick={() => setVisibleCount((value) => Math.max(30, value - 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom in</button>
               </div>
             </div>
+            <label className="mb-3 flex items-center gap-3 text-xs text-ink-2">
+              <span className="shrink-0">Candle height</span>
+              <input aria-label="Candle height" type="range" min="0.5" max="4" step="0.1" value={verticalZoom} onChange={(event) => setVerticalZoom(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" />
+              <span className="w-10 text-right tabular-nums text-ink-3">{verticalZoom.toFixed(1)}×</span>
+              <button type="button" onClick={() => setVerticalZoom(1)} className="rounded-lg border border-line/15 px-2 py-1 text-[10px] text-ink-2">Auto-fit</button>
+            </label>
             <label className="mb-3 flex items-center gap-3 text-xs text-ink-2">
               <span className="shrink-0">Candle spacing</span>
               <input type="range" min="5" max="24" step="1" value={spacing} onChange={(event) => setSpacing(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" />
