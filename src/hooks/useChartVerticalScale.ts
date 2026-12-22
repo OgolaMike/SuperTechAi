@@ -8,9 +8,9 @@ function clamp(value: number) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
 }
 
-function distance(touches: TouchList) {
-  const dx = touches[0].clientX - touches[1].clientX;
-  const dy = touches[0].clientY - touches[1].clientY;
+function distance(first: Pick<Touch, 'clientX' | 'clientY'>, second: Pick<Touch, 'clientX' | 'clientY'>) {
+  const dx = first.clientX - second.clientX;
+  const dy = first.clientY - second.clientY;
   return Math.hypot(dx, dy);
 }
 
@@ -38,7 +38,7 @@ export function useChartVerticalScale(storageKey: string) {
 
   const onTouchStart = useCallback((event: TouchEvent<SVGSVGElement>) => {
     if (event.touches.length === 2) {
-      pinchStart.current = { distance: distance(event.touches), scale };
+      pinchStart.current = { distance: distance(event.touches[0], event.touches[1]), scale };
     }
   }, [scale]);
 
