@@ -163,13 +163,30 @@ export function AutomationStudio({ onOpen }: Props) {
           {ledgerError && <p className="mt-3 text-xs text-amber-200">{ledgerError}</p>}
           {ledger && <div className="mt-3 rounded-xl border border-line/10 bg-surface/[.025] p-3">
             <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold text-ink-2">Automation Performance Index</span><span className="text-lg font-black tabular-nums text-accent">{ledger.summary.performanceIndex == null ? "—" : ledger.summary.performanceIndex + "/100"}</span></div>
-            <p className="mt-1 text-[10px] leading-relaxed text-ink-3">Needs {ledger.summary.indexSampleRequired} verified closed automated orders. Score weights: execution success 20%, broker-confirmed protection 25%, profitable net closes 20%, TP2 achievement 20%, and profit factor 15%.</p>
+            <p className="mt-1 text-[10px] leading-relaxed text-ink-3">Needs {ledger.summary.indexSampleRequired} verified closed automated orders. Score weights: execution success 20%, broker-confirmed protection 20%, risk compliance 15%, profitable net closes 15%, TP2 achievement 15%, and profit factor 15%.</p>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div><p className="text-[10px] text-ink-3">Execution success</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.executionSuccessPercent == null ? "—" : ledger.summary.executionSuccessPercent + "%"}</p></div>
               <div><p className="text-[10px] text-ink-3">Protection verified</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.protectionRatePercent == null ? "—" : ledger.summary.protectionRatePercent + "%"}</p></div>
+              <div><p className="text-[10px] text-ink-3">Risk compliant</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.riskCompliancePercent == null ? "—" : ledger.summary.riskCompliancePercent + "%"}</p></div>
               <div><p className="text-[10px] text-ink-3">TP2 achievement</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.tp2AchievementPercent == null ? "—" : ledger.summary.tp2AchievementPercent + "%"}</p></div>
               <div><p className="text-[10px] text-ink-3">Net realised P&amp;L</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.closedAutomatedOrders ? ledger.summary.netRealizedPnl.toFixed(2) : "—"}</p></div>
             </div>
+            {ledger.summary.gradePerformance.some(item => item.closedOrders > 0) && (
+              <div className="mt-4 border-t border-line/10 pt-3">
+                <p className="text-xs font-semibold text-ink-2">Bollinger grade results · verified automated closes only</p>
+                <div className="mt-2 grid grid-cols-5 gap-2">
+                  {ledger.summary.gradePerformance.map(item => (
+                    <div key={item.grade} className="rounded-lg border border-line/10 bg-surface/[.025] p-2 text-center">
+                      <p className="text-sm font-black text-accent">{item.grade}</p>
+                      <p className="mt-1 text-[10px] text-ink-3">{item.closedOrders} closes</p>
+                      <p className="mt-1 text-[10px] font-semibold text-ink">{item.winRatePercent == null ? "—" : item.winRatePercent + "%"} wins</p>
+                      <p className="text-[9px] text-ink-3">{item.tp2AchievementPercent == null ? "—" : item.tp2AchievementPercent + "%"} TP2</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-ink-3">Grades with small samples are descriptive only. Compare sample size, win rate, TP2 rate and net P&amp;L before drawing conclusions.</p>
+              </div>
+            )}
           </div>}
           {ledger && ledger.records.length > 0 && (
             <div className="mt-5 border-t border-line/10 pt-4">
