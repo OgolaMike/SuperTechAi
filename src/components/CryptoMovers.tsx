@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CandlestickChart, BarChart3, Loader2, Search, Sparkles } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CandlestickChart, Loader2, Search, Sparkles } from 'lucide-react';
 import { isStale, TIMEFRAMES, type Asset, type TfState } from '@/lib/sma';
 
 type Props = {
@@ -145,7 +145,7 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
             )}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-3">
               <span className="flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" /> {state.candles.length.toLocaleString()} confirmed candles · shared analysis</span>
-              <button type="button" onClick={() => onOpenDashboard(asset.symbol, timeframeConfig.granularity)} className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">Open full chart <ChartNoAxesCombined className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => onOpenDashboard(asset.symbol, timeframeConfig.granularity)} className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">Open full chart <BarChart3 className="h-3.5 w-3.5" /></button>
             </div>
           </section>
         </>
