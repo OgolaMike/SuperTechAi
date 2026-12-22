@@ -75,8 +75,13 @@ export function useAuthSession(): AuthState {
         await appwriteAccount.completeEmailVerification(userId, secret);
         setState({ ...emptyState, ready: true, isEmailConfirmed: true });
       } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Unknown Appwrite verification error';
-        setState({ ...emptyState, ready: true, accessError: true, accessErrorMessage: `Appwrite could not confirm this email: ${detail}` });
+        const candidate = error as { code?: number | string; type?: string; message?: string };
+        const detail = error instanceof Error ? error.message : candidate?.message ?? 'Unknown Appwrite verification error';
+        const expiredOrInvalid = /user_invalid_token|user_verification_failed|invalid.*token|token.*invalid|expired|already.*used/i.test(`${candidate?.type ?? ''} ${detail}`);
+        const message = expiredOrInvalid
+          ? 'This verification link has expired, is invalid, or has already been used. Return to sign in and select “Resend verification email” to request a fresh link.'
+          : `Appwrite could not confirm this email: ${detail}`;
+        setState({ ...emptyState, ready: true, accessError: true, accessErrorMessage: message });
       }
       return;
     }
