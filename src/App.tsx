@@ -29,7 +29,6 @@ const CryptoMovers = lazy(() => import('@/components/CryptoMovers').then((module
 const DerivMarket = lazy(() => import('@/components/DerivMarket').then((module) => ({ default: module.DerivMarket })));
 const ExchangeMarkets = lazy(() => import('@/components/ExchangeMarkets').then((module) => ({ default: module.ExchangeMarkets })));
 const ServiceHealth = lazy(() => import('@/components/ServiceHealth').then((module) => ({ default: module.ServiceHealth })));
-const RecordsPanel = lazy(() => import('@/components/RecordsPanel').then((module) => ({ default: module.RecordsPanel })));
 const TradeChallengePanel = lazy(() => import('@/components/TradeChallengePanel').then((module) => ({ default: module.TradeChallengePanel })));
 const PendingOrdersPanel = lazy(() => import('@/components/PendingOrdersPanel').then((module) => ({ default: module.PendingOrdersPanel })));
 const ThreeHourWickStrategy = lazy(() => import('@/components/ThreeHourWickStrategy').then((module) => ({ default: module.ThreeHourWickStrategy })));
@@ -319,7 +318,7 @@ function App() {
         {view === 'crypto' && <CryptoMovers assets={assets} states={states} prices={prices} selectedSymbols={selectedSymbols} onSelectAsset={(symbol) => updateSelected([symbol])} onOpenDashboard={openSignalChart} />}
         {view === 'exchange-markets' && <ExchangeMarkets aiModel={aiModel} onNavigate={setView} />}
         {view === 'deriv-market' && <DerivMarket assets={assets.filter((asset) => asset.exchange === 'DERIV')} states={Object.fromEntries(Object.entries(states).filter(([symbol]) => assets.some((asset) => asset.symbol === symbol && asset.exchange === 'DERIV')))} prices={Object.fromEntries(Object.entries(prices).filter(([symbol]) => assets.some((asset) => asset.symbol === symbol && asset.exchange === 'DERIV')))} selectedSymbols={selectedSymbols} onMonitorAsset={monitorAsset} aiModel={aiModel} />}
-        {view === 'records' && <RecordsPanel version={sync.version} onOpenDashboard={openSignalChart} />}
+        {view === 'records' && <section className="mt-8"><div className="mb-5"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Simple Signals</p><h2 className="text-xl font-semibold tracking-tight text-ink">Focused timeframe · full signal workspace</h2></div><SuperSignalPanel signals={superSignals} timeframeSignals={views} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} simpleMode /></section>}
         {view === 'trade-challenge' && <TradeChallengePanel memberId={session.user.id} />}
         {view === 'bubble-history' && <BubbleHistory onOpenDashboard={openSignalChart} />}
 
