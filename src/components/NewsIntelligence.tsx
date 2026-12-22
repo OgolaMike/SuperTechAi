@@ -29,7 +29,7 @@ function releaseComparison(event: CalendarEvent) {
   if (actual === null || forecast === null) return 'Actual-versus-forecast comparison unavailable';
   const difference = actual - forecast;
   if (difference === 0) return 'In line with forecast';
-  const precision = Math.min(6, Math.max(0, (event.actual.split('.')[1] ?? '').replace(/\\D/g, '').length));
+  const precision = Math.min(6, Math.max(0, (event.actual.split('.')[1] ?? '').length));
   const amount = Math.abs(difference).toFixed(precision);
   return difference > 0 ? `+${amount} versus forecast (above)` : `−${amount} versus forecast (below)`;
 }
