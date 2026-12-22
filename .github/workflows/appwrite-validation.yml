@@ -65,6 +65,14 @@ jobs:
           node --check scripts/verify-appwrite-pages-alias.mjs
           node --check scripts/playwright-appwrite-smoke.mjs
           npx --yes wrangler deploy --dry-run --config workers/independent-api/wrangler.toml
+      - name: Set up Deno for Appwrite Worker contract tests
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check and test Appwrite automation ledger contract
+        run: |
+          deno check workers/independent-api/src/automation-ledger.ts workers/independent-api/src/automation-ledger_test.ts
+          deno test --allow-none workers/independent-api/src/automation-ledger_test.ts
       - name: Build production frontend
         run: npm run build
 
