@@ -20,7 +20,8 @@ type ProviderCard = {
   connected: boolean;
   configured: boolean;
   note: string;
-  action: 'binance' | 'ctrader' | 'okx' | 'mt5' | 'connections';
+  action: 'connections';
+  available: boolean;
 };
 
 type Props = {
@@ -62,12 +63,12 @@ export function AutomationStudio({ onOpen }: Props) {
       const deriv = value(3) as Awaited<ReturnType<typeof getDerivConnectionStatus>> | null;
       const okx = value(4) as Awaited<ReturnType<typeof getOkxConnectionStatus>> | null;
       setProviders([
-        { id: 'binance-spot', name: 'Binance Spot', detail: 'Spot markets', configured: p.binance_spot, connected: spot?.connected === true, note: providerNote(spot?.connected === true, p.binance_spot, 'API access verified'), action: 'binance' },
+        { id: 'binance-spot', name: 'Binance Spot', detail: 'Spot markets', configured: p.binance_spot, connected: spot?.connected === true, note: providerNote(spot?.connected === true, p.binance_spot, 'API access verified'), action: 'connections', available: true },
         { id: 'binance-futures', name: 'Binance Futures', detail: 'USDⓈ-M contracts', configured: p.binance_futures, connected: futures?.connected === true, note: providerNote(futures?.connected === true, p.binance_futures, 'API access verified'), action: 'binance' },
-        { id: 'ctrader', name: 'cTrader', detail: 'Broker account authorisation', configured: p.ctrader, connected: ctrader?.connected === true && Boolean(ctrader.selectedAccountId), note: providerNote(ctrader?.connected === true && Boolean(ctrader.selectedAccountId), p.ctrader, 'Authorised account selected'), action: 'ctrader' },
-        { id: 'deriv', name: 'Deriv', detail: 'OAuth account connection', configured: p.deriv_options, connected: deriv?.connected === true && Boolean(deriv.selectedAccountId), note: providerNote(deriv?.connected === true && Boolean(deriv.selectedAccountId), p.deriv_options, 'Authorised account selected'), action: 'connections' },
-        { id: 'okx', name: 'OKX Futures', detail: 'USDT perpetuals · read-only today', configured: p.okx_futures, connected: okx?.connected === true, note: providerNote(okx?.connected === true, p.okx_futures, 'Read-only account verified'), action: 'okx' },
-        { id: 'mt5', name: 'MetaTrader 5', detail: 'Managed terminal worker', configured: false, connected: false, note: 'Worker execution is not available yet', action: 'mt5' },
+        { id: 'ctrader', name: 'cTrader', detail: 'Broker account authorisation', configured: p.ctrader, connected: ctrader?.connected === true && Boolean(ctrader.selectedAccountId), note: providerNote(ctrader?.connected === true && Boolean(ctrader.selectedAccountId), p.ctrader, 'Authorised account selected'), action: 'connections', available: true },
+        { id: 'deriv', name: 'Deriv', detail: 'OAuth account connection', configured: p.deriv_options, connected: deriv?.connected === true && Boolean(deriv.selectedAccountId), note: providerNote(deriv?.connected === true && Boolean(deriv.selectedAccountId), p.deriv_options, 'Authorised account selected'), action: 'connections', available: true },
+        { id: 'okx', name: 'OKX Futures', detail: 'USDT perpetuals · read-only today', configured: p.okx_futures, connected: okx?.connected === true, note: providerNote(okx?.connected === true, p.okx_futures, 'Read-only account verified'), action: 'connections', available: true },
+        { id: 'mt5', name: 'MetaTrader 5', detail: 'Managed terminal worker', configured: false, connected: false, note: 'The Appwrite MT5 worker and unattended execution are not available yet', action: 'connections', available: false },
       ]);
       const failed = checks.some((item) => item.status === 'rejected');
       if (failed) setError('Some account checks could not be completed. Refresh to retry; unverified accounts stay unready.');
@@ -179,7 +180,7 @@ export function AutomationStudio({ onOpen }: Props) {
             <article key={provider.id} className="rounded-2xl border border-line/15 bg-surface/[.025] p-4 transition hover:border-accent/25">
               <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-ink">{provider.name}</h3><p className="mt-1 text-[11px] text-ink-3">{provider.detail}</p></div><span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold ${provider.connected ? 'border-emerald-400/25 bg-emerald-400/[.06] text-emerald-300' : 'border-line/15 text-ink-3'}`}>{provider.connected ? <CheckCircle2 className="h-3 w-3" /> : <CircleDashed className="h-3 w-3" />}{provider.connected ? 'Linked' : 'Not ready'}</span></div>
               <p className="mt-4 min-h-8 text-xs leading-relaxed text-ink-2">{provider.note}</p>
-              <button type="button" onClick={() => onOpen(provider.action)} className="mt-3 inline-flex w-full items-center justify-between rounded-xl border border-line/15 bg-surface/[.04] px-3 py-2.5 text-xs font-semibold text-ink transition hover:border-accent/35 hover:bg-accent/[.05]"><span>{provider.configured ? 'Manage account' : 'View setup'}</span><ArrowRight className="h-3.5 w-3.5 text-accent" /></button>
+              <button type="button" onClick={() => onOpen(provider.action)} disabled={!provider.available} className="mt-3 inline-flex w-full items-center justify-between rounded-xl border border-line/15 bg-surface/[.04] px-3 py-2.5 text-xs font-semibold text-ink transition hover:border-accent/35 hover:bg-accent/[.05] disabled:cursor-not-allowed disabled:opacity-50"><span>{provider.available ? (provider.configured ? 'Manage account' : 'View setup') : 'Not available yet'}</span><ArrowRight className="h-3.5 w-3.5 text-accent" /></button>
             </article>
           ))}
         </div>
