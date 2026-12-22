@@ -41,7 +41,7 @@ function clamp(value: number, min: number, max: number) {
 export function gradeBollingerOpportunity(
   candles: Candle[],
   signalEpoch: number,
-  granularity: number,
+  _granularity: number,
   levels: SignalLevels,
 ): BollingerOpportunityGrade | null {
   const ordered = [...candles].filter((item) =>
@@ -49,7 +49,7 @@ export function gradeBollingerOpportunity(
   ).sort((a, b) => a.epoch - b.epoch);
   let signalIndex = -1;
   for (let index = 0; index < ordered.length; index += 1) {
-    if (ordered[index].epoch <= signalEpoch + granularity) signalIndex = index;
+    if (ordered[index].epoch <= signalEpoch) signalIndex = index;
     else break;
   }
   if (signalIndex < BB_PERIOD + 20) return null;

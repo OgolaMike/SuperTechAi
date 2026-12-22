@@ -465,3 +465,61 @@ export function assignCompanyMember(userId: string, teamOwnerId: string): Promis
 export function setCompanyMemberNetworkStatus(userId: string, status: 'active' | 'suspended'): Promise<{ updated: boolean; userId: string; status: string }> {
   return authenticatedRequest('/api/company/teams/member-status', { method: 'POST', body: JSON.stringify({ userId, status }) });
 }
+
+
+export type AutomationLedgerRecord = {
+  id: string;
+  signal_key: string;
+  symbol: string;
+  asset_name: string;
+  timeframe: string;
+  direction: "BUY" | "SELL";
+  signal_epoch: number;
+  entry: number;
+  tp2: number;
+  bollinger_grade?: string | null;
+  bollinger_score?: number | null;
+  eligibility_status: string;
+  execution_status: string;
+  outcome_status: string;
+  created_at: string;
+};
+export type AutomationLedgerSummary = {
+  eligibleOpportunities: number;
+  historyComplete: boolean;
+  executionAttempts: number;
+  executionSuccessPercent: number | null;
+  protectionRatePercent: number | null;
+  riskCompliancePercent: number | null;
+  brokerConfirmedOrders: number;
+  closedAutomatedOrders: number;
+  profitableClosedOrders: number;
+  winRatePercent: number | null;
+  tp2AchievementPercent: number | null;
+  netRealizedPnl: number;
+  profitFactor: number;
+  gradePerformance: Array<{ grade: string; closedOrders: number; winRatePercent: number | null; tp2AchievementPercent: number | null; netPnl: number; profitFactor: number }>;
+  performanceIndex: number | null;
+  performanceIndexStatus: string;
+  indexSampleRequired: number;
+};
+export type AutomationLedgerResponse = {
+  records: AutomationLedgerRecord[];
+  summary: AutomationLedgerSummary;
+  executionEnabled: false;
+  note: string;
+};
+export function fetchAutomationLedger(): Promise<AutomationLedgerResponse> {
+  return authenticatedRequest<AutomationLedgerResponse>('/api/automation/ledger');
+}
+export function trackAutomationCandidates(candidates: Array<{
+  signalKey: string; symbol: string; assetName: string; timeframe: string; granularity: number;
+  direction: "BUY" | "SELL"; signalEpoch: number; entry: number; stopLoss: number;
+  tp1: number; tp2: number; tp3: number; bollingerGrade?: string;
+  bollingerScore?: number; bollingerBandwidthPercent?: number;
+}>): Promise<{ created: number; alreadyTracked: number; executionEnabled: false; note: string }> {
+  return authenticatedRequest('/api/automation/ledger', {
+    method: 'POST',
+    body: JSON.stringify({ candidates }),
+  });
+}

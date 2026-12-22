@@ -13,13 +13,13 @@ async function checkViewport(name, viewport) {
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('requestfailed', request => {
     const url = request.url();
-    if (url.startsWith(baseUrl) && new URL(url).pathname.includes('/assets/')) {
+    if (url.startsWith(baseUrl) && /\.m?js$/i.test(new URL(url).pathname)) {
       failedAssets.push(url + ' — ' + (request.failure()?.errorText || 'request failed'));
     }
   });
 
   try {
-    const response = await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    const response = await page.goto(baseUrl + '/', { waitUntil: 'load', timeout: 45000 });
     assert.ok(response && response.ok(), name + ': production page returned an unsuccessful HTTP response');
     await page.waitForSelector('#root', { state: 'attached', timeout: 15000 });
     await page.waitForFunction(() => {
@@ -38,6 +38,10 @@ async function checkViewport(name, viewport) {
     assert.ok(rootState.children > 0, name + ': React did not render into #root');
     assert.ok(rootState.width <= rootState.viewport + 2,
       name + ': horizontal page overflow (' + rootState.width + 'px > ' + rootState.viewport + 'px)');
+    const loadedStylesheets = await page.locator('link[rel="stylesheet"]').evaluateAll(links =>
+      links.filter(link => link.href.startsWith(location.origin + '/assets/') && Boolean(link.sheet)).length,
+    );
+    assert.ok(loadedStylesheets > 0, name + ': first-party application stylesheet did not load');
 
     // Wait briefly for delayed module/runtime failures after the initial render.
     await page.waitForTimeout(1500);

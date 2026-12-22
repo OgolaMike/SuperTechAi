@@ -9,6 +9,8 @@ on:
       - "public/**"
       - "functions/**"
       - "scripts/check-independent-worker.mjs"
+      - "scripts/provision-appwrite-automation-ledger.mjs"
+      - "workers/independent-api/**"
       - "scripts/verify-appwrite-pages-alias.mjs"
       - "scripts/playwright-appwrite-smoke.mjs"
       - "scripts/playwright-feature-verification.mjs"
@@ -97,6 +99,14 @@ jobs:
           APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
           APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
         run: npm run provision:business-finance
+
+      - name: Provision private Appwrite automation ledger tables
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
+          APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
+        run: npm run provision:automation-ledger
 
       - name: Provision private Appwrite Marketing table
         env:

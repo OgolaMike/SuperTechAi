@@ -210,10 +210,10 @@ function rollingStats(values: number[], period: number): Stats[] {
 // Signals follow the simple rule: a confirmed close above SMA20 is BUY; below is SELL.
 // Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
 
-// M30 is the minimum timeframe eligible for automated execution.
-// Lower intervals still receive their own full indicator, crossover, and signal
-// calculations for dashboard analysis; execution consumers must enforce this gate.
-export const MIN_SIGNAL_GRANULARITY = 1800;
+// M15 is the minimum timeframe eligible for automation.
+// Lower intervals still receive full dashboard analysis, while persisted history
+// and notifications apply their separate M30 noise/storage threshold.
+export const MIN_SIGNAL_GRANULARITY = 900;
 
 // Only candles whose period has fully closed are used; the forming candle is ignored.
 export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch: number): TfState {
