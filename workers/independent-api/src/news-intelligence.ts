@@ -56,7 +56,7 @@ type HeadlineAnalysis = {
   marketSummary: string;
   articles: Array<{ id: string; explanation: string; impact: string; confidence: string; affectedAssets: string[]; tradingBias: string; catalysts: string[]; riskNote: string }>;
 };
-type CalendarSignal = { eventId: string; bias: "BUY" | "SELL" | "WAIT"; confidence: "low" | "medium" | "high"; affectedAssets: string[]; explanation: string; surprise: string; caution: string };
+type CalendarSignal = { eventId: string; bias: "BUY" | "SELL" | "WAIT"; confidence: "low" | "medium" | "high"; affectedAssets: string[]; explanation: string; surprise: string; caution: string; reactionWindowMinutes: number };
 
 function safeHeadlineAnalysis(article: NewsArticle) {
   return { id: article.id, explanation: "Review the linked report and confirm it against another reliable source. A headline alone does not establish the likely direction or size of a market move.", impact: "neutral", confidence: "low", affectedAssets: [], tradingBias: "WAIT", catalysts: ["Verify the full report", "Check live price reaction and liquidity"], riskNote: "Headline-only assessment. No directional edge is established." };
@@ -112,7 +112,8 @@ async function analyzeReleasedEvents(events: CalendarEvent[], apiKey: string, mo
     affectedAssets: Array.isArray(signal.affectedAssets) ? signal.affectedAssets.slice(0,5).map(String) : [],
     explanation: String(signal.explanation || "The release does not establish a clear directional edge.").slice(0,700),
     surprise: String(signal.surprise || "Not established").slice(0,180),
-    caution: String(signal.caution || "Wait for live market reaction and technical confirmation.").slice(0,300),
+    caution: String(signal.caution || "Confirm with live price reaction; a release can be priced in immediately.").slice(0,300),
+    reactionWindowMinutes: Math.max(10, Math.min(180, Number(signal.reactionWindowMinutes) || (eligible.find(event => event.id === signal.eventId)?.impact === "high" ? 60 : 30))),
   }));
 }
 
