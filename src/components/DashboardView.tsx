@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX, Trophy } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
@@ -18,11 +18,13 @@ type Props = {
   soundsEnabled: boolean;
   aiModel?: SignalLearningModel;
   unifiedSignals: SuperSignal[];
+  initialTimeframe?: string;
   onNavigate: (view: View) => void;
 };
 
-export function DashboardView({ selectedSymbols, assetMap, states, prices, loaded, soundsEnabled, unifiedSignals, onNavigate }: Props) {
-  const [selectedTimeframe, setSelectedTimeframe] = useState('H4');
+export function DashboardView({ selectedSymbols, assetMap, states, prices, loaded, soundsEnabled, unifiedSignals, initialTimeframe = 'H4', onNavigate }: Props) {
+  const [selectedTimeframe, setSelectedTimeframe] = useState(initialTimeframe);
+  useEffect(() => setSelectedTimeframe(initialTimeframe), [initialTimeframe]);
   const [showAllTimeframes, setShowAllTimeframes] = useState(false);
   const unifiedSignal = unifiedSignals.find((signal) => signal.symbol === selectedSymbols[0] && signal.timeframe === selectedTimeframe) ?? null;
   const chartTimeframes = [...ULTRA_FAST_CHART_TIMEFRAMES, ...TIMEFRAMES];

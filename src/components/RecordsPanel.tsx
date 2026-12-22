@@ -9,13 +9,14 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'open', label: 'Running' },
   { id: 'closed', label: 'Completed' },
 ];
-type Props = { version: number };
+type Props = { version: number; onOpenDashboard: (symbol: string, granularity: number) => void };
 type LoadState = { rows: SignalRecordRow[]; error: string | null; loading: boolean };
 
-export function RecordsPanel({ version }: Props) {
+export function RecordsPanel({ version, onOpenDashboard }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const [state, setState] = useState<LoadState>({ rows: [], error: null, loading: true });
   const [reloadKey, setReloadKey] = useState(0);
+  const [timeframe, setTimeframe] = useState('all');
 
   useEffect(() => {
     let cancelled = false;
@@ -30,9 +31,10 @@ export function RecordsPanel({ version }: Props) {
     return () => { cancelled = true; };
   }, [version, reloadKey]);
 
+  const timeframes = useMemo(() => [...new Set(state.rows.map((row) => row.timeframe).filter(Boolean))].sort((a, b) => (state.rows.find((row) => row.timeframe === a)?.granularity ?? 0) - (state.rows.find((row) => row.timeframe === b)?.granularity ?? 0)), [state.rows]);
   const visible = useMemo(() => state.rows.filter((row) =>
-    filter === 'all' ? true : filter === 'open' ? !row.closed : row.closed,
-  ), [state.rows, filter]);
+    (timeframe === 'all' || row.timeframe === timeframe) && (filter === 'all' ? true : filter === 'open' ? !row.closed : row.closed),
+  ), [state.rows, filter, timeframe]);
   const running = state.rows.filter((row) => !row.closed).length;
   const completed = state.rows.length - running;
 
@@ -43,7 +45,7 @@ export function RecordsPanel({ version }: Props) {
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-accent"><ChartCandlestick className="h-4 w-4" /> Simple Signals</div>
             <h2 className="mt-2 text-xl font-semibold tracking-tight text-ink sm:text-2xl">Clear signal history. Key levels at a glance.</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">A focused record of confirmed BUY and SELL signals from M5 and higher. Review the entry, stop-loss, targets and recorded outcome without the advanced alignment detail shown in Super Signals.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">The same independent timeframe signal workspace as Super Signals, focused on one selected timeframe at a time. Open any signal on the dashboard to inspect its live chart and analysis.</p>
           </div>
           <button type="button" onClick={() => setReloadKey((value) => value + 1)} aria-label="Refresh Simple Signals"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line/15 bg-surface/[0.05] text-ink-2 transition-colors hover:border-accent/30 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
@@ -55,8 +57,13 @@ export function RecordsPanel({ version }: Props) {
           <Summary label="Running" value={running} />
           <Summary label="Completed" value={completed} />
         </div>
-        <div className="mt-3 flex items-center gap-2 text-[11px] text-ink-3"><Clock3 className="h-3.5 w-3.5" /> M5+ only · lower timeframes are excluded from this history</div>
+        <div className="mt-3 flex items-center gap-2 text-[11px] text-ink-3"><Clock3 className="h-3.5 w-3.5" /> M5+ only · select a timeframe, then open any signal on the dashboard</div>
       </header>
+
+      <div className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Independent timeframe signals</div><p className="mt-1 text-sm text-ink-2">Choose a single interval to review its own confirmed entries, stop-loss and targets.</p></div><span className="rounded-full border border-line/15 px-3 py-1 text-xs font-semibold text-ink-2">{timeframes.length} timeframes</span></div>
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setTimeframe('all')} className={'rounded-lg border px-3 py-2 text-xs font-semibold ' + (timeframe === 'all' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-line/15 text-ink-2')}>All</button>{timeframes.map((item) => <button key={item} type="button" onClick={() => setTimeframe(item)} className={'rounded-lg border px-3 py-2 text-xs font-semibold ' + (timeframe === item ? 'border-accent/50 bg-accent/15 text-accent' : 'border-line/15 text-ink-2')}>{item}</button>)}</div>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -85,10 +92,10 @@ export function RecordsPanel({ version }: Props) {
         </div>
       ) : (
         <div className="grid gap-3">
-          {visible.map((row) => <SignalRecordCard key={row.signal_key} row={row} />)}
+          {visible.map((row) => <SignalRecordCard key={row.signal_key} row={row} onClick={() => onOpenDashboard(row.symbol, row.granularity ?? (Number(row.signal_key.split('|')[1]) || 1800))} />)}
         </div>
       )}
-      <p className="text-[11px] leading-relaxed text-ink-3">Simple Signals are analytical records, not guarantees or automatic broker instructions. Use Super Signals for the full timeframe alignment and deeper signal analysis.</p>
+      <p className="text-[11px] leading-relaxed text-ink-3">Simple Signals are analytical records, not guarantees or automatic broker instructions. Like Super Signals, every signal is clickable and opens the matching asset and timeframe on the dashboard.</p>
     </section>
   );
 }
@@ -97,7 +104,7 @@ function Summary({ label, value }: { label: string; value: number }) {
   return <div className="rounded-xl border border-line/10 bg-surface/[0.04] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{label}</div><div className="mt-1 text-xl font-bold tabular-nums text-ink">{value}</div></div>;
 }
 
-function SignalRecordCard({ row }: { row: SignalRecordRow }) {
+function SignalRecordCard({ row, onClick }: { row: SignalRecordRow; onClick: () => void }) {
   const isBuy = row.direction === 'BUY';
   const DirectionIcon = isBuy ? ArrowUpRight : ArrowDownRight;
   const levels = [
@@ -108,7 +115,7 @@ function SignalRecordCard({ row }: { row: SignalRecordRow }) {
     { label: 'TP3', value: row.tp3, hit: row.tp3_hit_epoch, tone: 'text-up' },
   ];
   return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-line/15 bg-surface/[0.035] p-4 transition-colors hover:border-accent/25">
+    <button type="button" onClick={onClick} className="block w-full min-w-0 overflow-hidden rounded-2xl border border-line/15 bg-surface/[0.035] p-4 text-left transition-all hover:border-accent/35 hover:bg-surface/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="break-words text-sm font-bold text-ink">{row.asset_name}</h4>
@@ -127,8 +134,9 @@ function SignalRecordCard({ row }: { row: SignalRecordRow }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/10 pt-3">
         <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${row.status === 'TP1' || row.status === 'TP2' || row.status === 'TP3' ? 'border-up/25 bg-up/10 text-up' : row.status === 'Stopped' ? 'border-down/25 bg-down/10 text-down' : 'border-accent/25 bg-accent/10 text-accent'}`}>{row.status === 'Open' ? 'Running' : row.status === 'Stopped' ? 'Stopped' : `${row.status} reached`}</span>
+        <span className="text-[10px] font-semibold text-accent">OPEN ON DASHBOARD →</span>
         <span className="text-[10px] text-ink-3">{row.closed ? 'Completed' : 'In progress'}</span>
       </div>
-    </article>
+    </button>
   );
 }

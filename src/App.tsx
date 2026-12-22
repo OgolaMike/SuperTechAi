@@ -56,7 +56,7 @@ import { fetchSignalRecords } from '@/lib/signalRecords';
 import { buildStopOrderIdeas } from '@/lib/stopOrders';
 import { useSession } from '@/lib/sessionContext';
 import { flattenSignals } from '@/lib/signals';
-import { DEFAULT_ASSET } from '@/lib/sma';
+import { DEFAULT_ASSET, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES } from '@/lib/sma';
 import { loadMemberAlertModes } from '@/lib/alertPreferences';
 
 const ASSET_STORAGE_KEY = 'supertech-selected-assets';
@@ -84,6 +84,7 @@ function App() {
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(loadSelectedSymbols);
   const [soundsEnabled, setSoundsEnabled] = useState<boolean>(() => localStorage.getItem(SOUND_STORAGE_KEY) === 'true');
   const [view, setView] = useState<View>('dashboard');
+  const [dashboardTimeframe, setDashboardTimeframe] = useState('H4');
   useEffect(() => { if (new URLSearchParams(window.location.search).get("connect") === "messenger") setView("connect"); }, []);
   useEffect(() => {
     const handleServiceNavigation = (event: Event) => setView((event as CustomEvent<View>).detail);
@@ -152,10 +153,14 @@ function App() {
     setView('dashboard');
   };
 
-  const openSignalChart = (symbol: string) => {
+  const openSignalChart = (symbol: string, granularity?: number) => {
     // Every signal source returns to the single-asset dashboard. Selecting a signal
-    // changes the dashboard asset rather than adding another monitored asset.
+    // changes the dashboard asset and opens its exact timeframe rather than default H4.
     updateSelected([symbol]);
+    if (granularity != null) {
+      const match = TIMEFRAMES.concat(ULTRA_FAST_CHART_TIMEFRAMES).find((item) => item.granularity === granularity);
+      if (match) setDashboardTimeframe(match.label);
+    }
     setView('dashboard');
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       document.getElementById(`asset-dashboard-${encodeURIComponent(symbol)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -232,6 +237,7 @@ function App() {
             soundsEnabled={soundsEnabled}
             aiModel={aiModel}
             unifiedSignals={superSignals}
+            initialTimeframe={dashboardTimeframe}
             onNavigate={setView}
           />
         )}
@@ -313,7 +319,7 @@ function App() {
         {view === 'crypto' && <CryptoMovers aiModel={aiModel} />}
         {view === 'exchange-markets' && <ExchangeMarkets aiModel={aiModel} onNavigate={setView} />}
         {view === 'deriv-market' && <DerivMarket assets={assets.filter((asset) => asset.exchange === 'DERIV')} states={Object.fromEntries(Object.entries(states).filter(([symbol]) => assets.some((asset) => asset.symbol === symbol && asset.exchange === 'DERIV')))} prices={Object.fromEntries(Object.entries(prices).filter(([symbol]) => assets.some((asset) => asset.symbol === symbol && asset.exchange === 'DERIV')))} selectedSymbols={selectedSymbols} onMonitorAsset={monitorAsset} aiModel={aiModel} />}
-        {view === 'records' && <RecordsPanel version={sync.version} />}
+        {view === 'records' && <RecordsPanel version={sync.version} onOpenDashboard={openSignalChart} />}
         {view === 'trade-challenge' && <TradeChallengePanel memberId={session.user.id} />}
         {view === 'bubble-history' && <BubbleHistory onOpenDashboard={openSignalChart} />}
 
