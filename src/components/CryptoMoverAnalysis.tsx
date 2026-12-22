@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
+import { ChartFullscreenButton } from '@/components/ChartFullscreenButton';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import { BinanceStream, fetchBinanceCandles } from '@/lib/binance';
 import type { Candle } from '@/lib/deriv';
@@ -224,7 +225,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
             </div>
           </div>
 
-          <div className="mx-4 mb-4 rounded-xl border border-line/10 bg-canvas/60 p-3">
+          <div data-chart-fullscreen className="chart-fullscreen-target mx-4 mb-4 rounded-xl border border-line/10 bg-canvas/60 p-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs text-ink-2">
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={showSma} onChange={(event) => setShowSma(event.target.checked)} /> SMA 60</label>
@@ -233,6 +234,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setVisibleCount((value) => Math.min(200, value + 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom out</button>
                 <span className="text-[10px] tabular-nums text-ink-3">{data.length} candles</span>
+                <ChartFullscreenButton />
                 <button type="button" onClick={() => setVisibleCount((value) => Math.max(30, value - 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom in</button>
               </div>
             </div>
