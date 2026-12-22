@@ -30,7 +30,7 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
   const timeframeConfig = ANALYSIS_TIMEFRAMES.find((item) => item.label === timeframe) ?? ANALYSIS_TIMEFRAMES.find((item) => item.label === 'H4')!;
   const state = activeInSharedFeed ? states[symbol]?.[timeframeConfig.granularity] : undefined;
   const price = activeInSharedFeed ? prices[symbol] ?? state?.lastClose ?? null : null;
-  const fresh = !!state && !isStale(state, Math.floor(Date.now() / 1000));
+  const fresh = !!state && !isStale(state, Math.floor(Date.now() / 1000)) && state.lastClose != null && state.currentSma != null;
   const signal = fresh ? state?.latestSignal : null;
   const candles = state?.candles ?? [];
   const recent = candles.slice(-20);
@@ -51,7 +51,7 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
 
   const chooseAsset = (nextSymbol: string) => {
     setSymbol(nextSymbol);
-    onSelectAsset(nextSymbol);
+    if (selectedSymbols[0] !== nextSymbol) onSelectAsset(nextSymbol);
   };
 
   return (
