@@ -21,6 +21,7 @@ type Props = {
   aiModel?: SignalLearningModel;
   states: Record<string, Record<number, TfState>>;
   onOpenDashboard: (symbol: string, granularity: number) => void;
+  simpleMode?: boolean;
 };
 
 function recordGranularity(record: SuperSignalRecord): number {
@@ -41,6 +42,7 @@ function fromLiveSignal(signal: SuperSignal): SuperSignalRecord {
     symbol: signal.symbol,
     asset_name: signal.name,
     digits: signal.digits,
+    timeframe_granularity: signal.timeframeGranularity,
     direction: signal.direction,
     signal_epoch: signal.signalEpoch,
     entry: signal.levels.entry,
@@ -69,9 +71,11 @@ function fromLiveSignal(signal: SuperSignal): SuperSignalRecord {
 export function SuperSignalPanel({
   selectedSignalKey,
   signals, timeframeSignals, records, recordsLoading, recordsError, onRefreshRecords,
-  prices, loaded, states, onOpenDashboard,
+  prices, loaded, states, onOpenDashboard, simpleMode = false,
 }: Props) {
   const [selectedKey, setSelectedKey] = useState('');
+  const [simpleTimeframe, setSimpleTimeframe] = useState('all');
+  const availableTimeframes = useMemo(() => [...new Set(timeframeSignals.filter((item) => item.granularity >= 300).map((item) => item.timeframe))], [timeframeSignals]);
   const latestByTimeframe = useMemo(() => {
     const latest = new Map<string, SignalView>();
     for (const item of timeframeSignals) {
@@ -80,8 +84,8 @@ export function SuperSignalPanel({
       const current = latest.get(key);
       if (!current || item.signal.signalEpoch > current.signal.signalEpoch) latest.set(key, item);
     }
-    return [...latest.values()].sort((a, b) => a.granularity - b.granularity || a.symbol.localeCompare(b.symbol));
-  }, [timeframeSignals]);
+    return [...latest.values()].filter((item) => !simpleMode || simpleTimeframe === 'all' || item.timeframe === simpleTimeframe).sort((a, b) => a.granularity - b.granularity || a.symbol.localeCompare(b.symbol));
+  }, [timeframeSignals, simpleMode, simpleTimeframe]);
 
   const allRecords = useMemo(() => {
     const byKey = new Map(records.filter((record) => recordGranularity(record) >= 300).map((record) => [record.signal_key, record]));
@@ -89,8 +93,8 @@ export function SuperSignalPanel({
       const live = fromLiveSignal(signal);
       if (!byKey.has(live.signal_key)) byKey.set(live.signal_key, live);
     }
-    return [...byKey.values()].sort((a, b) => b.signal_epoch - a.signal_epoch);
-  }, [records, signals]);
+    return [...byKey.values()].filter((record) => !simpleMode || simpleTimeframe === 'all' || (record.timeframe ?? String(recordGranularity(record))) === simpleTimeframe || String(recordGranularity(record)) === String(timeframeSignals.find((item) => item.timeframe === simpleTimeframe)?.granularity)).sort((a, b) => b.signal_epoch - a.signal_epoch);
+  }, [records, signals, simpleMode, simpleTimeframe, timeframeSignals]);
 
   useEffect(() => {
     if (selectedSignalKey && allRecords.some((record) => record.signal_key === selectedSignalKey)) {
@@ -116,6 +120,7 @@ export function SuperSignalPanel({
 
   return (
     <div className="space-y-4">
+      {simpleMode && <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Simple Signals · focused timeframe</div><p className="mt-1 text-sm text-ink-2">The same signal workspace, chart previews, history and details as Super Signals. Choose one timeframe to focus the view.</p></div><select value={simpleTimeframe} onChange={(event) => setSimpleTimeframe(event.target.value)} aria-label="Choose Simple Signals timeframe" className="h-10 min-w-32 rounded-xl border border-line/15 bg-surface px-3 text-sm font-semibold text-ink"><option value="all">All timeframes</option>{availableTimeframes.map((timeframe) => <option key={timeframe} value={timeframe}>{timeframe}</option>)}</select></div></section>}
       <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -197,7 +202,7 @@ export function SuperSignalPanel({
                     </button>
                     {isSelected && chartCandles.length > 0 && (
                       <div className="min-w-0 overflow-hidden rounded-xl border border-accent/25 bg-surface/[0.025] p-2">
-                        <SignalChartSnapshot candles={chartCandles} livePrice={prices[record.symbol]} levels={{ entry: record.entry, stopLoss: record.stop_loss, tp1: record.tp1, tp2: record.tp2, tp3: record.tp3, mean: record.band_mean, deviation: record.band_deviation }} signalEpoch={record.signal_epoch} direction={record.direction} timeframe="M30" digits={record.digits} assetName={record.asset_name} symbol={record.symbol} anchorId={`super-signal-chart-${encodeURIComponent(record.symbol)}-${record.signal_epoch}-${record.direction}`} targetHitEpochs={{ tp1: record.tp1_hit_epoch, tp2: record.tp2_hit_epoch, tp3: record.tp3_hit_epoch }} />
+                        <SignalChartSnapshot candles={chartCandles} livePrice={prices[record.symbol]} levels={{ entry: record.entry, stopLoss: record.stop_loss, tp1: record.tp1, tp2: record.tp2, tp3: record.tp3, mean: record.band_mean, deviation: record.band_deviation }} signalEpoch={record.signal_epoch} direction={record.direction} timeframe={timeframeSignals.find((item) => item.symbol === record.symbol && item.granularity === recordGranularity(record))?.timeframe ?? record.timeframe ?? 'M30'} digits={record.digits} assetName={record.asset_name} symbol={record.symbol} anchorId={`super-signal-chart-${encodeURIComponent(record.symbol)}-${record.signal_epoch}-${record.direction}`} targetHitEpochs={{ tp1: record.tp1_hit_epoch, tp2: record.tp2_hit_epoch, tp3: record.tp3_hit_epoch }} />
                       </div>
                     )}
                   </div>
@@ -215,7 +220,7 @@ export function SuperSignalPanel({
         </div>
       )}
 
-      {selected && <button type="button" onClick={() => onOpenDashboard(selected.symbol, 14400)} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-canvas">VIEW ON DASHBOARD</button>}
+      {selected && <button type="button" onClick={() => onOpenDashboard(selected.symbol, recordGranularity(selected))} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-canvas">VIEW ON DASHBOARD</button>}
     </div>
   );
 }
