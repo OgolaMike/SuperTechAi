@@ -21,6 +21,7 @@ const DashboardView = lazy(() => import('@/components/DashboardView').then((modu
 const NotificationSettings = lazy(() => import('@/components/NotificationSettings').then((module) => ({ default: module.NotificationSettings })));
 const Mt5AutoTrading = lazy(() => import('@/components/Mt5AutoTrading').then((module) => ({ default: module.Mt5AutoTrading })));
 const AutomationConnections = lazy(() => import('@/components/AutomationConnections').then((module) => ({ default: module.AutomationConnections })));
+const AutomationStudio = lazy(() => import('@/components/AutomationStudio').then((module) => ({ default: module.AutomationStudio })));
 const CTraderAutoTrading = lazy(() => import('@/components/CTraderAutoTrading').then((module) => ({ default: module.CTraderAutoTrading })));
 const BinanceSpotAutomation = lazy(() => import('@/components/BinanceSpotAutomation').then((module) => ({ default: module.BinanceSpotAutomation })));
 const BinanceFuturesAutomation = lazy(() => import('@/components/BinanceFuturesAutomation').then((module) => ({ default: module.BinanceFuturesAutomation })));
@@ -309,6 +310,7 @@ function App() {
           </section>
         )}
 
+        {view === 'automate' && <AutomationStudio onOpen={setView} />}
         {view === 'connections' && <AutomationConnections onOpen={setView} />}
         {view === 'mt5' && <Mt5AutoTrading />}
         {view === 'ctrader' && <CTraderAutoTrading />}
