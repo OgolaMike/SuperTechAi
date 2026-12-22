@@ -7,7 +7,7 @@ import {
   SlidersHorizontal, Trophy,
 } from 'lucide-react';
 
-export type View = 'news' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge';
+export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge';
 
 type NavItem = { id: View; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean };
 
@@ -19,7 +19,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'crypto', label: 'Crypto', icon: ChartNoAxesCombined },
   { id: 'deriv-market', label: 'Deriv', icon: Activity },
   { id: 'analysis', label: 'Analysis', icon: ScanSearch },
-  { id: 'binance', label: 'Automate', icon: Bot },
+  { id: 'automate', label: 'Automate', icon: Bot },
   { id: 'referrals', label: 'Account', icon: UserRound },
   { id: 'news', label: 'News', icon: Newspaper },
   { id: 'exchange-markets', label: 'Exchanges', icon: ChartCandlestick },
@@ -54,7 +54,7 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
   const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
   const isActive = (id: View) => id === 'referrals'
     ? accountViews.includes(view)
-    : id === 'binance' ? tradeViews.includes(view) : view === id;
+    : id === 'automate' ? ['automate', ...tradeViews].includes(view) : view === id;
 
   return (
     <>

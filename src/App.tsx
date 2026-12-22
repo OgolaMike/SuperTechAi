@@ -20,7 +20,8 @@ import { AmbientBackground } from '@/components/AmbientBackground';
 const DashboardView = lazy(() => import('@/components/DashboardView').then((module) => ({ default: module.DashboardView })));
 const NotificationSettings = lazy(() => import('@/components/NotificationSettings').then((module) => ({ default: module.NotificationSettings })));
 const Mt5AutoTrading = lazy(() => import('@/components/Mt5AutoTrading').then((module) => ({ default: module.Mt5AutoTrading })));
-const AutomationConnections = lazy(() => import('@/components/AutomationConnections').then((module) => ({ default: module.AutomationConnections })));
+const IndependentBrokerConnections = lazy(() => import('@/components/IndependentBrokerConnections').then((module) => ({ default: module.IndependentBrokerConnections })));
+const AutomationStudio = lazy(() => import('@/components/AutomationStudio').then((module) => ({ default: module.AutomationStudio })));
 const CTraderAutoTrading = lazy(() => import('@/components/CTraderAutoTrading').then((module) => ({ default: module.CTraderAutoTrading })));
 const BinanceSpotAutomation = lazy(() => import('@/components/BinanceSpotAutomation').then((module) => ({ default: module.BinanceSpotAutomation })));
 const BinanceFuturesAutomation = lazy(() => import('@/components/BinanceFuturesAutomation').then((module) => ({ default: module.BinanceFuturesAutomation })));
@@ -309,7 +310,8 @@ function App() {
           </section>
         )}
 
-        {view === 'connections' && <AutomationConnections onOpen={setView} />}
+        {view === 'automate' && <AutomationStudio onOpen={setView} />}
+        {view === 'connections' && <IndependentBrokerConnections />}
         {view === 'mt5' && <Mt5AutoTrading />}
         {view === 'ctrader' && <CTraderAutoTrading />}
         {view === 'binance' && <div className="space-y-8"><BinanceSpotAutomation /><div className="border-t border-line/15 pt-8"><BinanceFuturesAutomation /></div></div>}
