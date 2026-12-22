@@ -6,6 +6,7 @@ import { BinanceStream, fetchBinanceCandles } from '@/lib/binance';
 import type { Candle } from '@/lib/deriv';
 import { computeTfState, mergeCandle, TIMEFRAMES, type TfState, type Timeframe } from '@/lib/sma';
 import { formatPrice } from '@/lib/sma';
+import { useChartVerticalScale } from '@/hooks/useChartVerticalScale';
 
 type Props = {
   symbol: string;
@@ -70,7 +71,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
   const [error, setError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(80);
   const [spacing, setSpacing] = useState(12);
-  const [verticalZoom, setVerticalZoom] = useState(1);
+  const { scale: verticalZoom, setScale: setVerticalZoom, onTouchStart, onTouchMove, onTouchEnd, onWheel } = useChartVerticalScale('supertech-chart-crypto');
   const [showSma, setShowSma] = useState(true);
   const [showBands, setShowBands] = useState(true);
 
@@ -248,7 +249,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
             </label>
             {chart ? (
               <div className="w-full overflow-x-auto overscroll-x-contain">
-                <svg viewBox={`0 0 ${chart.width} ${CHART_HEIGHT}`} role="img" aria-label={`${name} ${timeframe.label} candlestick chart with SMA 60 and Bollinger Bands`} style={{ width: `${chart.width}px`, maxWidth: "none", height: "auto" }} className="block">
+                <svg onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} viewBox={`0 0 ${chart.width} ${CHART_HEIGHT}`} role="img" aria-label={`${name} ${timeframe.label} candlestick chart with SMA 60 and Bollinger Bands`} style={{ width: `${chart.width}px`, maxWidth: "none", height: "auto" }} className="block">
                   {[0,1,2,3].map((step) => {
                     const y = PADDING.top + ((CHART_HEIGHT - PADDING.top - PADDING.bottom) * step) / 3;
                     const value = chart.max - ((chart.max - chart.min) * step) / 3;
