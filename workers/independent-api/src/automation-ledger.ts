@@ -133,22 +133,43 @@ export async function handleAutomationLedgerRequest(
         for (const key of ['$id', '$createdAt', '$updatedAt', '$permissions', 'user_id']) delete safe[key];
         return { id, ...safe };
       });
-      // Only executor-confirmed rows can ever contribute to the automated performance index.
-      const executed = records.filter((row) => row.execution_status === "broker_confirmed");
-      const closed = executed.filter((row) => row.outcome_status === "closed");
+      // The member API cannot set index_eligible. Only future executor-written,
+      // broker-confirmed automated orders with reconciled outcomes enter this sample.
+      const executed = records.filter((row) => row.index_eligible === true && row.execution_status === "broker_confirmed");
+      const closed = executed.filter((row) => row.outcome_status === "closed" && Number.isFinite(Number(row.net_pnl)));
       const winners = closed.filter((row) => Number(row.net_pnl) > 0);
-      const indexReady = closed.length >= 20;
+      const tp2Hits = closed.filter((row) => row.tp2_hit === true);
+      const protectedOrders = executed.filter((row) => row.stop_protected === true);
+      const executionAttempts = records.reduce((sum, row) => sum + Math.max(0, Number(row.execution_attempts) || 0), 0);
+      const executionSuccess = executionAttempts ? Math.min(1, executed.length / executionAttempts) : 0;
+      const protectionRate = executed.length ? protectedOrders.length / executed.length : 0;
+      const winRate = closed.length ? winners.length / closed.length : 0;
+      const tp2Rate = closed.length ? tp2Hits.length / closed.length : 0;
+      const totalWins = closed.reduce((sum, row) => sum + Math.max(0, Number(row.net_pnl) || 0), 0);
+      const totalLosses = Math.abs(closed.reduce((sum, row) => sum + Math.min(0, Number(row.net_pnl) || 0), 0));
+      const profitFactor = totalLosses > 0 ? totalWins / totalLosses : totalWins > 0 ? 2 : 0;
+      const profitFactorScore = Math.min(100, profitFactor / 2 * 100);
+      const indexReady = closed.length >= 20 && executionAttempts > 0;
+      const performanceIndex = indexReady
+        ? Math.round((executionSuccess * 20 + protectionRate * 25 + winRate * 20 + tp2Rate * 20 + (profitFactorScore / 100) * 15) * 10) / 10
+        : null;
+      const netRealizedPnl = closed.reduce((sum, row) => sum + (Number(row.net_pnl) || 0), 0);
       return json({
         records,
         summary: {
           eligibleOpportunities: records.length,
-          executionAttempts: records.filter((row) => Number(row.execution_attempts) > 0).length,
+          executionAttempts,
+          executionSuccessPercent: executionAttempts ? Math.round(executionSuccess * 1000) / 10 : null,
+          protectionRatePercent: executed.length ? Math.round(protectionRate * 1000) / 10 : null,
           brokerConfirmedOrders: executed.length,
           closedAutomatedOrders: closed.length,
           profitableClosedOrders: winners.length,
-          winRatePercent: closed.length ? Math.round(winners.length / closed.length * 1000) / 10 : null,
-          performanceIndex: null,
-          performanceIndexStatus: indexReady ? "awaiting_scoring_model" : "insufficient_verified_orders",
+          winRatePercent: closed.length ? Math.round(winRate * 1000) / 10 : null,
+          tp2AchievementPercent: closed.length ? Math.round(tp2Rate * 1000) / 10 : null,
+          netRealizedPnl: Math.round(netRealizedPnl * 100) / 100,
+          profitFactor: Math.round(profitFactor * 100) / 100,
+          performanceIndex,
+          performanceIndexStatus: indexReady ? "calculated" : "insufficient_verified_orders",
           indexSampleRequired: 20,
         },
         executionEnabled: false,
