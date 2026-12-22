@@ -6,6 +6,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import type { View } from '@/components/ViewNav';
 import type { Asset, Timeframe, TfState } from '@/lib/sma';
 import { TIMEFRAMES, formatPrice } from '@/lib/sma';
+import { useChartVerticalScale } from '@/hooks/useChartVerticalScale';
 
 type Props = { aiModel: SignalLearningModel; onNavigate: (view: View) => void };
 type LoadState = { rows: ExchangeTicker[]; loading: boolean; error: string | null };
@@ -21,6 +22,7 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
   const [chartError, setChartError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(60);
   const [spacing, setSpacing] = useState(12);
+  const { scale: verticalZoom, setScale: setVerticalZoom, onTouchStart, onTouchMove, onTouchEnd, onWheel, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } = useChartVerticalScale('supertech-chart-exchange');
   const [showSma, setShowSma] = useState(true);
   const [showBands, setShowBands] = useState(true);
   const [refresh, setRefresh] = useState(0);
@@ -89,12 +91,14 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
     const stats = visible.map((_, index) => mean(index));
     const values = visible.flatMap((candle, index) => [candle.high, candle.low, ...(stats[index] && showBands ? [stats[index]!.upper, stats[index]!.lower] : []), ...(stats[index] && showSma ? [stats[index]!.average] : [])]);
     const min = Math.min(...values), max = Math.max(...values), range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
+    const scaledRange = range / verticalZoom;
+    const scaleMax = (max + min) / 2 + scaledRange / 2;
     const width = Math.max(720, visible.length * spacing + 100), height = 280;
     const x = (index: number) => 18 + index * spacing;
-    const y = (value: number) => 16 + ((max - value) / range) * (height - 42);
+    const y = (value: number) => 16 + ((scaleMax - value) / scaledRange) * (height - 42);
     const path = (key: 'average' | 'upper' | 'lower') => stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '').filter(Boolean).join(' ');
-    return { width, height, min, max, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
-  }, [visible, candles, spacing, showSma, showBands]);
+    return { width, height, min: scaleMax - scaledRange, max: scaleMax, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
+  }, [visible, candles, spacing, showSma, showBands, verticalZoom]);
 
   return (
     <section className="mt-8 flex flex-col gap-6">
@@ -151,8 +155,9 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
         <div className="flex flex-col gap-3 border-b border-line/10 p-4 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><h3 className="text-base font-semibold text-ink">{selected.base}/USDT market analysis</h3><span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">{exchange}</span></div><p className="mt-1 text-xs text-ink-3">Live price {formatPrice(selected.price, asset.digits)} · 24-hour ROC {selected.changePct >= 0 ? '+' : ''}{selected.changePct.toFixed(2)}%</p></div><label className="flex items-center gap-2 text-xs text-ink-2"><span>Timeframe</span><select value={timeframe.granularity} onChange={(event) => { const next = TIMEFRAMES.find((item) => item.granularity === Number(event.target.value)); if (next) setTimeframe(next); }} className="rounded-lg border border-line/15 bg-canvas px-3 py-2 text-ink">{TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}</select></label></div>
         <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Market bias" value={!state?.lastClose || !state.currentSma ? 'Building analysis' : state.lastClose > state.currentSma ? 'Bullish bias' : 'Bearish bias'} /><Metric label="24-hour ROC" value={`${selected.changePct >= 0 ? '+' : ''}${selected.changePct.toFixed(2)}%`} /><Metric label="Bollinger position" value={!state?.lastClose || !state.bbHigh || !state.bbLow ? 'Not available' : state.lastClose >= state.bbHigh ? 'At / above upper band' : state.lastClose <= state.bbLow ? 'At / below lower band' : 'Inside bands'} /><Metric label="Chart feed" value={chartLoading ? 'Updating' : chartError ? 'Unavailable' : 'Exchange public data'} /></div>
         <div className="mx-4 mb-4 rounded-xl border border-line/10 bg-canvas/60 p-3"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3 text-xs text-ink-2"><label className="flex items-center gap-1.5"><input type="checkbox" checked={showSma} onChange={(event) => setShowSma(event.target.checked)} /> SMA 60</label><label className="flex items-center gap-1.5"><input type="checkbox" checked={showBands} onChange={(event) => setShowBands(event.target.checked)} /> Bollinger ±2.5σ</label></div><div className="flex items-center gap-2"><button type="button" onClick={() => setVisibleCount((value) => Math.min(200, value + 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom out</button><span className="text-[10px] tabular-nums text-ink-3">{visible.length} candles</span><button type="button" onClick={() => setVisibleCount((value) => Math.max(30, value - 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom in</button></div></div>
+          <label className="mb-3 flex items-center gap-3 text-xs text-ink-2"><span className="shrink-0">Candle height</span><input aria-label="Candle height" type="range" min="0.5" max="4" step="0.1" value={verticalZoom} onChange={(event) => setVerticalZoom(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" /><span className="w-10 text-right tabular-nums text-ink-3">{verticalZoom.toFixed(1)}×</span><button type="button" onClick={() => setVerticalZoom(1)} className="rounded-lg border border-line/15 px-2 py-1 text-[10px] text-ink-2">Auto-fit</button></label>
           <label className="mb-3 flex items-center gap-3 text-xs text-ink-2"><span className="shrink-0">Candle spacing</span><input type="range" min="5" max="24" value={spacing} onChange={(event) => setSpacing(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" /><span className="w-8 text-right tabular-nums text-ink-3">{spacing}px</span></label>
-          {chart ? <div className="w-full overflow-x-auto overscroll-x-contain"><svg viewBox={`0 0 ${chart.width} ${chart.height}`} role="img" aria-label={`${selected.base} ${timeframe.label} chart on ${exchange}`} style={{ width: `${chart.width}px`, maxWidth: 'none', height: 'auto' }} className="block">
+          {chart ? <div className="w-full overflow-x-auto overscroll-x-contain"><svg onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} viewBox={`0 0 ${chart.width} ${chart.height}`} role="img" aria-label={`${selected.base} ${timeframe.label} chart on ${exchange}`} style={{ width: `${chart.width}px`, maxWidth: 'none', height: 'auto' }} className="block">
             {[0, 1, 2, 3].map((step) => { const y = 16 + ((chart.height - 42) * step) / 3; const value = chart.max - ((chart.max - chart.min) * step) / 3; return <g key={step}><line x1="18" x2={chart.width - 10} y1={y} y2={y} stroke="currentColor" opacity="0.12" strokeDasharray="3 5" /><text x={chart.width - 6} y={y - 4} textAnchor="end" fill="currentColor" opacity="0.6" fontSize="11">{value.toPrecision(6)}</text></g>; })}
             {showBands && <><path d={chart.path('upper')} fill="none" stroke="#ef7777" strokeWidth="2" /><path d={chart.path('lower')} fill="none" stroke="#60a5fa" strokeWidth="2" /></>}{showSma && <path d={chart.path('average')} fill="none" stroke="#eab308" strokeWidth="2" />}
             {visible.map((candle, index) => { const up = candle.close >= candle.open, color = up ? '#22c55e' : '#f43f5e', top = chart.y(Math.max(candle.open, candle.close)), bottom = chart.y(Math.min(candle.open, candle.close)); return <g key={candle.epoch}><line x1={chart.x(index)} x2={chart.x(index)} y1={chart.y(candle.high)} y2={chart.y(candle.low)} stroke={color} strokeWidth="1.5" /><rect x={chart.x(index) - chart.bodyWidth / 2} y={top} width={chart.bodyWidth} height={Math.max(1.5, bottom - top)} fill={color} rx="1" /></g>; })}

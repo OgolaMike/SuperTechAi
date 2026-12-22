@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import { formatPrice } from '@/lib/sma';
+import { useChartVerticalScale } from '@/hooks/useChartVerticalScale';
 
 type Props = {
   candles: Candle[]; entry: number; stopLoss: number; takeProfit: number;
@@ -16,6 +17,7 @@ const RIGHT_CANDLE_SPACE = 6;
 export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, currentPrice, digits, direction, symbol, zone, patternType, granularity = 900 }: Props) {
   const [visibleCount, setVisibleCount] = useState(60);
   const [spacing, setSpacing] = useState(12);
+  const { scale: verticalZoom, setScale: setVerticalZoom, onTouchStart, onTouchMove, onTouchEnd, onWheel, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } = useChartVerticalScale('supertech-chart-pending');
   const [scrollPosition, setScrollPosition] = useState(100);
   const history = useMemo(() => {
     const base = candles.slice(-240);
@@ -35,12 +37,14 @@ export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, curren
   const values = data.flatMap(c => [c.high, c.low]).concat([entry, stopLoss, takeProfit, currentPrice, zone.low, zone.high]);
   const min = Math.min(...values), max = Math.max(...values);
   const range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
+  const scaledRange = range / verticalZoom;
+  const scaleMax = (max + min) / 2 + scaledRange / 2;
   const plotW = Math.max(600, data.length * spacing);
   const width = PAD.left + plotW + PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const slots = Math.max(data.length - 1, 1) + RIGHT_CANDLE_SPACE;
   const x = (i: number) => PAD.left + i / slots * plotW;
-  const y = (price: number) => PAD.top + (max - price) / range * plotH;
+  const y = (price: number) => PAD.top + (scaleMax - price) / scaledRange * plotH;
   const bodyW = Math.max(2, Math.min(plotW / slots * 0.72, 18));
   const zoneIndex = data.findIndex(c => c.epoch >= zone.startEpoch);
   const zoneX = zone.startEpoch <= data[0].epoch ? PAD.left : zoneIndex >= 0 ? x(zoneIndex) : x(data.length - 1);
@@ -65,11 +69,12 @@ export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, curren
           <span className="min-w-16 text-center text-[10px] tabular-nums text-slate-300">{visibleCount} candles</span>
           <button type="button" onClick={() => setVisibleCount(v => Math.max(15, v - 10))} disabled={visibleCount <= 15} aria-label="Zoom in chart" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 bg-white/5 disabled:opacity-35"><ZoomIn className="h-3.5 w-3.5" /></button>
         </div>
+        <label className="flex items-center gap-3 text-[10px] text-slate-400"><span className="w-20 shrink-0">Candle height</span><input aria-label="Candle height" type="range" min="0.5" max="4" step="0.1" value={verticalZoom} onChange={e => setVerticalZoom(Number(e.target.value))} className="min-w-0 flex-1 accent-sky-400"/><span className="w-10 text-right tabular-nums">{verticalZoom.toFixed(1)}×</span><button type="button" onClick={() => setVerticalZoom(1)} className="rounded-md border border-white/15 px-2 py-1">Auto-fit</button></label>
         <label className="flex items-center gap-3 text-[10px] text-slate-400"><span className="w-20 shrink-0">Candle spacing</span><input aria-label="Candle spacing" type="range" min="6" max="24" value={spacing} onChange={e => setSpacing(Number(e.target.value))} className="min-w-0 flex-1 accent-sky-400" /><span className="w-8 text-right tabular-nums">{spacing}px</span></label>
       </div>
       <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label="Candlestick chart with price-action zone, entry, stop-loss and three-R take-profit levels" style={{ width: `${width}px`, maxWidth: 'none', height: 'auto' }} className="block">
-          {[0,1,2,3].map(step => { const gy = PAD.top + plotH * step / 3; const price = max - range * step / 3; return <g key={step}><line x1={PAD.left} x2={width-PAD.right} y1={gy} y2={gy} stroke="#94a3b8" strokeOpacity=".16" strokeDasharray="3 5" /><text x={width-PAD.right+7} y={gy+3} fill="#94a3b8" fontSize="10">{formatPrice(price,digits)}</text></g>; })}
+        <svg onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label="Candlestick chart with price-action zone, entry, stop-loss and three-R take-profit levels" style={{ width: `${width}px`, maxWidth: 'none', height: 'auto' }} className="block">
+          {[0,1,2,3].map(step => { const gy = PAD.top + plotH * step / 3; const price = scaleMax - scaledRange * step / 3; return <g key={step}><line x1={PAD.left} x2={width-PAD.right} y1={gy} y2={gy} stroke="#94a3b8" strokeOpacity=".16" strokeDasharray="3 5" /><text x={width-PAD.right+7} y={gy+3} fill="#94a3b8" fontSize="10">{formatPrice(price,digits)}</text></g>; })}
           <rect x={zoneX} y={zoneY} width={Math.max(bodyW*2,width-PAD.right-zoneX)} height={zoneH} fill={zoneColor} fillOpacity=".14" stroke={zoneColor} strokeWidth="2.5" rx="3" />
           <text x={zoneX+7} y={Math.max(PAD.top+12,zoneY-6)} fill={zoneColor} fontSize="10" fontWeight="800">{direction} THIRD-TEST ZONE</text>
           {lines.map(line => <g key={line.label}><line x1={PAD.left} x2={width-PAD.right} y1={y(line.value)} y2={y(line.value)} stroke={line.color} strokeWidth={line.label === 'MARKET' ? 1.8 : 1.4} /><text x={PAD.left+4} y={Math.max(PAD.top+10,y(line.value)-4)} fill={line.color} fontSize="9" fontWeight="700">{line.label}</text></g>)}
