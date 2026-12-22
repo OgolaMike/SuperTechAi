@@ -31,7 +31,7 @@ export function RecordsPanel({ version, onOpenDashboard }: Props) {
     return () => { cancelled = true; };
   }, [version, reloadKey]);
 
-  const timeframes = useMemo(() => [...new Set(state.rows.map((row) => row.timeframe).filter(Boolean))].sort((a, b) => (state.rows.find((row) => row.timeframe === a)?.timeframe_granularity ?? 0) - (state.rows.find((row) => row.timeframe === b)?.timeframe_granularity ?? 0)), [state.rows]);
+  const timeframes = useMemo(() => [...new Set(state.rows.map((row) => row.timeframe).filter(Boolean))].sort((a, b) => (state.rows.find((row) => row.timeframe === a)?.granularity ?? 0) - (state.rows.find((row) => row.timeframe === b)?.granularity ?? 0)), [state.rows]);
   const visible = useMemo(() => state.rows.filter((row) =>
     (timeframe === 'all' || row.timeframe === timeframe) && (filter === 'all' ? true : filter === 'open' ? !row.closed : row.closed),
   ), [state.rows, filter, timeframe]);
