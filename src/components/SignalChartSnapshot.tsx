@@ -248,11 +248,9 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
               const bottom = y(Math.min(contextCandle.open, contextCandle.close));
               const bodyHeight = Math.max(2, bottom - top);
               return <>
-                <line x1={contextX} x2={contextX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="#fbbf24" strokeOpacity="0.35" strokeDasharray="4 7" />
+                <line x1={x(data.length - 1)} x2={contextX} y1={y(contextCandle.open)} y2={y(contextCandle.open)} stroke="#fbbf24" strokeWidth="1.8" strokeOpacity="0.9" />
                 <line x1={contextX} x2={contextX} y1={y(contextCandle.high)} y2={y(contextCandle.low)} stroke={color} strokeWidth="3" />
                 <rect x={contextX - Math.max(10, bodyW * 0.62)} y={top} width={Math.max(20, bodyW * 1.24)} height={bodyHeight} rx="2" fill={color} stroke={up ? '#bfdbfe' : '#fecdd3'} strokeWidth="1.4" />
-                <text x={contextX} y={HEIGHT - 25} textAnchor="middle" fill="#fcd34d" fontSize="12" fontWeight="800">{higherTimeframeLabel} LIVE</text>
-                <text x={contextX} y={Math.max(PAD.top + 14, y(contextCandle.high) - 10)} textAnchor="middle" fill="#fde68a" fontSize="10" fontWeight="700">{contextCandle.high.toFixed(digits)}</text>
               </>;
             })()}
           </g>}
