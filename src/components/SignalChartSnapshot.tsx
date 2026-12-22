@@ -172,7 +172,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
                 <span className="font-mono tabular-nums text-amber-200">{candleProgressPercent.toFixed(1)}%</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-slate-700/80">
-                <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-400 to-amber-300 shadow-[0_0_10px_rgba(34,211,238,0.8)] transition-[width] duration-700 ease-linear" style={{ width: `${candleProgressPercent}%` }} />
+                <div className="relative h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-400 to-amber-300 shadow-[0_0_12px_rgba(34,211,238,0.75)] transition-[width] duration-700 ease-linear after:absolute after:right-0 after:top-1/2 after:h-3 after:w-3 after:-translate-y-1/2 after:translate-x-1/2 after:rounded-full after:bg-cyan-100 after:shadow-[0_0_6px_3px_rgba(103,232,249,0.95),0_0_16px_7px_rgba(59,130,246,0.8),0_0_28px_12px_rgba(34,211,238,0.45)] after:content-[\'\'] motion-safe:after:animate-pulse" style={{ width: `${candleProgressPercent}%` }} />
               </div>
             </div>
           </div>
