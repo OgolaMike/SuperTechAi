@@ -570,9 +570,6 @@ body, #root { touch-action: pan-y pinch-zoom; }
   background: #070b14;
   z-index: 9999;
 }
-.chart-fullscreen-target:fullscreen > div:last-child {
-  max-height: calc(100dvh - 150px);
-}
 .chart-fullscreen-target:fullscreen svg {
   max-height: calc(100dvh - 190px);
 }
