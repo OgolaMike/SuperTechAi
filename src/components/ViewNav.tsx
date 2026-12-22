@@ -1,7 +1,7 @@
 import {
   Activity, BellRing, Bot, Cable, ScanSearch, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, ListOrdered, Megaphone,
-  Repeat2, Sparkles, Archive, Newspaper,
+  Repeat2, Sparkles, Newspaper,
   Layers3, House, ChartNoAxesCombined, UserRound, PlugZap, Wallet, UsersRound,
   Shield, RadioTower, Video, ChartCandlestick, Gauge, Settings2, Coins, History,
   SlidersHorizontal, Trophy,
