@@ -9,7 +9,7 @@ type Article = {
   analysis: { explanation: string; impact: Impact; confidence: 'low' | 'medium' | 'high'; affectedAssets: string[]; tradingBias: 'BUY' | 'SELL' | 'WAIT'; catalysts: string[]; riskNote: string };
 };
 type CalendarEvent = { ts: number; time: string; currency: string; impact: 'high' | 'medium' | 'low' | 'holiday' | string; title: string; forecast: string; previous: string; actual: string; id: string; status: string; moved_from?: string; period?: string; confidence?: string };
-type CalendarSignal = { eventId: string; bias: 'BUY' | 'SELL' | 'WAIT'; confidence: 'low' | 'medium' | 'high'; affectedAssets: string[]; explanation: string; surprise: string; caution: string };
+type CalendarSignal = { eventId: string; bias: 'BUY' | 'SELL' | 'WAIT'; confidence: 'low' | 'medium' | 'high'; affectedAssets: string[]; explanation: string; surprise: string; caution: string; reactionWindowMinutes?: number };
 type Feed = { articles: Article[]; marketSummary: string; aiAvailable: boolean; fetchedAt: string; disclaimer: string; newsSource?: string; feedError?: string | null; calendar?: { events: CalendarEvent[]; signals: CalendarSignal[]; aiAvailable: boolean; fetchedAt: string | null; error: string | null; timezone: string; signalNote: string } };
 const CURRENCY_REGIONS: Record<string, { name: string; flag: string }> = {
   USD: { name: 'United States', flag: '🇺🇸' }, EUR: { name: 'Euro area', flag: '🇪🇺' },
@@ -20,6 +20,28 @@ const CURRENCY_REGIONS: Record<string, { name: string; flag: string }> = {
   NOK: { name: 'Norway', flag: '🇳🇴' }, MXN: { name: 'Mexico', flag: '🇲🇽' },
   ZAR: { name: 'South Africa', flag: '🇿🇦' }, TRY: { name: 'Türkiye', flag: '🇹🇷' },
 };
+function eventReactionWindow(event: CalendarEvent, signal?: CalendarSignal) {
+  if (signal?.reactionWindowMinutes) return Math.max(10, Math.min(180, signal.reactionWindowMinutes));
+  const title = event.title.toLowerCase();
+  if (/interest rate|rate decision|monetary policy|fomc|policy statement/.test(title)) return 90;
+  if (event.impact === 'high') return 60;
+  if (event.impact === 'medium') return 30;
+  return 15;
+}
+function eventPairCalls(currency: string, bias: CalendarSignal['bias']) {
+  if (bias === 'WAIT') return [];
+  const pairs: Record<string, Array<{ symbol: string; currencyIsBase: boolean }>> = {
+    USD: [{symbol:'EUR/USD',currencyIsBase:false},{symbol:'GBP/USD',currencyIsBase:false},{symbol:'AUD/USD',currencyIsBase:false},{symbol:'NZD/USD',currencyIsBase:false},{symbol:'USD/JPY',currencyIsBase:true},{symbol:'USD/CAD',currencyIsBase:true},{symbol:'USD/CHF',currencyIsBase:true}],
+    GBP: [{symbol:'GBP/USD',currencyIsBase:true},{symbol:'EUR/GBP',currencyIsBase:false},{symbol:'GBP/JPY',currencyIsBase:true}],
+    EUR: [{symbol:'EUR/USD',currencyIsBase:true},{symbol:'EUR/GBP',currencyIsBase:true},{symbol:'EUR/JPY',currencyIsBase:true}],
+    JPY: [{symbol:'USD/JPY',currencyIsBase:false},{symbol:'EUR/JPY',currencyIsBase:false},{symbol:'GBP/JPY',currencyIsBase:false}],
+    AUD: [{symbol:'AUD/USD',currencyIsBase:true},{symbol:'AUD/JPY',currencyIsBase:true}],
+    NZD: [{symbol:'NZD/USD',currencyIsBase:true}],
+    CAD: [{symbol:'USD/CAD',currencyIsBase:false},{symbol:'CAD/JPY',currencyIsBase:true}],
+    CHF: [{symbol:'USD/CHF',currencyIsBase:false},{symbol:'EUR/CHF',currencyIsBase:true}],
+  };
+  return (pairs[currency] ?? []).map(pair => ({...pair, action: (bias === 'BUY') === pair.currencyIsBase ? 'BUY' as const : 'SELL' as const}));
+}
 function eventGuide(title: string) {
   const name = title.toLowerCase();
   if (/jobless claims|unemployment claims|initial claims|continuing claims/.test(name)) return {
