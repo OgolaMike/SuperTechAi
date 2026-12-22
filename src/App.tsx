@@ -301,9 +301,9 @@ function App() {
         {view === 'super' && (
           <section className="mt-8">
             <div className="mb-5 flex flex-col gap-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Super Signal</p>
-              <h2 className="text-xl font-semibold tracking-tight text-ink">Independent signals · every timeframe</h2>
-              <p className="max-w-2xl text-sm text-ink-2">Every timeframe calculates its own confirmed direction, entry, stop-loss and three targets. Other intervals provide alignment context without suppressing that timeframe's signal. Automated execution remains M30+ only; Break & Retest execution remains M30-only.</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Multi-timeframe intelligence</p>
+              <h2 className="text-xl font-semibold tracking-tight text-ink">Super Signals · aligned opportunities</h2>
+              <p className="max-w-2xl text-sm text-ink-2">This page shows only signals supported by at least two timeframes, with the alignment count displayed on every opportunity. Independent timeframe signals and their full timeframe selector live under Simple Signals.</p>
             </div>
             <SuperSignalPanel signals={superSignals} timeframeSignals={views} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} />
           </section>
