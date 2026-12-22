@@ -18,7 +18,8 @@
     "provision:marketing": "node scripts/provision-appwrite-marketing.mjs",
     "provision:academy": "node scripts/provision-appwrite-academy.mjs",
     "provision:connect": "node scripts/provision-appwrite-connect.mjs",
-    "provision:signal-tables": "node scripts/provision-signal-tables.mjs"
+    "provision:signal-tables": "node scripts/provision-signal-tables.mjs",
+    "provision:automation-ledger": "node scripts/provision-appwrite-automation-ledger.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
