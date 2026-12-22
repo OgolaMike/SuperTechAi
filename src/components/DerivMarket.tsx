@@ -105,7 +105,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
     const path = (key: 'mean' | 'upper' | 'lower') => stats.map((item, index) =>
       item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '',
     ).filter(Boolean).join(' ');
-    return { width, height, min, max, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
+    return { width, height, min: scaleMax - scaledRange, max: scaleMax, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
   }, [visible, candles, spacing, showSma, showBands, verticalZoom]);
 
   const rocText = (value: number | null) => value == null ? 'Building data' : `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
