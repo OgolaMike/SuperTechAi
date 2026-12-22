@@ -140,10 +140,10 @@ export function AutomationStudio({ onOpen }: Props) {
           <div className="mt-5 rounded-2xl border border-dashed border-accent/25 bg-accent/[.035] p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-ink">Your index is being prepared</p>
-                <p className="mt-1 text-xs leading-relaxed text-ink-2">We will show a score only after verified automated-order records exist. No invented 0%, guessed wins, or borrowed signal results.</p>
+                <p className="text-sm font-semibold text-ink">{ledger?.summary.performanceIndex == null ? "Your index is being prepared" : "Your verified Automation Performance Index"}</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-2">{ledger?.summary.performanceIndex == null ? "We will show a score only after at least 20 broker-confirmed, closed automated orders. No invented 0%, guessed wins, or borrowed signal results." : "This score is calculated only from verified automated orders, with execution reliability, protection, net outcomes and TP2 achievement visible below."}</p>
               </div>
-              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/[.07] px-3 py-1.5 text-xs font-semibold text-amber-200"><Clock3 className="h-3.5 w-3.5" /> Awaiting verified order history</span>
+              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/[.07] px-3 py-1.5 text-xs font-semibold text-amber-200"><Clock3 className="h-3.5 w-3.5" /> {ledger?.summary.performanceIndex == null ? "Awaiting verified order history" : "Verified index · 20+ closes"}</span>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -161,7 +161,16 @@ export function AutomationStudio({ onOpen }: Props) {
             ))}
           </div>
           {ledgerError && <p className="mt-3 text-xs text-amber-200">{ledgerError}</p>}
-          {ledger && <p className="mt-3 text-xs leading-relaxed text-ink-3">Performance index: {ledger.summary.performanceIndex == null ? "Not yet available — waiting for verified automated orders." : ledger.summary.performanceIndex}. At least {ledger.summary.indexSampleRequired} verified closed automated orders are required before the index is calculated.</p>}
+          {ledger && <div className="mt-3 rounded-xl border border-line/10 bg-surface/[.025] p-3">
+            <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold text-ink-2">Automation Performance Index</span><span className="text-lg font-black tabular-nums text-accent">{ledger.summary.performanceIndex == null ? "—" : ledger.summary.performanceIndex + "/100"}</span></div>
+            <p className="mt-1 text-[10px] leading-relaxed text-ink-3">Needs {ledger.summary.indexSampleRequired} verified closed automated orders. Score weights: execution success 20%, broker-confirmed protection 25%, profitable net closes 20%, TP2 achievement 20%, and profit factor 15%.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div><p className="text-[10px] text-ink-3">Execution success</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.executionSuccessPercent == null ? "—" : ledger.summary.executionSuccessPercent + "%"}</p></div>
+              <div><p className="text-[10px] text-ink-3">Protection verified</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.protectionRatePercent == null ? "—" : ledger.summary.protectionRatePercent + "%"}</p></div>
+              <div><p className="text-[10px] text-ink-3">TP2 achievement</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.tp2AchievementPercent == null ? "—" : ledger.summary.tp2AchievementPercent + "%"}</p></div>
+              <div><p className="text-[10px] text-ink-3">Net realised P&amp;L</p><p className="text-sm font-bold tabular-nums text-ink">{ledger.summary.closedAutomatedOrders ? ledger.summary.netRealizedPnl.toFixed(2) : "—"}</p></div>
+            </div>
+          </div>}
           {ledger && ledger.records.length > 0 && (
             <div className="mt-5 border-t border-line/10 pt-4">
               <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-ink">Recent eligible opportunities</h3><span className="text-[10px] text-ink-3">Not executed orders</span></div>
