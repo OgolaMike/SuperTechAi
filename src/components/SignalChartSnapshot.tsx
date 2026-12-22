@@ -393,6 +393,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const contextCountdown = contextSecondsRemaining == null
     ? ''
     : `${contextSecondsRemaining >= 86400 ? `${Math.floor(contextSecondsRemaining / 86400)}d ` : ''}${String(Math.floor((contextSecondsRemaining % 86400) / 3600)).padStart(2, '0')}:${String(Math.floor((contextSecondsRemaining % 3600) / 60)).padStart(2, '0')}:${String(contextSecondsRemaining % 60).padStart(2, '0')}`;
+  const contextProgressPercent = resolvedHigherTimeframeCandle && contextCloseEpoch != null && contextCloseEpoch > resolvedHigherTimeframeCandle.epoch
+    ? Math.max(0, Math.min(100, ((clockEpoch - resolvedHigherTimeframeCandle.epoch) / (contextCloseEpoch - resolvedHigherTimeframeCandle.epoch)) * 100))
+    : 0;
+  const contextProgressTrackWidth = Math.max(12, PAD.right - 24);
+  const contextProgressTrackX = svgWidth - PAD.right + 12;
+  const contextProgressFrontX = contextProgressTrackX + contextProgressTrackWidth * contextProgressPercent / 100;
   const isLineStyle = ['line', 'line-markers', 'step-line', 'area', 'baseline', 'hlc-area', 'kagi'].includes(chartStyle);
   const isPointFigureStyle = chartStyle === 'point-figure';
   // Auto-fit the vertical scale to the visible market structure and outer 3σ bands.
@@ -621,6 +627,10 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               <stop offset="0%" stopColor={rightRegime} stopOpacity="0.07" />
               <stop offset="100%" stopColor={rightRegime} stopOpacity="0.16" />
             </linearGradient>
+            <filter id={`${gradientId}-context-progress-glow`} x="-250%" y="-250%" width="600%" height="600%">
+              <feGaussianBlur stdDeviation="2.8" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
           </defs>
 
           {direction ? <><rect x={PAD.left} y={PAD.top} width={Math.max(0, transitionX - PAD.left)} height={plotH} fill={`url(#${gradientId}-left)`} opacity="0.28" /><rect x={transitionX} y={PAD.top} width={Math.max(0, svgWidth - PAD.right - transitionX)} height={plotH} fill={`url(#${gradientId}-right)`} opacity="0.28" /></> : null}
@@ -736,12 +746,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && contextCountdown && <g
             data-testid="context-candle-countdown"
             data-context-timeframe={resolvedHigherTimeframeLabel}
-            aria-label={`${resolvedHigherTimeframeLabel} candle closes in ${contextCountdown}`}>
+            aria-label={`${resolvedHigherTimeframeLabel} candle closes in ${contextCountdown}; ${contextProgressPercent.toFixed(1)} percent elapsed`}>
             <rect
               x={svgWidth - PAD.right + 4}
               y={PAD.top + 3}
               width={PAD.right - 8}
-              height="22"
+              height="34"
               rx="5"
               fill="#111d2e"
               stroke="#d6b85f"
@@ -749,7 +759,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             />
             <text
               x={svgWidth - PAD.right + PAD.right / 2}
-              y={PAD.top + 17}
+              y={PAD.top + 16}
               fill="#ffe7a0"
               fontSize="8"
               fontWeight="800"
@@ -757,6 +767,11 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               letterSpacing=".2">
               {resolvedHigherTimeframeLabel} CLOSE · {contextCountdown}
             </text>
+            <rect x={contextProgressTrackX} y={PAD.top + 27} width={contextProgressTrackWidth} height="2.5" rx="1.25" fill="#334155" />
+            <rect x={contextProgressTrackX} y={PAD.top + 27} width={contextProgressTrackWidth * contextProgressPercent / 100} height="2.5" rx="1.25" fill="#38bdf8" filter={`url(#${gradientId}-context-progress-glow)`} />
+            <circle cx={contextProgressFrontX} cy={PAD.top + 28.25} r="4.2" fill="#e0f2fe" opacity=".9" filter={`url(#${gradientId}-context-progress-glow)`} className="animate-pulse" />
+            <circle cx={contextProgressFrontX} cy={PAD.top + 28.25} r="1.7" fill="#ffffff" />
+            <path d={`M ${contextProgressFrontX - 6} ${PAD.top + 28.25} L ${contextProgressFrontX - 3} ${PAD.top + 28.25} M ${contextProgressFrontX + 3} ${PAD.top + 28.25} L ${contextProgressFrontX + 6} ${PAD.top + 28.25} M ${contextProgressFrontX} ${PAD.top + 22.5} L ${contextProgressFrontX} ${PAD.top + 25} M ${contextProgressFrontX} ${PAD.top + 31.5} L ${contextProgressFrontX} ${PAD.top + 34}`} stroke="#cffafe" strokeWidth="1" strokeLinecap="round" filter={`url(#${gradientId}-context-progress-glow)`} />
           </g>}
 
           {zoneRects.map((zone) => <g key={zone.direction} pointerEvents="none">
