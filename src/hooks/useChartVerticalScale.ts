@@ -38,7 +38,7 @@ export function useChartVerticalScale(storageKey: string) {
 
   const onTouchStart = useCallback((event: TouchEvent<SVGSVGElement>) => {
     if (event.touches.length === 2) {
-      pinchStart.current = { distance: distance([event.touches[0], event.touches[1]]), scale };
+      pinchStart.current = { distance: distance([event.touches[0]!, event.touches[1]!]), scale };
     }
   }, [scale]);
 
