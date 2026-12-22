@@ -8,7 +8,7 @@ function clamp(value: number) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
 }
 
-function distance(touches: TouchList) {
+function distance(touches: { 0: { clientX: number; clientY: number }; 1: { clientX: number; clientY: number } }) {
   const dx = touches[0].clientX - touches[1].clientX;
   const dy = touches[0].clientY - touches[1].clientY;
   return Math.hypot(dx, dy);
