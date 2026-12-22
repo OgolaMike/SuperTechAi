@@ -68,6 +68,7 @@ export function IndependentTradingTerminal({email,userId,isAdmin=false}:Props){
 
 function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const [view,setView]=useState<View>('dashboard');
+ const [dashboardTimeframe,setDashboardTimeframe]=useState('H4');
  useEffect(()=>{const handleServiceNavigation=(event:Event)=>setView((event as CustomEvent<View>).detail);window.addEventListener('supertech:navigate',handleServiceNavigation);return()=>window.removeEventListener('supertech:navigate',handleServiceNavigation)},[]);
  const [selectedSymbols,setSelectedSymbols]=useState<string[]>(readSelected);
  const [soundsEnabled,setSoundsEnabled]=useState(()=>localStorage.getItem(SOUND_KEY)==='true');
@@ -93,7 +94,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  useEffect(()=>{const timer=window.setInterval(()=>setNow(epoch()),3000);return()=>window.clearInterval(timer)},[]);
  const updateSelected=(symbols:string[])=>{const next=[...new Set(symbols)].slice(0,10);setSelectedSymbols(next);localStorage.setItem(ASSET_KEY,JSON.stringify(next))};
  const monitorAsset=(symbol:string)=>{updateSelected([symbol]);setView('dashboard')};
- const openChart=(symbol:string)=>{updateSelected([symbol]);setView('dashboard');window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>document.getElementById(`asset-dashboard-${encodeURIComponent(symbol)}`)?.scrollIntoView({behavior:'smooth',block:'start'})))};
+ const openChart=(symbol:string,granularity?:number)=>{updateSelected([symbol]);if(granularity!=null){const match=TIMEFRAMES.concat(ULTRA_FAST_CHART_TIMEFRAMES).find(item=>item.granularity===granularity);if(match)setDashboardTimeframe(match.label)}setView('dashboard');window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>document.getElementById(`asset-dashboard-${encodeURIComponent(symbol)}`)?.scrollIntoView({behavior:'smooth',block:'start'})))};
  const toggleSounds=()=>{const next=!soundsEnabled;setSoundsEnabled(next);localStorage.setItem(SOUND_KEY,String(next));if(next){playAlertTone('BUY');ensureNotificationPermission()}};
  const commonAlerts=[...pendingAlerts.toasts,...breakAlerts.toasts,...signalAlerts.toasts];
  return <>
@@ -141,7 +142,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {view==='five-minute'&&<FiveMinuteMomentum asset={assetMap.get(selectedSymbols[0])} state={states[selectedSymbols[0]]?.[1800]} currentPrice={prices[selectedSymbols[0]]??null} nowEpoch={now} loaded={loaded}/>}
       {view==='options'&&<IndependentOptionsBoard assets={assets} states={states} prices={prices} signals={superSignals}/>}
       {view==='orders'&&<PendingOrdersPanel assets={assets} states={states} prices={prices} aiModel={aiModel} nowEpoch={now} loaded={loaded} onOpenDashboard={openChart}/>}
-      {view==='crypto'&&<CryptoMovers assets={assets} states={states} prices={prices} selectedSymbols={selectedSymbols} onSelectAsset={(symbol)=>updateSelected([symbol])} onOpenDashboard={openChart}/ >}
+      {view==='crypto'&&<CryptoMovers assets={assets} states={states} prices={prices} selectedSymbols={selectedSymbols} onSelectAsset={(symbol)=>updateSelected([symbol])} onOpenDashboard={openChart}/>}
       {view==='exchange-markets'&&<ExchangeMarkets aiModel={aiModel} onNavigate={setView}/>}
       {view==='deriv-market'&&<DerivMarket assets={assets.filter(a=>a.exchange==='DERIV')} states={Object.fromEntries(Object.entries(states).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} prices={Object.fromEntries(Object.entries(prices).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} selectedSymbols={selectedSymbols} onMonitorAsset={monitorAsset} aiModel={aiModel}/>}
       {['ctrader','connections','mt5','binance','okx'].includes(view)&&<IndependentBrokerConnections/>}
