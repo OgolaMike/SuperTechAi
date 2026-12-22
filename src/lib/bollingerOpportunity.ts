@@ -47,7 +47,11 @@ export function gradeBollingerOpportunity(
   const ordered = [...candles].filter((item) =>
     Number.isFinite(item.close) && Number.isFinite(item.epoch),
   ).sort((a, b) => a.epoch - b.epoch);
-  const signalIndex = ordered.findLastIndex((item) => item.epoch <= signalEpoch + granularity);
+  let signalIndex = -1;
+  for (let index = 0; index < ordered.length; index += 1) {
+    if (ordered[index].epoch <= signalEpoch + granularity) signalIndex = index;
+    else break;
+  }
   if (signalIndex < BB_PERIOD + 20) return null;
 
   const samples: BandSample[] = [];
@@ -67,10 +71,13 @@ export function gradeBollingerOpportunity(
   const expansionRatio = recentAverage > 0 ? current.width / recentAverage : 1;
 
   const squeezeHistory = history.slice(-20);
-  const squeezePercentile = squeezeHistory.length
-    ? squeezeHistory.filter((item) => item.widthPercent <= current.widthPercent).length / squeezeHistory.length * 100
-    : 100;
-  const squeezeBreakout = squeezePercentile <= 35 && expansionRatio >= 1.1;
+  const baselineWidths = history.slice(0, -20).map((item) => item.widthPercent).sort((a, b) => a - b);
+  const squeezeThreshold = baselineWidths.length
+    ? baselineWidths[Math.floor((baselineWidths.length - 1) * 0.35)]
+    : 0;
+  const priorSqueeze = squeezeHistory.length === 20 && baselineWidths.length >= 10
+    && squeezeHistory.reduce((sum, item) => sum + item.widthPercent, 0) / squeezeHistory.length <= squeezeThreshold;
+  const squeezeBreakout = priorSqueeze && expansionRatio >= 1.1;
 
   const targetDistance = Math.abs(levels.tp2 - levels.entry);
   const targetRoomRatio = current.width > 0 ? targetDistance / current.width : 0;
