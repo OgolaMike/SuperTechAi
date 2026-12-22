@@ -90,7 +90,7 @@ async function createOnce(env: AutomationLedgerEnv, tableId: string, rowId: stri
   if (check.ok) return "exists";
   if (check.status !== 404) throw new Error("automation_ledger_read_failed");
   const createUrl = tableUrl(env, tableId);
-  const created = await appwriteRows(env, tableId, createUrl, {
+  const created = await appwriteRows(env, createUrl, {
     method: "POST",
     body: JSON.stringify({ rowId, data, permissions: [] }),
   });
