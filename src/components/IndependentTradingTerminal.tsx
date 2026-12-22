@@ -85,8 +85,8 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const superSignals=useMemo(()=>buildSuperSignals(assets,states,now),[assets,states,now]);
  const strategyAssessments=useMemo(()=>buildIndependentStrategyAssessments(assets,states,views,pendingIdeas,superSignals,now),[assets,states,views,pendingIdeas,superSignals,now]);
  const strategyConfluence=useMemo(()=>evaluateStrategyConfluence(strategyAssessments,now),[strategyAssessments,now]);
- const unifiedViews=useMemo(()=>views.filter(item=>item.granularity===14400&&superSignals.some(signal=>signal.symbol===item.symbol&&signal.direction===item.signal.direction&&signal.signalEpoch===item.signal.signalEpoch)),[views,superSignals]);
- const signalAlerts=useSignalAlerts(unifiedViews,loaded&&alertReady,soundsEnabled);
+ // Analyse every supported timeframe, but the alert hook only emits notifications from M30 upward.
+ const signalAlerts=useSignalAlerts(views,loaded&&alertReady,soundsEnabled);
  const breakAlerts=useBreakRetestAlerts(assets,states,prices,loaded&&alertReady,soundsEnabled);
  const superHistory=useSuperSignalRecords(superSignals,loaded);
  const sync=useSignalRecordSync(views,loaded);
