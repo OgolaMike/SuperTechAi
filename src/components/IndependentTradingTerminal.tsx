@@ -52,7 +52,7 @@ import { buildSuperSignals } from '@/lib/intelligence';
 import { fetchSignalRecords } from '@/lib/signalRecords';
 import { buildStopOrderIdeas } from '@/lib/stopOrders';
 import { flattenSignals } from '@/lib/signals';
-import { DEFAULT_ASSET } from '@/lib/sma';
+import { DEFAULT_ASSET, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES } from '@/lib/sma';
 import { loadMemberAlertModes } from '@/lib/alertPreferences';
 
 const ASSET_KEY='supertech-selected-assets';
@@ -128,7 +128,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
     <div className="mt-6"><StatusBar status={status.status} detail={status.detail} lastTick={lastTick} monitoredCount={selectedSymbols.length} saveError={sync.error}/></div>
     <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]"/>}>
      <div key={view} className="view-transition">
-      {view==='dashboard'&&<DashboardView selectedSymbols={selectedSymbols} assetMap={assetMap} states={states} prices={prices} loaded={loaded} soundsEnabled={soundsEnabled} aiModel={aiModel} unifiedSignals={superSignals} onNavigate={setView}/>}
+      {view==='dashboard'&&<DashboardView selectedSymbols={selectedSymbols} assetMap={assetMap} states={states} prices={prices} loaded={loaded} soundsEnabled={soundsEnabled} aiModel={aiModel} unifiedSignals={superSignals} initialTimeframe={dashboardTimeframe} onNavigate={setView}/>}
       {view==='trade-challenge'&&<TradeChallengePanel memberId={userId} />}
       {view==='analysis'&&<AnalysisPanel assets={assets} states={states} prices={prices} superSignals={superSignals} pendingOrderIdeas={pendingIdeas} loaded={loaded} nowEpoch={now} initialSymbol={selectedSymbols[0]}/>}
       {view==='news'&&<NewsIntelligence/>}
@@ -141,7 +141,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {view==='five-minute'&&<FiveMinuteMomentum asset={assetMap.get(selectedSymbols[0])} state={states[selectedSymbols[0]]?.[1800]} currentPrice={prices[selectedSymbols[0]]??null} nowEpoch={now} loaded={loaded}/>}
       {view==='options'&&<IndependentOptionsBoard assets={assets} states={states} prices={prices} signals={superSignals}/>}
       {view==='orders'&&<PendingOrdersPanel assets={assets} states={states} prices={prices} aiModel={aiModel} nowEpoch={now} loaded={loaded} onOpenDashboard={openChart}/>}
-      {view==='crypto'&&<CryptoMovers/>}
+      {view==='crypto'&&<CryptoMovers assets={assets} states={states} prices={prices} selectedSymbols={selectedSymbols} onSelectAsset={(symbol)=>updateSelected([symbol])} onOpenDashboard={openChart}/ >}
       {view==='exchange-markets'&&<ExchangeMarkets aiModel={aiModel} onNavigate={setView}/>}
       {view==='deriv-market'&&<DerivMarket assets={assets.filter(a=>a.exchange==='DERIV')} states={Object.fromEntries(Object.entries(states).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} prices={Object.fromEntries(Object.entries(prices).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} selectedSymbols={selectedSymbols} onMonitorAsset={monitorAsset} aiModel={aiModel}/>}
       {['ctrader','connections','mt5','binance','okx'].includes(view)&&<IndependentBrokerConnections/>}
