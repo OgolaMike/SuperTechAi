@@ -49,6 +49,7 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
   const [timeframe, setTimeframe] = useState<Timeframe>(TIMEFRAMES.find((item) => item.label === 'M15') ?? TIMEFRAMES[0]);
   const [visibleCount, setVisibleCount] = useState(60);
   const [spacing, setSpacing] = useState(12);
+  const [verticalZoom, setVerticalZoom] = useState(1);
   const [showSma, setShowSma] = useState(true);
   const [showBands, setShowBands] = useState(true);
   const [query, setQuery] = useState('');
@@ -95,15 +96,17 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
     const min = Math.min(...values);
     const max = Math.max(...values);
     const range = Math.max(max - min, Math.abs(max) * 0.00001, 0.000001);
+    const scaledRange = range / verticalZoom;
+    const scaleMax = (max + min) / 2 + scaledRange / 2;
     const width = Math.max(720, visible.length * spacing + 100);
     const height = 280;
     const x = (index: number) => 18 + index * spacing;
-    const y = (value: number) => 16 + ((max - value) / range) * (height - 42);
+    const y = (value: number) => 16 + ((scaleMax - value) / scaledRange) * (height - 42);
     const path = (key: 'mean' | 'upper' | 'lower') => stats.map((item, index) =>
       item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '',
     ).filter(Boolean).join(' ');
     return { width, height, min, max, x, y, path, stats, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
-  }, [visible, candles, spacing, showSma, showBands]);
+  }, [visible, candles, spacing, showSma, showBands, verticalZoom]);
 
   const rocText = (value: number | null) => value == null ? 'Building data' : `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 
@@ -206,6 +209,12 @@ export function DerivMarket({ assets, states, prices, selectedSymbols, onMonitor
                 <button type="button" onClick={() => setVisibleCount((value) => Math.max(30, value - 20))} className="rounded-lg border border-line/15 px-2 py-1 text-xs text-ink-2">Zoom in</button>
               </div>
             </div>
+            <label className="mb-3 flex items-center gap-3 text-xs text-ink-2">
+              <span className="shrink-0">Candle height</span>
+              <input aria-label="Candle height" type="range" min="0.5" max="4" step="0.1" value={verticalZoom} onChange={(event) => setVerticalZoom(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" />
+              <span className="w-10 text-right tabular-nums text-ink-3">{verticalZoom.toFixed(1)}×</span>
+              <button type="button" onClick={() => setVerticalZoom(1)} className="rounded-lg border border-line/15 px-2 py-1 text-[10px] text-ink-2">Auto-fit</button>
+            </label>
             <label className="mb-3 flex items-center gap-3 text-xs text-ink-2">
               <span className="shrink-0">Candle spacing</span>
               <input type="range" min="5" max="24" step="1" value={spacing} onChange={(event) => setSpacing(Number(event.target.value))} className="min-w-0 flex-1 accent-accent" />
