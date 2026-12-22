@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Sparkles, Target, X } from 'lucide-react';
-import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, directionExplanation, statusTone } from '@/components/SignalParts';
+import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, statusTone } from '@/components/SignalParts';
 import { formatDateTime, type Asset, type TfState } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
 import type { Candle } from '@/lib/deriv';
@@ -91,7 +91,6 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
               <div className={`text-xl font-bold tracking-tight sm:text-2xl ${isBuy ? 'text-up' : 'text-down'}`}>
                 {signal.direction === 'BUY' ? 'BUY — UP' : 'SELL — DOWN'}
               </div>
-              <div className="min-w-0 break-words text-sm leading-relaxed text-ink-2">{directionExplanation(signal.direction)}</div>
             </div>
           </div>
 
@@ -106,32 +105,36 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           )}
 
           <div className={`rounded-xl border p-3 ${bollingerTone}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <Sparkles className="h-4 w-4 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[.14em] opacity-80">BB opportunity grade</p>
-                  <p className="text-xs font-semibold">{bollingerGrade?.label ?? 'Building volatility history'}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-[.12em] opacity-75">BB opportunity</p>
+                  <p className="truncate text-sm font-semibold">{bollingerGrade?.label ?? 'Building history'}</p>
                 </div>
               </div>
-              <div className="text-right">
+              <div className="shrink-0 text-right">
                 <span className="text-2xl font-black tabular-nums">{bollingerGrade ? bollingerGrade.grade : '—'}</span>
-                {bollingerGrade && <span className="ml-1 text-xs font-semibold opacity-75">{bollingerGrade.score}/100</span>}
+                {bollingerGrade && <p className="text-[10px] font-semibold opacity-75">{bollingerGrade.score}/100</p>}
               </div>
             </div>
             {bollingerGrade ? (
               <>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-[10px]">
-                  <div><p className="opacity-70">BB width</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.bandwidthPercent.toFixed(2)}%</p></div>
-                  <div><p className="opacity-70">Width rank</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.historicalPercentile}th pct</p></div>
-                  <div><p className="opacity-70">Expansion</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.expansionRatio.toFixed(2)}×</p></div>
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-current/10 pt-2 text-[10px]">
+                  <div><p className="opacity-65">Width</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.bandwidthPercent.toFixed(2)}%</p></div>
+                  <div><p className="opacity-65">Rank</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.historicalPercentile}th pct</p></div>
+                  <div><p className="opacity-65">Expansion</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.expansionRatio.toFixed(2)}×</p></div>
                 </div>
-                <p className="mt-2 text-[10px] leading-relaxed opacity-80">{bollingerGrade.reasons.join(' · ')}</p>
+                <p className="mt-2 text-[10px] opacity-75">
+                  {bollingerGrade.historicalPercentile <= 30 ? 'Bands compressed' : bollingerGrade.historicalPercentile >= 70 ? 'Bands widening' : 'Band width near normal'}
+                  {' · '}
+                  {bollingerGrade.expansionRatio >= 1.15 ? 'Volatility rising' : bollingerGrade.expansionRatio <= 0.9 ? 'Volatility easing' : 'Volatility steady'}
+                </p>
               </>
             ) : (
-              <p className="mt-1 text-[10px] leading-relaxed opacity-75">More confirmed candles are needed to compare this timeframe's band width with its own recent history.</p>
+              <p className="mt-2 text-[10px] opacity-75">Waiting for enough confirmed candles.</p>
             )}
-            <p className="mt-2 border-t border-current/10 pt-2 text-[9px] leading-relaxed opacity-65">Volatility opportunity, not a win probability or profit guarantee. Uses the existing 20-period, 2.5-deviation Bollinger Bands.</p>
+            <p className="mt-2 border-t border-current/10 pt-2 text-[9px] opacity-60">Volatility estimate only · Not a win probability or profit guarantee · BB 20 / 2.5</p>
           </div>
 
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
