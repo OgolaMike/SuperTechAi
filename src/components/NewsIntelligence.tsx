@@ -150,7 +150,7 @@ export function NewsIntelligence() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [calendarMode, setCalendarMode] = useState<'upcoming' | 'released'>('upcoming');
+  const [calendarMode, setCalendarMode] = useState<'all' | 'upcoming' | 'released'>('all');
   const [impactFilter, setImpactFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
   const [calendarCurrency, setCalendarCurrency] = useState('all');
   const [calendarSearch, setCalendarSearch] = useState('');
@@ -188,17 +188,17 @@ export function NewsIntelligence() {
   const tomorrowKey = nairobiDateKey(clock + 24 * 60 * 60 * 1000);
   const visibleCalendarEvents = calendarEvents.filter((event) => {
     const released = event.ts * 1000 <= clock;
-    const matchesMode = calendarMode === 'upcoming' ? !released : released;
+    const matchesMode = calendarMode === 'all' || (calendarMode === 'upcoming' ? !released : released);
     const matchesImpact = impactFilter === 'all' || event.impact === impactFilter;
     const matchesCurrency = calendarCurrency === 'all' || event.currency === calendarCurrency;
     const matchesSearch = !calendarSearch.trim() || `${event.title} ${event.currency}`.toLowerCase().includes(calendarSearch.trim().toLowerCase());
     const eventDay = nairobiDateKey(event.ts * 1000);
-    const matchesRange = calendarMode === 'released' || calendarRange === 'all' ||
+    const matchesRange = calendarMode !== 'upcoming' || calendarRange === 'all' ||
       (calendarRange === 'today' && eventDay === todayKey) ||
       (calendarRange === 'tomorrow' && eventDay === tomorrowKey) ||
       (calendarRange === 'week' && event.ts * 1000 <= clock + 7 * 24 * 60 * 60 * 1000);
     return matchesMode && matchesImpact && matchesCurrency && matchesSearch && matchesRange;
-  }).sort((a, b) => calendarMode === 'upcoming' ? a.ts - b.ts : b.ts - a.ts);
+  }).sort((a, b) => calendarMode === 'released' ? b.ts - a.ts : a.ts - b.ts);
   const calendarCurrencies = [...new Set(calendarEvents.map((event) => event.currency).filter(Boolean))].sort();
   const signalByEvent = new Map(calendarSignals.map((signal) => [signal.eventId, signal]));
   const latestReleaseFor = (event: CalendarEvent) => calendarEvents.filter((item) => item.currency === event.currency && item.title.trim().toLowerCase() === event.title.trim().toLowerCase() && item.ts * 1000 < clock && Boolean(item.actual)).sort((a, b) => b.ts - a.ts)[0];
@@ -271,7 +271,7 @@ export function NewsIntelligence() {
       <section className="overflow-hidden rounded-3xl border border-line/15 bg-surface/[.025]">
         <div className="border-b border-line/10 bg-gradient-to-r from-[#0b1930] to-[#101729] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-sky-300"><CalendarDays className="h-4 w-4" /> Economic calendar</p><h2 className="mt-1 text-xl font-bold text-white">Upcoming market-moving events</h2><p className="mt-1 text-sm leading-relaxed text-slate-200">Nairobi time (EAT) · Previous, forecast and actual figures</p></div>
+            <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-sky-300"><CalendarDays className="h-4 w-4" /> Economic calendar</p><h2 className="mt-1 text-xl font-bold text-white">Market-moving events & released signals</h2><p className="mt-1 text-sm leading-relaxed text-slate-200">Nairobi time (EAT) · Previous, forecast and actual figures</p></div>
             <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1.5 text-[10px] font-bold text-sky-200">{calendarEvents.length} events loaded</span>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -280,6 +280,7 @@ export function NewsIntelligence() {
             <select value={calendarRange} onChange={(event) => setCalendarRange(event.target.value as typeof calendarRange)} disabled={calendarMode === 'released'} aria-label="Filter calendar date" className="h-10 rounded-xl border border-white/10 bg-[#0b1930] px-3 text-xs text-white disabled:opacity-40"><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="week">Next 7 days</option><option value="all">All upcoming</option></select>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setCalendarMode('all')} className={'rounded-full border px-3.5 py-2 text-xs font-semibold ' + (calendarMode === 'all' ? 'border-sky-300/40 bg-sky-300/15 text-white' : 'border-white/10 text-slate-300')}>All events</button>
             <button type="button" onClick={() => setCalendarMode('upcoming')} className={'rounded-full border px-3.5 py-2 text-xs font-semibold ' + (calendarMode === 'upcoming' ? 'border-sky-300/40 bg-sky-300/15 text-white' : 'border-white/10 text-slate-300')}>Upcoming</button>
             <button type="button" onClick={() => setCalendarMode('released')} className={'rounded-full border px-3.5 py-2 text-xs font-semibold ' + (calendarMode === 'released' ? 'border-sky-300/40 bg-sky-300/15 text-white' : 'border-white/10 text-slate-300')}>Released</button>
             <div className="ml-auto flex flex-wrap gap-1.5">
@@ -307,6 +308,7 @@ export function NewsIntelligence() {
                 <span className="block text-base font-bold leading-snug text-ink">{event.title}</span>
                 <span className="mt-1 block text-xs text-ink-3">{guide.category}{event.period ? ' · ' + event.period : ''} · {expanded ? 'Hide details' : 'View event details'}</span>
               </button>
+              {released && event.actual && event.forecast && <div className="mt-3 rounded-xl border border-sky-400/20 bg-sky-400/[.05] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-sky-300">Released · actual vs forecast</p><p className="mt-1 text-xs font-semibold text-ink">{releaseComparison(event)}</p>{signal ? <><div className="mt-2 flex flex-wrap items-center gap-2"><span className={'rounded-full border px-2.5 py-1 text-[11px] font-black ' + (signal.bias === 'BUY' ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : signal.bias === 'SELL' ? 'border-rose-400/30 bg-rose-400/10 text-rose-300' : 'border-line/20 text-ink-2')}>{signal.bias}</span><span className="text-[10px] text-ink-3">{signal.confidence} confidence</span></div>{eventPairCalls(event.currency, signal.bias).map((pair) => <div key={pair.symbol} className="mt-2 flex items-center justify-between rounded-lg bg-surface/[.06] px-3 py-2"><span className="text-xs font-bold text-ink">{pair.symbol}</span><span className={'text-xs font-black ' + (pair.action === 'BUY' ? 'text-emerald-300' : 'text-rose-300')}>{pair.action}</span></div>)}</> : <p className="mt-1 text-[10px] text-amber-200">Waiting for the released-event analysis to publish a directional bias.</p>}</div>}
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {[['Actual', event.actual || '—'], ['Forecast', event.forecast || '—'], ['Previous', event.previous || '—']].map(([label, value]) => <div key={label} className="min-w-0 rounded-xl bg-surface/[.06] p-2.5"><p className="text-[11px] font-semibold text-ink-3">{label}</p><p className="mt-1 break-words text-sm font-bold tabular-nums text-ink">{value}</p></div>)}
               </div>
@@ -344,6 +346,7 @@ export function NewsIntelligence() {
                 const guide = eventGuide(event.title);
                 const expanded = expandedEventId === event.id;
                 return <React.Fragment key={event.id}>
+                  {released && event.actual && event.forecast && <tr key={'release-' + event.id}><td colSpan={8} className="bg-sky-400/[.025] px-3 py-2"><div className="flex flex-wrap items-center gap-3 text-xs"><span className="font-bold uppercase tracking-wide text-sky-300">Released result</span><span className="text-ink-2">{releaseComparison(event)}</span>{signal ? <><span className={'rounded-full border px-2.5 py-1 text-[10px] font-black ' + (signal.bias === 'BUY' ? 'border-emerald-400/30 text-emerald-300' : signal.bias === 'SELL' ? 'border-rose-400/30 text-rose-300' : 'border-line/20 text-ink-2')}>{signal.bias} · {signal.confidence}</span>{eventPairCalls(event.currency, signal.bias).map((pair) => <span key={pair.symbol} className="font-bold text-ink">{pair.symbol}: <b className={pair.action === 'BUY' ? 'text-emerald-300' : 'text-rose-300'}>{pair.action}</b></span>)}</> : <span className="text-amber-200">Directional analysis pending</span>}</div></td></tr>}
                   <tr className={expanded ? 'bg-accent/[.035]' : 'bg-transparent hover:bg-surface/[.045]'}>
                     <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-ink-2">{calendarTime(event.time)}</td>
                     <td className="px-3 py-3"><span title={region.name} className="inline-flex items-center gap-1.5 font-bold text-ink"><span>{region.flag}</span>{event.currency}</span></td>
