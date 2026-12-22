@@ -75,6 +75,7 @@ export function SuperSignalPanel({
   const latestByTimeframe = useMemo(() => {
     const latest = new Map<string, SignalView>();
     for (const item of timeframeSignals) {
+      if (item.granularity < 300) continue;
       const key = `${item.symbol}|${item.granularity}`;
       const current = latest.get(key);
       if (!current || item.signal.signalEpoch > current.signal.signalEpoch) latest.set(key, item);
@@ -83,8 +84,8 @@ export function SuperSignalPanel({
   }, [timeframeSignals]);
 
   const allRecords = useMemo(() => {
-    const byKey = new Map(records.map((record) => [record.signal_key, record]));
-    for (const signal of signals) {
+    const byKey = new Map(records.filter((record) => recordGranularity(record) >= 300).map((record) => [record.signal_key, record]));
+    for (const signal of signals.filter((item) => item.timeframeGranularity >= 300)) {
       const live = fromLiveSignal(signal);
       if (!byKey.has(live.signal_key)) byKey.set(live.signal_key, live);
     }

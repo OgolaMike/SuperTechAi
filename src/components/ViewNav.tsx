@@ -1,7 +1,7 @@
 import {
   Activity, BellRing, Bot, Cable, ScanSearch, BrainCircuit,
   GraduationCap, Gavel, Landmark, LayoutDashboard, ListOrdered, Megaphone,
-  Repeat2, Sparkles, Archive, Newspaper,
+  Repeat2, Sparkles, Newspaper,
   Layers3, House, ChartNoAxesCombined, UserRound, PlugZap, Wallet, UsersRound,
   Shield, RadioTower, Video, ChartCandlestick, Gauge, Settings2, Coins, History,
   SlidersHorizontal, Trophy,
@@ -15,7 +15,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: House },
   { id: 'trade-challenge', label: 'Challenge Centre', icon: Trophy },
   { id: 'super', label: 'Super Signals', icon: Sparkles },
-  { id: 'records', label: 'Simple Signals', icon: Archive },
+  { id: 'records', label: 'Simple Signals', icon: ChartCandlestick },
   { id: 'crypto', label: 'Crypto', icon: ChartNoAxesCombined },
   { id: 'deriv-market', label: 'Deriv', icon: Activity },
   { id: 'analysis', label: 'Analysis', icon: ScanSearch },
