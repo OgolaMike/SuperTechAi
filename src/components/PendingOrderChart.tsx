@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import type { Candle } from '@/lib/deriv';
 import { formatPrice } from '@/lib/sma';
+import { useChartVerticalScale } from '@/hooks/useChartVerticalScale';
 
 type Props = {
   candles: Candle[]; entry: number; stopLoss: number; takeProfit: number;
@@ -16,7 +17,7 @@ const RIGHT_CANDLE_SPACE = 6;
 export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, currentPrice, digits, direction, symbol, zone, patternType, granularity = 900 }: Props) {
   const [visibleCount, setVisibleCount] = useState(60);
   const [spacing, setSpacing] = useState(12);
-  const [verticalZoom, setVerticalZoom] = useState(1);
+  const { scale: verticalZoom, setScale: setVerticalZoom, onTouchStart, onTouchMove, onTouchEnd, onWheel } = useChartVerticalScale('supertech-chart-pending');
   const [scrollPosition, setScrollPosition] = useState(100);
   const history = useMemo(() => {
     const base = candles.slice(-240);
@@ -72,7 +73,7 @@ export function PendingOrderChart({ candles, entry, stopLoss, takeProfit, curren
         <label className="flex items-center gap-3 text-[10px] text-slate-400"><span className="w-20 shrink-0">Candle spacing</span><input aria-label="Candle spacing" type="range" min="6" max="24" value={spacing} onChange={e => setSpacing(Number(e.target.value))} className="min-w-0 flex-1 accent-sky-400" /><span className="w-8 text-right tabular-nums">{spacing}px</span></label>
       </div>
       <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label="Candlestick chart with price-action zone, entry, stop-loss and three-R take-profit levels" style={{ width: `${width}px`, maxWidth: 'none', height: 'auto' }} className="block">
+        <svg onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label="Candlestick chart with price-action zone, entry, stop-loss and three-R take-profit levels" style={{ width: `${width}px`, maxWidth: 'none', height: 'auto' }} className="block">
           {[0,1,2,3].map(step => { const gy = PAD.top + plotH * step / 3; const price = scaleMax - scaledRange * step / 3; return <g key={step}><line x1={PAD.left} x2={width-PAD.right} y1={gy} y2={gy} stroke="#94a3b8" strokeOpacity=".16" strokeDasharray="3 5" /><text x={width-PAD.right+7} y={gy+3} fill="#94a3b8" fontSize="10">{formatPrice(price,digits)}</text></g>; })}
           <rect x={zoneX} y={zoneY} width={Math.max(bodyW*2,width-PAD.right-zoneX)} height={zoneH} fill={zoneColor} fillOpacity=".14" stroke={zoneColor} strokeWidth="2.5" rx="3" />
           <text x={zoneX+7} y={Math.max(PAD.top+12,zoneY-6)} fill={zoneColor} fontSize="10" fontWeight="800">{direction} THIRD-TEST ZONE</text>
