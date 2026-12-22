@@ -156,7 +156,7 @@ export async function handleAutomationLedgerRequest(
       const tp2Hits = closed.filter((row) => row.tp2_hit === true);
       const protectedOrders = executed.filter((row) => row.stop_protected === true);
       const riskCompliantOrders = executed.filter((row) => row.risk_compliant === true);
-      const executionAttempts = records.reduce((sum, row) => sum + Math.max(0, Number(row.execution_attempts) || 0), 0);
+      const executionAttempts = records.filter((row) => row.index_eligible === true).reduce((sum, row) => sum + Math.max(0, Number(row.execution_attempts) || 0), 0);
       const executionSuccess = executionAttempts ? Math.min(1, executed.length / executionAttempts) : 0;
       const protectionRate = executed.length ? protectedOrders.length / executed.length : 0;
       const riskComplianceRate = executed.length ? riskCompliantOrders.length / executed.length : 0;
