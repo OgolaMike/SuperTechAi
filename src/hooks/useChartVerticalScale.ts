@@ -45,7 +45,7 @@ export function useChartVerticalScale(storageKey: string) {
   const onTouchMove = useCallback((event: TouchEvent<SVGSVGElement>) => {
     if (event.touches.length !== 2 || !pinchStart.current) return;
     event.preventDefault();
-    const ratio = distance(event.touches) / Math.max(1, pinchStart.current.distance);
+    const ratio = distance([event.touches[0]!, event.touches[1]!]) / Math.max(1, pinchStart.current.distance);
     setScale(clamp(pinchStart.current.scale * ratio));
   }, []);
 
