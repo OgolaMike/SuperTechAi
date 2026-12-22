@@ -13,7 +13,7 @@ async function checkViewport(name, viewport) {
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('requestfailed', request => {
     const url = request.url();
-    if (url.startsWith(baseUrl) && /\\.m?js$/i.test(new URL(url).pathname)) {
+    if (url.startsWith(baseUrl) && /\.m?js$/i.test(new URL(url).pathname)) {
       failedAssets.push(url + ' — ' + (request.failure()?.errorText || 'request failed'));
     }
   });
