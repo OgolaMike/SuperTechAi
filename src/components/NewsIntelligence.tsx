@@ -21,12 +21,15 @@ const CURRENCY_REGIONS: Record<string, { name: string; flag: string }> = {
   ZAR: { name: 'South Africa', flag: '🇿🇦' }, TRY: { name: 'Türkiye', flag: '🇹🇷' },
 };
 function releaseComparison(event: CalendarEvent) {
-  const parse = (value: string) => { const match = value.replace(/,/g, '').match(/[-+]?\\d+(?:\\.\\d+)?/); return match ? Number(match[0]) : null; };
+  const parse = (value: string) => {
+    const parsed = Number.parseFloat(value.replace(/,/g, '').replace(/[^0-9+.-]/g, ''));
+    return Number.isFinite(parsed) ? parsed : null;
+  };
   const actual = parse(event.actual), forecast = parse(event.forecast);
   if (actual === null || forecast === null) return 'Actual-versus-forecast comparison unavailable';
   const difference = actual - forecast;
   if (difference === 0) return 'In line with forecast';
-  const precision = Math.min(6, Math.max(0, (event.actual.match(/\\.(\\d+)/)?.[1] || '').length));
+  const precision = Math.min(6, Math.max(0, (event.actual.split('.')[1] ?? '').replace(/\\D/g, '').length));
   const amount = Math.abs(difference).toFixed(precision);
   return difference > 0 ? `+${amount} versus forecast (above)` : `−${amount} versus forecast (below)`;
 }
