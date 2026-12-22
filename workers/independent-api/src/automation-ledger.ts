@@ -66,7 +66,7 @@ function validCandidate(value: unknown): value is Candidate {
   return true;
 }
 
-async function appwriteRows(env: AutomationLedgerEnv, tableId: string, url: URL, init?: RequestInit): Promise<Response> {
+async function appwriteRows(env: AutomationLedgerEnv, url: URL, init?: RequestInit): Promise<Response> {
   return fetch(url, {
     ...init,
     headers: {
@@ -86,7 +86,7 @@ function tableUrl(env: AutomationLedgerEnv, tableId: string): URL {
 async function createOnce(env: AutomationLedgerEnv, tableId: string, rowId: string, data: Record<string, unknown>): Promise<"created" | "exists"> {
   const url = tableUrl(env, tableId);
   url.pathname += `/${encodeURIComponent(rowId)}`;
-  const check = await appwriteRows(env, tableId, url);
+  const check = await appwriteRows(env, url);
   if (check.ok) return "exists";
   if (check.status !== 404) throw new Error("automation_ledger_read_failed");
   const createUrl = tableUrl(env, tableId);
@@ -124,12 +124,14 @@ export async function handleAutomationLedgerRequest(
       queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "equal", column: "user_id", values: [userId] }));
       queryUrl.searchParams.append("queries[]", JSON.stringify({ method: "orderDesc", column: "created_at" }));
       queryUrl.searchParams.set("limit", "100");
-      const response = await appwriteRows(env, opportunitiesTable, queryUrl);
+      const response = await appwriteRows(env, queryUrl);
       if (!response.ok) return json({ error: "automation_ledger_read_failed" }, 503, cors);
       const payload = await response.json() as { rows?: Array<Record<string, unknown>> };
       const records = (payload.rows || []).filter((row) => row.user_id === userId).map((row) => {
-        const { $id, $createdAt, $updatedAt, $permissions, user_id: _userId, ...safe } = row;
-        return { id: $id, ...safe };
+        const safe = { ...row };
+        const id = String(safe.$id || '');
+        for (const key of ['$id', '$createdAt', '$updatedAt', '$permissions', 'user_id']) delete safe[key];
+        return { id, ...safe };
       });
       // Only executor-confirmed rows can ever contribute to the automated performance index.
       const executed = records.filter((row) => row.execution_status === "broker_confirmed");
