@@ -10,7 +10,7 @@ export type SignalRecordRow = {
   sl_hit_epoch: number | null; status: SignalStatus; closed: boolean;
 };
 const STORAGE_KEY = 'supertech-independent-signal-records-v1';
-const RECORD_LIMIT = 500;
+const RECORD_LIMIT = 500;\nconst SIMPLE_SIGNAL_MIN_GRANULARITY = 300; // M5 and every higher timeframe.
 export function toRecordRow(view: SignalView): SignalRecordRow {
   const { signal } = view;
   return { signal_key:view.key, symbol:view.symbol, asset_name:view.assetName, timeframe:view.timeframe,
@@ -30,7 +30,7 @@ function isSignalRecordRow(value: unknown): value is SignalRecordRow {
   const row = value as Partial<SignalRecordRow>;
   const official = [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].find(timeframe => timeframe.label === row.timeframe);
   return typeof row.signal_key === 'string' && typeof row.symbol === 'string' &&
-    typeof row.asset_name === 'string' && Boolean(official && official.granularity === row.granularity && official.granularity >= 1) &&
+    typeof row.asset_name === 'string' && Boolean(official && official.granularity === row.granularity && official.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY) &&
     (row.direction === 'BUY' || row.direction === 'SELL') &&
     typeof row.signal_epoch === 'number' && Number.isFinite(row.signal_epoch) &&
     ['Open', 'TP1', 'TP2', 'TP3', 'Stopped'].includes(String(row.status)) &&
@@ -46,14 +46,14 @@ async function syncRowsInBatches(rows: SignalRecordRow[]): Promise<void> {
 
 function cacheRows(rows: SignalRecordRow[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(
-    [...new Map(rows.filter(row => row.granularity >= 1).map(row => [row.signal_key, row])).values()]
+    [...new Map(rows.filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY).map(row => [row.signal_key, row])).values()]
       .sort((a, b) => b.signal_epoch - a.signal_epoch)
       .slice(0, RECORD_LIMIT),
   ));
 }
 
 export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
-  const eligibleRows = rows.filter(row => row.granularity >= 1);
+  const eligibleRows = rows.filter(row => row.granularity >= SIMPLE_SIGNAL_MIN_GRANULARITY);
   const existingRows = readRows().filter(row => row.granularity >= 1);
   const byKey = new Map(existingRows.map(row => [row.signal_key, row]));
   const changedRows = eligibleRows.filter(row => {
