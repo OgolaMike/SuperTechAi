@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CandlestickChart, Loader2, Search, Sparkles } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CandlestickChart, Loader2, Search, Sparkles, TrendingDown, TrendingUp, RefreshCw } from 'lucide-react';
+import { fetchCryptoMovers, fetchCurrentDayCryptoMovers, formatChange, formatCompactUsd, formatUsd, type CryptoMover } from '@/lib/cryptoMovers';
 import { isStale, TIMEFRAMES, type Asset, type TfState } from '@/lib/sma';
 
 type Props = {
@@ -17,7 +18,52 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
   const cryptoAssets = useMemo(() => assets.filter((asset) => asset.exchange === 'BINANCE'), [assets]);
   const [symbol, setSymbol] = useState('');
   const [timeframe, setTimeframe] = useState('H4');
+
   const [query, setQuery] = useState('');
+  const [dailyMovers, setDailyMovers] = useState<CryptoMover[]>([]);
+  const [weeklyRows, setWeeklyRows] = useState<CryptoMover[]>([]);
+  const [moverLoading, setMoverLoading] = useState(true);
+  const [moverError, setMoverError] = useState<string | null>(null);
+  const [moverUpdatedAt, setMoverUpdatedAt] = useState<string | null>(null);
+  const [moverRefresh, setMoverRefresh] = useState(0);
+  const [historyDate, setHistoryDate] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const loadDaily = async () => {
+      try {
+        const result = await fetchCurrentDayCryptoMovers(moverRefresh > 0);
+        if (!cancelled) { setDailyMovers(result.movers); setMoverUpdatedAt(result.updatedAt); setMoverError(null); }
+      } catch (error) { if (!cancelled) setMoverError(error instanceof Error ? error.message : 'Daily crypto rankings are temporarily unavailable.'); }
+      finally { if (!cancelled) setMoverLoading(false); }
+    };
+    void loadDaily();
+    const timer = window.setInterval(loadDaily, 60_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [moverRefresh]);
+  useEffect(() => {
+    let cancelled = false;
+    setMoverLoading(true);
+    fetchCryptoMovers(moverRefresh > 0).then((rows) => { if (!cancelled) setWeeklyRows(rows); })
+      .catch((error: Error) => { if (!cancelled) setMoverError(error.message); })
+      .finally(() => { if (!cancelled) setMoverLoading(false); });
+    return () => { cancelled = true; };
+  }, [moverRefresh]);
+  const weeklyDates = useMemo(() => [...new Set(weeklyRows.map((row) => row.tradeDate))].sort(), [weeklyRows]);
+  const activeHistoryDate = historyDate && weeklyDates.includes(historyDate) ? historyDate : weeklyDates[weeklyDates.length - 1] ?? null;
+  const weeklyMovers = useMemo(() => {
+    const bySymbol = new Map<string, CryptoMover[]>();
+    for (const row of weeklyRows) { const list = bySymbol.get(row.symbol) ?? []; list.push(row); bySymbol.set(row.symbol, list); }
+    return [...bySymbol.values()].map((rows) => {
+      const ordered = [...rows].sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
+      const first = ordered[0], last = ordered[ordered.length - 1];
+      return { ...last, open: first.open, changePct: first.open > 0 ? (last.close - first.open) / first.open * 100 : 0, quoteVolume: rows.reduce((sum, row) => sum + row.quoteVolume, 0) };
+    }).filter((row) => Number.isFinite(row.changePct)).sort((a, b) => b.changePct - a.changePct);
+  }, [weeklyRows]);
+  const selectedDayRows = useMemo(() => weeklyRows.filter((row) => row.tradeDate === activeHistoryDate), [weeklyRows, activeHistoryDate]);
+  const dailyGainers = useMemo(() => [...dailyMovers].sort((a, b) => b.changePct - a.changePct).slice(0, 10), [dailyMovers]);
+  const dailyLosers = useMemo(() => [...dailyMovers].sort((a, b) => a.changePct - b.changePct).slice(0, 10), [dailyMovers]);
+  const weeklyGainers = useMemo(() => [...weeklyMovers].slice(0, 10), [weeklyMovers]);
+  const weeklyLosers = useMemo(() => [...weeklyMovers].sort((a, b) => a.changePct - b.changePct).slice(0, 10), [weeklyMovers]);
 
   useEffect(() => {
     const activeCrypto = cryptoAssets.find((asset) => asset.symbol === selectedSymbols[0]);
@@ -83,6 +129,13 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
           <Metric label="Momentum · 6 candles" value={momentum == null ? '—' : `${momentum >= 0 ? '+' : ''}${momentum.toFixed(2)}%`} />
           <Metric label="Signal" value={signal?.direction ?? 'No fresh signal'} />
         </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-accent/25 bg-surface/[.025] p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-accent">Always-on market rankings</p><h2 className="mt-1 text-xl font-bold text-ink">Top crypto gainers &amp; losers</h2><p className="mt-1 text-xs text-ink-3">Daily rankings refresh every minute. Seven-day rankings compare the first and latest available completed daily candles.</p></div><div className="flex items-center gap-3"><span className="text-[10px] text-ink-3">{moverUpdatedAt ? 'Updated ' + new Date(moverUpdatedAt).toLocaleTimeString() : moverLoading ? 'Loading market data…' : 'Waiting for update'}</span><button type="button" onClick={() => setMoverRefresh((value) => value + 1)} aria-label="Refresh crypto rankings" className="rounded-xl border border-line/15 p-2 text-ink-2 hover:text-accent"><RefreshCw className={moverLoading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /></button></div></div>
+        {moverError && <p className="text-xs text-down">Some rankings could not refresh: {moverError}</p>}
+        <div><p className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-2">Daily · latest 24 hours</p>{dailyMovers.length ? <div className="grid gap-4 lg:grid-cols-2"><MoverLeaderboard title="Daily top gainers" tone="up" movers={dailyGainers} onSelect={chooseAsset} /><MoverLeaderboard title="Daily top losers" tone="down" movers={dailyLosers} onSelect={chooseAsset} /></div> : <p className="rounded-xl border border-line/10 p-4 text-sm text-ink-2">{moverLoading ? 'Loading daily rankings…' : 'Daily rankings are temporarily unavailable.'}</p>}</div>
+        <div className="border-t border-line/10 pt-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold uppercase tracking-wider text-ink-2">Last 7 days · completed daily candles</p><span className="text-[10px] text-ink-3">{weeklyDates.length}/7 daily snapshots</span></div>{weeklyMovers.length ? <div className="grid gap-4 lg:grid-cols-2"><MoverLeaderboard title="7-day top gainers" tone="up" movers={weeklyGainers} onSelect={chooseAsset} /><MoverLeaderboard title="7-day top losers" tone="down" movers={weeklyLosers} onSelect={chooseAsset} /></div> : <p className="rounded-xl border border-line/10 p-4 text-sm text-ink-2">{moverLoading ? 'Loading seven-day rankings…' : 'Seven-day rankings are temporarily unavailable.'}</p>}{weeklyDates.length > 0 && <div className="mt-4 flex flex-wrap gap-2"><span className="self-center text-[10px] text-ink-3">Daily snapshots:</span>{weeklyDates.map((date) => <button key={date} type="button" onClick={() => setHistoryDate(date)} className={date === activeHistoryDate ? 'rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-[10px] text-accent' : 'rounded-full border border-line/10 px-3 py-1 text-[10px] text-ink-3'}>{date}</button>)}</div>}{selectedDayRows.length > 0 && <p className="mt-2 text-[10px] text-ink-3">Selected snapshot {activeHistoryDate}: {selectedDayRows.length} markets captured. The seven-day leaderboard above aggregates available daily candles.</p>}</div>
       </section>
 
       {cryptoAssets.length === 0 && (
@@ -178,4 +231,9 @@ function MetricCard({ label, value, note }: { label: string; value: string; note
 
 function Level({ label, value }: { label: string; value: string }) {
   return <div className="rounded-xl border border-line/10 bg-surface/[.035] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{label}</p><p className="mt-1 break-all text-sm font-bold tabular-nums text-ink">{value}</p></div>;
+}
+
+function MoverLeaderboard({ title, tone, movers, onSelect }: { title: string; tone: 'up' | 'down'; movers: CryptoMover[]; onSelect: (symbol: string) => void }) {
+  const Icon = tone === 'up' ? TrendingUp : TrendingDown;
+  return <div className="rounded-2xl border border-line/10 bg-surface/[.035] p-4"><div className="mb-3 flex items-center gap-2"><Icon className={tone === 'up' ? 'h-4 w-4 text-up' : 'h-4 w-4 text-down'} /><h3 className="text-sm font-bold text-ink">{title}</h3></div><ul className="divide-y divide-line/10">{movers.map((mover, index) => <li key={mover.symbol}><button type="button" onClick={() => onSelect(mover.symbol)} className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:bg-surface/[.04]"><span className="flex min-w-0 items-center gap-2"><span className="w-4 text-[10px] text-ink-3">{index + 1}</span><span className="truncate text-xs font-bold text-ink">{mover.base}/USDT</span><span className="hidden text-[10px] text-ink-3 sm:inline">{formatCompactUsd(mover.quoteVolume)} vol.</span></span><span className="text-right"><span className="block text-[10px] text-ink-3">{formatUsd(mover.close)}</span><span className={tone === 'up' ? 'text-xs font-bold tabular-nums text-up' : 'text-xs font-bold tabular-nums text-down'}>{formatChange(mover.changePct)}</span></span></button></li>)}</ul></div>;
 }
