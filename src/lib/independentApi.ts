@@ -487,10 +487,15 @@ export type AutomationLedgerRecord = {
 export type AutomationLedgerSummary = {
   eligibleOpportunities: number;
   executionAttempts: number;
+  executionSuccessPercent: number | null;
+  protectionRatePercent: number | null;
   brokerConfirmedOrders: number;
   closedAutomatedOrders: number;
   profitableClosedOrders: number;
   winRatePercent: number | null;
+  tp2AchievementPercent: number | null;
+  netRealizedPnl: number;
+  profitFactor: number;
   performanceIndex: number | null;
   performanceIndexStatus: string;
   indexSampleRequired: number;
