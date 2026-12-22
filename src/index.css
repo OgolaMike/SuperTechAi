@@ -557,3 +557,19 @@ body, #root { touch-action: pan-y pinch-zoom; }
 .light .signal-bubble { border-color: currentColor; box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), 0 10px 28px -12px currentColor, 0 0 24px -10px currentColor; }
 .signal-bubble:focus-visible { outline-offset: 6px; }
 @media (prefers-reduced-motion: reduce) { .signal-bubble::after { animation: none !important; } }
+
+/* Full-screen chart workspace: retain readable controls and a dark chart canvas. */
+.chart-fullscreen-target:fullscreen {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+  padding: clamp(12px, 2vw, 28px);
+  border-radius: 0;
+  background: #070b14;
+  z-index: 9999;
+}
+.chart-fullscreen-target:fullscreen svg {
+  max-height: calc(100dvh - 190px);
+}
