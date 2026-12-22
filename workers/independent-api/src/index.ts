@@ -4,6 +4,7 @@ import { handleAdminPaymentOrders, handleBusinessFinanceRequest } from "./busine
 import { handleBusinessWorkspaceRequest } from "./business-workspaces";
 import { handleNewsIntelligence } from "./news-intelligence";
 import { handleConnectRequest } from "./connect";
+import { handleAutomationLedgerRequest } from "./automation-ledger";
 import { getMemberUsername, setMemberUsername } from "./member-username";
 
 export interface Env {
@@ -51,6 +52,8 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  AUTOMATION_OPPORTUNITIES_TABLE_ID?: string;
+  AUTOMATION_ORDER_EVENTS_TABLE_ID?: string;
   LIVEKIT_URL?: string;
   LIVEKIT_API_KEY?: string;
   LIVEKIT_API_SECRET?: string;
@@ -739,6 +742,16 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (url.pathname === "/api/automation/ledger") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        const response = await handleAutomationLedgerRequest(request, env, account.$id, cors);
+        if (response) return response;
+      } catch {
+        return json({ error: "automation_ledger_unavailable" }, 503, cors);
+      }
+    }
     const companyPaymentAddressResponse = await handleCompanyPaymentAddress(request, env, cors);
     if (companyPaymentAddressResponse) return companyPaymentAddressResponse;
     if (url.pathname === "/api/news-intelligence" && request.method === "GET") {
