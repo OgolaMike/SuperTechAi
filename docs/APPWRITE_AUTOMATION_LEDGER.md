@@ -50,7 +50,7 @@ Every component is shown beside the score. Open, unresolved, rejected-but-unfill
 
 ## Bollinger learning
 
-The current Bollinger grade is recorded with an eligible opportunity when history is sufficient. Once an execution and reconciliation service exists, performance reporting should segment verified outcomes by grade (A+, A, B, C, D), market, timeframe and direction. Compare win rate, TP2 rate, net P&L per unit of risk and sample size. Do not treat a higher volatility grade as a higher probability of winning.
+The current Bollinger grade is recorded with an eligible opportunity when history is sufficient. Once an execution and reconciliation service exists, performance reporting segments verified outcomes by grade (A+, A, B, C, D), market, timeframe and direction. Compare win rate, TP2 rate, net P&L and sample size; small grade samples remain descriptive only. Do not treat a higher volatility grade as a higher probability of winning.
 
 ## Deployment
 
