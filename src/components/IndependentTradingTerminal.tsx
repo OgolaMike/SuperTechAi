@@ -49,7 +49,7 @@ import { playAlertTone } from '@/lib/alertSound';
 import { ensureNotificationPermission } from '@/lib/deviceNotify';
 import { trainSignalLearningModel, type SignalLearningModel } from '@/lib/aiLearning';
 import { buildSuperSignals } from '@/lib/intelligence';
-import { fetchSignalRecords } from '@/lib/signalRecords';
+import { fetchSignalRecords, type SignalRecordRow } from '@/lib/signalRecords';
 import { buildStopOrderIdeas } from '@/lib/stopOrders';
 import { flattenSignals } from '@/lib/signals';
 import { DEFAULT_ASSET, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES } from '@/lib/sma';
@@ -75,6 +75,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const [alertReady,setAlertReady]=useState(false);
  const [now,setNow]=useState(epoch);
  const [aiModel,setAiModel]=useState<SignalLearningModel>(()=>trainSignalLearningModel([]));
+ const [simpleRecords,setSimpleRecords]=useState<SignalRecordRow[]>([]);
  const {theme,toggle:toggleTheme}=useTheme();
  const {assets,states,status,lastTick,prices,loaded}=useDerivSignals(selectedSymbols);
  const pendingIdeas=useMemo(()=>buildStopOrderIdeas(assets,states,prices,aiModel,now),[assets,states,prices,aiModel,now]);
@@ -82,6 +83,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  useEffect(()=>{let cancelled=false;loadMemberAlertModes(userId).finally(()=>{if(!cancelled)setAlertReady(true)});return()=>{cancelled=true}},[userId]);
  const assetMap=useMemo(()=>new Map(assets.map(asset=>[asset.symbol,asset])),[assets]);
  const views=useMemo(()=>flattenSignals(assets,states),[assets,states]);
+ const simpleLiveReads=useMemo(()=>[...new Map(views.map(item=>[`${item.symbol}|${item.granularity}`,item])).values()].sort((a,b)=>a.granularity-b.granularity||a.symbol.localeCompare(b.symbol)),[views]);
  const superSignals=useMemo(()=>buildSuperSignals(assets,states,now),[assets,states,now]);
  const strategyAssessments=useMemo(()=>buildIndependentStrategyAssessments(assets,states,views,pendingIdeas,superSignals,now),[assets,states,views,pendingIdeas,superSignals,now]);
  const strategyConfluence=useMemo(()=>evaluateStrategyConfluence(strategyAssessments,now),[strategyAssessments,now]);
@@ -90,7 +92,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const breakAlerts=useBreakRetestAlerts(assets,states,prices,loaded&&alertReady,soundsEnabled);
  const superHistory=useSuperSignalRecords(superSignals,loaded);
  const sync=useSignalRecordSync(views,loaded);
- useEffect(()=>{let cancelled=false;fetchSignalRecords().then(rows=>{if(!cancelled)setAiModel(trainSignalLearningModel(rows))}).catch(()=>{if(!cancelled)setAiModel(trainSignalLearningModel([]))});return()=>{cancelled=true}},[sync.version]);
+ useEffect(()=>{let cancelled=false;fetchSignalRecords().then(rows=>{if(!cancelled){setSimpleRecords(rows);setAiModel(trainSignalLearningModel(rows))}}).catch(()=>{if(!cancelled){setSimpleRecords([]);setAiModel(trainSignalLearningModel([]))}});return()=>{cancelled=true}},[sync.version]);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(epoch()),3000);return()=>window.clearInterval(timer)},[]);
  const updateSelected=(symbols:string[])=>{const next=[...new Set(symbols)].slice(0,10);setSelectedSymbols(next);localStorage.setItem(ASSET_KEY,JSON.stringify(next))};
  const monitorAsset=(symbol:string)=>{updateSelected([symbol]);setView('dashboard')};
@@ -147,7 +149,15 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       {view==='deriv-market'&&<DerivMarket assets={assets.filter(a=>a.exchange==='DERIV')} states={Object.fromEntries(Object.entries(states).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} prices={Object.fromEntries(Object.entries(prices).filter(([symbol])=>assets.some(a=>a.symbol===symbol&&a.exchange==='DERIV')))} selectedSymbols={selectedSymbols} onMonitorAsset={monitorAsset} aiModel={aiModel}/>}
       {['ctrader','connections','mt5','binance','okx'].includes(view)&&<IndependentBrokerConnections/>}
       {view==='bubble-history'&&<BubbleHistory onOpenDashboard={(symbol)=>monitorAsset(symbol)}/>}
-      {view==='records'&&<section className="mt-8 rounded-2xl border border-line/15 bg-surface/[.035] p-5"><h2 className="text-lg font-semibold">Signal history</h2><p className="mt-2 text-sm text-ink-2">Confirmed signal records saved on this device: {views.length} live signal readings.</p>{views.slice(0,30).map(item=><div key={item.key} className="flex flex-wrap justify-between gap-2 border-t border-line/10 py-3 text-xs"><span>{item.assetName} · {item.timeframe} · {item.signal.direction}</span><span>{formatLocalDateTime(item.signal.signalEpoch*1000)}</span></div>)}</section>}
+      {view==='records'&&<section className="mt-8 space-y-5">
+       <header className="rounded-2xl border border-accent/20 bg-surface/[.035] p-5"><p className="text-xs font-semibold uppercase tracking-[.18em] text-accent">Simple Signals</p><h2 className="mt-1 text-xl font-semibold text-ink">Independent timeframe analysis</h2><p className="mt-2 text-sm text-ink-2">Live analysis remains available across every supported timeframe. Only saved history and notifications are restricted to M30 and higher.</p></header>
+       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-ink">Live timeframe reads</h3><p className="mt-1 text-xs text-ink-3">All supported timeframes · calculations remain active below M30.</p></div><span className="rounded-full border border-line/15 px-3 py-1 text-xs text-ink-2">{simpleLiveReads.length} active reads</span></div>
+        {simpleLiveReads.length===0?<p className="text-sm text-ink-3">Waiting for confirmed timeframe signals.</p>:<div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{simpleLiveReads.map(item=><button key={item.key} type="button" onClick={()=>openChart(item.symbol,item.granularity)} className="rounded-xl border border-line/10 bg-surface/[.035] p-3 text-left hover:border-accent/30"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-ink">{item.assetName} · {item.timeframe}</span><span className={item.signal.direction==='BUY'?'text-xs font-black text-up':'text-xs font-black text-down'}>{item.signal.direction}</span></div><div className="mt-2 grid grid-cols-2 gap-1 text-xs"><span className="text-ink-3">Entry</span><span className="text-right font-mono text-ink">{item.signal.levels.entry.toFixed(item.digits)}</span><span className="text-ink-3">Stop-loss</span><span className="text-right font-mono text-down">{item.signal.levels.stopLoss.toFixed(item.digits)}</span><span className="text-ink-3">TP1 / TP2 / TP3</span><span className="text-right font-mono text-up">{item.signal.levels.tp1.toFixed(item.digits)} / {item.signal.levels.tp2.toFixed(item.digits)} / {item.signal.levels.tp3.toFixed(item.digits)}</span></div><p className="mt-2 text-[10px] text-ink-3">{formatLocalDateTime(item.signal.signalEpoch*1000)} · {item.signal.outcome.status}</p></button>)}</div>}
+       </section>
+       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-ink">Saved Simple Signals history</h3><p className="mt-1 text-xs text-ink-3">M30 and higher only · lower-timeframe calculations are never removed.</p></div><span className="rounded-full border border-line/15 px-3 py-1 text-xs text-ink-2">{simpleRecords.length} saved</span></div>
+        {simpleRecords.length===0?<p className="text-sm text-ink-3">No M30+ records are available yet.</p>:simpleRecords.slice(0,30).map(row=><div key={row.signal_key} className="flex flex-wrap items-center justify-between gap-2 border-t border-line/10 py-3 text-xs"><span className="font-semibold text-ink">{row.asset_name} · {row.timeframe} · {row.direction}</span><span className="text-ink-3">{formatLocalDateTime(row.signal_epoch*1000)} · {row.status}</span></div>)}
+       </section>
+      </section>}
       {view==='alerts'&&<IndependentAlertSettings userId={userId} assets={assets} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/>}
       {view==='admin'&&isAdmin&&<AppwriteMembershipAdmin/>}
       {view==='smart-community'&&<MembershipPaymentPanel/>}
