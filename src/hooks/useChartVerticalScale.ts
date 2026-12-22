@@ -8,7 +8,7 @@ function clamp(value: number) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
 }
 
-function distance(touches: TouchList) {
+function distance(touches: readonly [{ clientX: number; clientY: number }, { clientX: number; clientY: number }]) {
   const dx = touches[0].clientX - touches[1].clientX;
   const dy = touches[0].clientY - touches[1].clientY;
   return Math.hypot(dx, dy);
@@ -38,14 +38,14 @@ export function useChartVerticalScale(storageKey: string) {
 
   const onTouchStart = useCallback((event: TouchEvent<SVGSVGElement>) => {
     if (event.touches.length === 2) {
-      pinchStart.current = { distance: distance(event.touches), scale };
+      pinchStart.current = { distance: distance([event.touches[0]!, event.touches[1]!]), scale };
     }
   }, [scale]);
 
   const onTouchMove = useCallback((event: TouchEvent<SVGSVGElement>) => {
     if (event.touches.length !== 2 || !pinchStart.current) return;
     event.preventDefault();
-    const ratio = distance(event.touches) / Math.max(1, pinchStart.current.distance);
+    const ratio = distance([event.touches[0]!, event.touches[1]!]) / Math.max(1, pinchStart.current.distance);
     setScale(clamp(pinchStart.current.scale * ratio));
   }, []);
 
