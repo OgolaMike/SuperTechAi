@@ -15,7 +15,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: House },
   { id: 'trade-challenge', label: 'Challenge Centre', icon: Trophy },
   { id: 'super', label: 'Super Signals', icon: Sparkles },
-  { id: 'records', label: 'Simple Signals', icon: Archive },
+  { id: 'records', label: 'Simple Signals', icon: ChartCandlestick },
   { id: 'crypto', label: 'Crypto', icon: ChartNoAxesCombined },
   { id: 'deriv-market', label: 'Deriv', icon: Activity },
   { id: 'analysis', label: 'Analysis', icon: ScanSearch },
