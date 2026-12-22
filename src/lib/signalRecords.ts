@@ -10,7 +10,8 @@ export type SignalRecordRow = {
   sl_hit_epoch: number | null; status: SignalStatus; closed: boolean;
 };
 const STORAGE_KEY = 'supertech-independent-signal-records-v1';
-const RECORD_LIMIT = 500;\nconst SIMPLE_SIGNAL_MIN_GRANULARITY = 300; // M5 and every higher timeframe.
+const RECORD_LIMIT = 500;
+const SIMPLE_SIGNAL_MIN_GRANULARITY = 300; // M5 and every higher timeframe.
 export function toRecordRow(view: SignalView): SignalRecordRow {
   const { signal } = view;
   return { signal_key:view.key, symbol:view.symbol, asset_name:view.assetName, timeframe:view.timeframe,
