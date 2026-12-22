@@ -486,6 +486,7 @@ export type AutomationLedgerRecord = {
 };
 export type AutomationLedgerSummary = {
   eligibleOpportunities: number;
+  historyComplete: boolean;
   executionAttempts: number;
   executionSuccessPercent: number | null;
   protectionRatePercent: number | null;
