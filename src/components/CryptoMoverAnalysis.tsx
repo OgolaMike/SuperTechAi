@@ -148,7 +148,7 @@ export function CryptoMoverAnalysis({ symbol, name, changePct, close, isMonitore
     const path = (key: 'mean' | 'upper' | 'lower') => visibleStats
       .map((item, index) => item ? `${index === 0 || !visibleStats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
       .filter(Boolean).join(' ');
-    return { min, max, x, y, path, width: PADDING.left + plotWidth + PADDING.right, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
+    return { min: scaleMax - scaledRange, max: scaleMax, x, y, path, width: PADDING.left + plotWidth + PADDING.right, bodyWidth: Math.max(2, Math.min(28, spacing * 0.72)) };
   }, [data, visibleStats, showBands, showSma, spacing, verticalZoom]);
 
   return (
