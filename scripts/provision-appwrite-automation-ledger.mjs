@@ -76,11 +76,13 @@ async function ensureTable(spec) {
   for (const column of spec.columns) {
     const existing = columns.find(item => item.key === column.key);
     if (existing) {
-      if (existing.type !== column.type) throw new Error(`Column type mismatch: ${spec.id}.${column.key} is ${existing.type}, expected ${column.type}.`);
+      const normalizeType = (value) => value === "double" ? "float" : value;
+      if (normalizeType(existing.type) !== normalizeType(column.type)) throw new Error(`Column type mismatch: ${spec.id}.${column.key} is ${existing.type}, expected ${column.type}.`);
       continue;
     }
     const {key,type,size,required} = column;
-    await request(`${root}/tables/${spec.id}/columns/${type}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
+    const apiType = type === "double" ? "float" : type;
+    await request(`${root}/tables/${spec.id}/columns/${apiType}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
   }
   for (let attempt=0; attempt<45; attempt++) {
     columns = await list(`${root}/tables/${spec.id}/columns?limit=100`, "columns");
