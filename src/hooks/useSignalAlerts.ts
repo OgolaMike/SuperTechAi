@@ -189,7 +189,7 @@ export function useSignalAlerts(
 
         if (isNewer) {
           const isReversal = Boolean(previousSignal && previousSignal.signal.direction !== view.signal.direction);
-          if (isFresh(view.signal.signalEpoch, view.granularity, nowEpoch)) {
+          if (view.granularity >= 1800 && isFresh(view.signal.signalEpoch, view.granularity, nowEpoch)) {
             created.push(toastFor(view, isReversal ? 'reversal' : 'signal', null, nowEpoch, isReversal ? previousSignal : undefined));
           }
           latest.set(key, view);
@@ -201,7 +201,7 @@ export function useSignalAlerts(
       seen.set(view.key, signature);
       (Object.keys(fields) as HitLabel[]).forEach((hit) => {
         const epoch = fields[hit];
-        if (epoch === null || before[hit] !== null) return;
+        if (view.granularity < 1800 || epoch === null || before[hit] !== null) return;
         if (isFresh(epoch, view.granularity, nowEpoch)) {
           created.push(toastFor(view, 'hit', hit, nowEpoch));
         }
