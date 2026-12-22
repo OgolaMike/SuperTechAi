@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Clock3, Loader2, RefreshCw, Sparkles } from 'lucide-react';
-import { formatDateTime, formatPrice } from '@/lib/sma';
+import { formatDateTime, formatPrice, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES } from '@/lib/sma';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import type { SuperSignal } from '@/lib/intelligence';
 import type { SignalView } from '@/lib/signals';
@@ -75,7 +75,7 @@ export function SuperSignalPanel({
 }: Props) {
   const [selectedKey, setSelectedKey] = useState('');
   const [simpleTimeframe, setSimpleTimeframe] = useState('all');
-  const availableTimeframes = useMemo(() => [...new Set(timeframeSignals.map((item) => item.timeframe))], [timeframeSignals]);
+  const availableTimeframes = useMemo(() => [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES].map((timeframe) => timeframe.label), []);
   const latestByTimeframe = useMemo(() => {
     const latest = new Map<string, SignalView>();
     for (const item of timeframeSignals) {
