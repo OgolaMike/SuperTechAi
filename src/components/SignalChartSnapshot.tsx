@@ -49,6 +49,7 @@ function timeLabel(epoch: number, granularity: number) {
 export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, timeframe, granularity = 900, digits, assetName, symbol, anchorId, livePrice, higherTimeframeCandles, higherTimeframeLabel }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
+  const [verticalZoom, setVerticalZoom] = useState(1);
   const [clockEpoch, setClockEpoch] = useState(() => Math.floor(Date.now() / 1000));
   const chartViewportRef = useRef<HTMLDivElement>(null);
   const chartSvgRef = useRef<SVGSVGElement>(null);
@@ -107,9 +108,12 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const plotW = (WIDTH - PAD.left - PAD.right) * zoom;
   const svgWidth = PAD.left + plotW + PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const scaledRange = range / verticalZoom;
+  const scaleCenter = (max + min) / 2;
+  const scaleMax = scaleCenter + scaledRange / 2;
   const candleSlots = Math.max(data.length - 1, 1) + RIGHT_CANDLE_SPACE;
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
-  const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
+  const y = (price: number) => PAD.top + ((scaleMax - price) / scaledRange) * plotH;
   const candleSpacing = plotW / candleSlots;
   const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
 
@@ -148,7 +152,7 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
   const seconds = secondsRemaining % 60;
   const countdown = `${days > 0 ? `${days}d ` : ''}${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   const latestStats = stats[stats.length - 1];
-  const gridPrices = Array.from({ length: 6 }, (_, index) => max - (range * index) / 5);
+  const gridPrices = Array.from({ length: 6 }, (_, index) => scaleMax - (scaledRange * index) / 5);
 
   const levelsToDraw = levels ? [
     { label: 'ENTRY', value: levels.entry, color: '#f8fafc', dash: '7 5', width: 1.8 },
@@ -173,6 +177,11 @@ export function SignalChartSnapshot({ candles, levels, signalEpoch, direction, t
           <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} candles</span>
           <button type="button" onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))} disabled={zoom === MIN_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom out chart" title="Zoom out chart"><ZoomOut className="h-4 w-4" /></button>
           <span className="min-w-10 text-center text-[10px] tabular-nums text-slate-300">{zoom.toFixed(1)}×</span>
+          <span className="ml-1 text-[10px] font-semibold text-amber-200/80">CANDLE HEIGHT</span>
+          <button type="button" onClick={() => setVerticalZoom((value) => Math.max(0.5, Number((value - 0.25).toFixed(2))))} disabled={verticalZoom <= 0.5} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 disabled:opacity-30" aria-label="Decrease candle height">−</button>
+          <span className="min-w-10 text-center text-[10px] tabular-nums text-amber-100">{verticalZoom.toFixed(2)}×</span>
+          <button type="button" onClick={() => setVerticalZoom((value) => Math.min(4, Number((value + 0.25).toFixed(2))))} disabled={verticalZoom >= 4} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 disabled:opacity-30" aria-label="Increase candle height">+</button>
+          <button type="button" onClick={() => setVerticalZoom(1)} className="rounded-lg border border-white/15 px-2 py-1.5 text-[10px] text-slate-300 hover:border-amber-200/60">Auto-fit</button>
           <button type="button" onClick={() => setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP))} disabled={zoom === MAX_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom in chart" title="Zoom in chart"><ZoomIn className="h-4 w-4" /></button>
         </div>
       </div>
