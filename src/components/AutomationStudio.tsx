@@ -10,6 +10,8 @@ import {
   getCTraderConnectionStatus,
   getDerivConnectionStatus,
   getOkxConnectionStatus,
+  fetchAutomationLedger,
+  type AutomationLedgerResponse,
   type BrokerCapabilities,
 } from '@/lib/independentApi';
 
@@ -39,14 +41,25 @@ export function AutomationStudio({ onOpen }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [ledger, setLedger] = useState<AutomationLedgerResponse | null>(null);
+  const [ledgerError, setLedgerError] = useState('');
 
   const refresh = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
     else setLoading(true);
     setError('');
     try {
-      const caps = await getBrokerCapabilities();
+      const [capsResult, ledgerResult] = await Promise.allSettled([getBrokerCapabilities(), fetchAutomationLedger()]);
+      if (capsResult.status !== "fulfilled") throw capsResult.reason;
+      const caps = capsResult.value;
       setCapabilities(caps);
+      if (ledgerResult.status === "fulfilled") {
+        setLedger(ledgerResult.value);
+        setLedgerError("");
+      } else {
+        setLedger(null);
+        setLedgerError("Secure order history is not provisioned yet. No performance figures are being estimated.");
+      }
       const p = caps.providers;
       const checks = await Promise.allSettled([
         p.binance_spot ? getBinanceSpotConnectionStatus() : Promise.resolve(null),
@@ -135,10 +148,10 @@ export function AutomationStudio({ onOpen }: Props) {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ['Eligible orders', '—', 'M15+ and TP2'],
-              ['Execution success', '—', 'Broker-confirmed'],
-              ['Profitable closes', '—', 'Net of fees'],
-              ['TP2 achievement', '—', 'Closed orders only'],
+              ['Eligible opportunities', ledger ? String(ledger.summary.eligibleOpportunities) : '—', 'M15+ and TP2'],
+              ['Broker-confirmed orders', ledger ? String(ledger.summary.brokerConfirmedOrders) : '—', 'Actual broker confirmation'],
+              ['Closed automated orders', ledger ? String(ledger.summary.closedAutomatedOrders) : '—', 'Open orders excluded'],
+              ['Win rate', ledger?.summary.winRatePercent == null ? '—' : String(ledger.summary.winRatePercent) + '%', 'Net profitable closes'],
             ].map(([label, value, hint]) => (
               <div key={label} className="rounded-2xl border border-line/10 bg-surface/[.025] p-3">
                 <p className="text-[11px] text-ink-3">{label}</p>
@@ -147,6 +160,21 @@ export function AutomationStudio({ onOpen }: Props) {
               </div>
             ))}
           </div>
+          {ledgerError && <p className="mt-3 text-xs text-amber-200">{ledgerError}</p>}
+          {ledger && <p className="mt-3 text-xs leading-relaxed text-ink-3">Performance index: {ledger.summary.performanceIndex == null ? "Not yet available — waiting for verified automated orders." : ledger.summary.performanceIndex}. At least {ledger.summary.indexSampleRequired} verified closed automated orders are required before the index is calculated.</p>}
+          {ledger && ledger.records.length > 0 && (
+            <div className="mt-5 border-t border-line/10 pt-4">
+              <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-ink">Recent eligible opportunities</h3><span className="text-[10px] text-ink-3">Not executed orders</span></div>
+              <div className="mt-3 space-y-2">
+                {ledger.records.slice(0, 5).map((record) => (
+                  <div key={record.id} className="flex items-center justify-between gap-3 rounded-xl border border-line/10 bg-surface/[.025] px-3 py-2.5">
+                    <div className="min-w-0"><p className="truncate text-xs font-semibold text-ink">{record.asset_name} · {record.timeframe}</p><p className="mt-0.5 text-[10px] text-ink-3">{record.direction} · {record.execution_status.replace(/_/g, " ")}</p></div>
+                    <span className="shrink-0 rounded-full border border-amber-300/20 bg-amber-300/[.06] px-2 py-1 text-[10px] font-semibold text-amber-200">{record.bollinger_grade || "BB —"}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </article>
 
         <article className="rounded-3xl border border-line/15 bg-surface/[.035] p-5 sm:p-6">
