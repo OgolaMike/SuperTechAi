@@ -119,7 +119,7 @@ export function SuperSignalPanel({
 
   return (
     <div className="space-y-4">
-      {simpleMode && <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Simple Signals · focused timeframe</div><p className="mt-1 text-sm text-ink-2">The same signal workspace, chart previews, history and details as Super Signals. Choose one timeframe to focus the view.</p></div><select value={simpleTimeframe} onChange={(event) => setSimpleTimeframe(event.target.value)} aria-label="Choose Simple Signals timeframe" className="h-10 min-w-32 rounded-xl border border-line/15 bg-surface px-3 text-sm font-semibold text-ink"><option value="all">All timeframes</option>{availableTimeframes.map((timeframe) => <option key={timeframe} value={timeframe}>{timeframe}</option>)}</select></div></section>}
+      {simpleMode && <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Independent timeframe signals</div><h2 className="mt-1 text-xl font-bold tracking-tight text-ink">Simple Signals</h2><p className="mt-1 max-w-2xl text-sm text-ink-2">Every timeframe stands on its own, with its own confirmed entry, stop-loss and three targets. Analytical signals only — no broker execution instructions.</p></div><select value={simpleTimeframe} onChange={(event) => setSimpleTimeframe(event.target.value)} aria-label="Choose Simple Signals timeframe" className="h-10 min-w-32 rounded-xl border border-line/15 bg-surface px-3 text-sm font-semibold text-ink"><option value="all">All timeframes</option>{availableTimeframes.map((timeframe) => <option key={timeframe} value={timeframe}>{timeframe}</option>)}</select></div></section>}
       <section className="rounded-2xl border border-accent/20 bg-accent/[0.035] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -150,14 +150,56 @@ export function SuperSignalPanel({
           </div>
         )}
       </section>
+      {!simpleMode && (() => {
+        const aligned = signals
+          .filter((item) => item.agreeing >= 2 && item.classification !== 'Counter-trend')
+          .sort((a, b) => (b.agreeing / Math.max(1, b.validReads)) - (a.agreeing / Math.max(1, a.validReads)) || b.signalEpoch - a.signalEpoch);
+        return (
+          <section className="space-y-4">
+            <header className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Multi-timeframe confirmation</p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-ink">Super Signals</h2>
+                <p className="mt-1 max-w-2xl text-sm text-ink-2">Only aligned opportunities appear here. Each signal shows how many available timeframes support its direction.</p>
+              </div>
+              <span className="rounded-full border border-accent/25 bg-accent/[0.06] px-3 py-1.5 text-xs font-bold text-accent">{aligned.length} aligned signals</span>
+            </header>
+            {aligned.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-line/20 bg-surface/[0.025] p-6 text-sm text-ink-3">Waiting for at least two timeframes to confirm the same direction. Independent timeframe signals remain available in Simple Signals.</div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {aligned.map((item) => (
+                  <button key={signalKey(item)} type="button" onClick={() => onOpenDashboard(item.symbol, item.timeframeGranularity)} className="min-w-0 rounded-2xl border border-line/15 bg-surface/[0.035] p-4 text-left transition-colors hover:border-accent/40 hover:bg-accent/[0.04]">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0"><div className="truncate text-sm font-bold text-ink">{item.name}</div><div className="mt-0.5 text-xs text-ink-3">{item.symbol} · {item.timeframe}</div></div>
+                      <span className={`rounded-md px-2 py-1 text-[10px] font-black ${item.direction === 'BUY' ? 'bg-up/10 text-up' : 'bg-down/10 text-down'}`}>{item.direction}</span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-accent/20 bg-accent/[0.05] px-3 py-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">Timeframe alignment</span>
+                      <span className="text-sm font-black text-accent">{item.agreeing}/{item.validReads}</span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                      <span className="text-ink-3">Entry</span><span className="text-right font-mono text-ink">{formatPrice(item.levels.entry, item.digits)}</span>
+                      <span className="text-ink-3">Stop-loss</span><span className="text-right font-mono text-down">{formatPrice(item.levels.stopLoss, item.digits)}</span>
+                      <span className="text-ink-3">TP1 / TP2 / TP3</span><span className="text-right font-mono text-up">{formatPrice(item.levels.tp1, item.digits)} / {formatPrice(item.levels.tp2, item.digits)} / {formatPrice(item.levels.tp3, item.digits)}</span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-[10px] text-ink-3"><span>{item.classification}</span><span>{formatDateTime(item.signalEpoch)}</span></div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })()}
+      {simpleMode && <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Super Signal history</div>
+          <div className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Independent signal history</div>
           <p className="mt-1 text-sm text-ink-2">Select a signal to inspect its timeframe-specific entry, stop-loss, targets and recorded result.</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-line/15 bg-surface/[0.04] px-3 py-1.5 text-xs font-semibold text-ink-2">{allRecords.length} saved</span>
-          <button type="button" onClick={onRefreshRecords} aria-label="Refresh Super Signal history" className="flex h-9 w-9 items-center justify-center rounded-xl border border-line/10 bg-surface/[0.03] text-ink-2 hover:text-ink">
+          <button type="button" onClick={onRefreshRecords} aria-label="Refresh independent signal history" className="flex h-9 w-9 items-center justify-center rounded-xl border border-line/10 bg-surface/[0.03] text-ink-2 hover:text-ink">
             <RefreshCw className={`h-4 w-4 ${recordsLoading ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -168,7 +210,7 @@ export function SuperSignalPanel({
       {allRecords.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-line/10 bg-surface/[0.03] px-6 py-12 text-center">
           <Sparkles className="h-6 w-6 text-accent" />
-          <h3 className="text-lg font-semibold text-ink">No Super Signal recorded yet</h3>
+          <h3 className="text-lg font-semibold text-ink">No independent signal recorded yet</h3>
           <p className="max-w-md text-sm text-ink-2">When a timeframe produces a confirmed signal, its own levels and outcome are saved independently. Cross-timeframe alignment is shown as context, not as a gate that suppresses the signal.</p>
         </div>
       ) : (
@@ -220,6 +262,7 @@ export function SuperSignalPanel({
       )}
 
       {selected && <button type="button" onClick={() => onOpenDashboard(selected.symbol, recordGranularity(selected))} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-canvas">VIEW ON DASHBOARD</button>}
+      </>}
     </div>
   );
 }
