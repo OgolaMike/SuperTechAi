@@ -15,7 +15,7 @@ const headers = { "Content-Type": "application/json", "X-Appwrite-Project": proj
 const root = `/tablesdb/${databaseId}`;
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 async function request(path, method = "GET", body) {
-  const response = await fetch(endpoint + path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const response = await fetch(endpoint + path, { method, headers, signal: AbortSignal.timeout(20000), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const raw = await response.text();
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw }; }
@@ -65,6 +65,7 @@ const specs = [
   },
 ];
 async function ensureTable(spec) {
+  console.log(`Ensuring private automation table: ${spec.id}`);
   const tables = await list(`${root}/tables?limit=100`, "tables");
   if (!tables.some(item => item.$id === spec.id)) {
     try { await request(`${root}/tables`, "POST", { tableId:spec.id, name:spec.name, permissions:[], rowSecurity:true }); }
@@ -82,6 +83,7 @@ async function ensureTable(spec) {
     }
     const {key,type,size,required} = column;
     const apiType = type === "double" ? "float" : type;
+    console.log(`  Creating column ${key} (${apiType})`);
     await request(`${root}/tables/${spec.id}/columns/${apiType}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
   }
   for (let attempt=0; attempt<45; attempt++) {
@@ -90,10 +92,13 @@ async function ensureTable(spec) {
     if (attempt===44) throw new Error(`Columns for ${spec.id} are still processing.`);
     await sleep(2000);
   }
+  console.log(`  Columns available in ${spec.id}; ensuring indexes`);
   let indexes = await list(`${root}/tables/${spec.id}/indexes?limit=100`, "indexes");
   for (const index of spec.indexes) if (!indexes.some(item=>item.key===index.key)) {
+    console.log(`  Creating index ${index.key}`);
     await request(`${root}/tables/${spec.id}/indexes`, "POST", { indexId:index.key, key:index.key, type:index.type, columns:index.columns });
   }
+  console.log(`  Waiting for indexes in ${spec.id}`);
   for (let attempt=0; attempt<45; attempt++) {
     indexes = await list(`${root}/tables/${spec.id}/indexes?limit=100`, "indexes");
     if (spec.indexes.every(expected=>indexes.some(actual=>actual.key===expected.key && actual.status==="available"))) break;
