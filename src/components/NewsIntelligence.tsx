@@ -20,6 +20,16 @@ const CURRENCY_REGIONS: Record<string, { name: string; flag: string }> = {
   NOK: { name: 'Norway', flag: '🇳🇴' }, MXN: { name: 'Mexico', flag: '🇲🇽' },
   ZAR: { name: 'South Africa', flag: '🇿🇦' }, TRY: { name: 'Türkiye', flag: '🇹🇷' },
 };
+function releaseComparison(event: CalendarEvent) {
+  const parse = (value: string) => { const match = value.replace(/,/g, '').match(/[-+]?\\d+(?:\\.\\d+)?/); return match ? Number(match[0]) : null; };
+  const actual = parse(event.actual), forecast = parse(event.forecast);
+  if (actual === null || forecast === null) return 'Actual-versus-forecast comparison unavailable';
+  const difference = actual - forecast;
+  if (difference === 0) return 'In line with forecast';
+  const precision = Math.min(6, Math.max(0, (event.actual.match(/\\.(\\d+)/)?.[1] || '').length));
+  const amount = Math.abs(difference).toFixed(precision);
+  return difference > 0 ? `+${amount} versus forecast (above)` : `−${amount} versus forecast (below)`;
+}
 function eventReactionWindow(event: CalendarEvent, signal?: CalendarSignal) {
   if (signal?.reactionWindowMinutes) return Math.max(10, Math.min(180, signal.reactionWindowMinutes));
   const title = event.title.toLowerCase();
@@ -306,8 +316,14 @@ export function NewsIntelligence() {
                   <div className="rounded-xl bg-rose-400/[.06] p-3"><p className="text-xs font-bold text-rose-300">If higher than expected</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{guide.higher}</p></div>
                   <div className="rounded-xl bg-emerald-400/[.06] p-3"><p className="text-xs font-bold text-emerald-300">If lower than expected</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{guide.lower}</p></div>
                 </div>
-                {signal && <div className="rounded-xl border border-accent/15 p-3"><p className="text-xs font-bold text-accent">Fundamental context · {signal.bias} · {signal.confidence}</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{signal.explanation}</p><p className="mt-2 text-xs text-amber-200">{signal.caution}</p></div>}
-                <p className="text-xs leading-relaxed text-ink-3">Indicator guide only—not a prediction or trade instruction.</p>
+                {released && event.actual && event.forecast && <div className="rounded-xl border border-sky-400/20 bg-sky-400/[.045] p-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-sky-300">Actual vs forecast · {releaseComparison(event)}</p>
+                  {signal && <><p className="mt-2 text-sm leading-relaxed text-ink-2">{signal.explanation}</p><div className="mt-3 flex flex-wrap items-center gap-2"><span className="rounded-full border border-line/15 px-2.5 py-1 text-[10px] font-black text-ink">{signal.bias === 'BUY' ? event.currency + ' strength' : signal.bias === 'SELL' ? event.currency + ' weakness' : 'No clear currency edge'}</span><span className="text-[10px] text-ink-3">{signal.confidence} confidence</span></div>
+                  {eventPairCalls(event.currency, signal.bias).map(pair => <div key={pair.symbol} className="mt-2 flex items-center justify-between rounded-lg bg-surface/[.06] px-3 py-2"><span className="text-xs font-bold text-ink">{pair.symbol}</span><span className={'text-xs font-black ' + (pair.action === 'BUY' ? 'text-emerald-300' : 'text-rose-300')}>{pair.action}</span></div>)}
+                  <p className="mt-2 text-xs text-amber-200">{signal.caution}</p>
+                  {(() => { const minutes = eventReactionWindow(event, signal); const expiry = event.ts * 1000 + minutes * 60000; return <p className="mt-2 text-[11px] font-semibold text-ink-2">{clock <= expiry ? `Initial reaction window: about ${minutes} minutes · reassess by ${new Date(expiry).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit'})} EAT` : `Initial ${minutes}-minute reaction window elapsed · news signal expired; reassess current price action`}</p>; })()}</>}
+                </div>}
+                <p className="text-xs leading-relaxed text-ink-3">News bias is not a broker entry. Confirm spread, live price reaction and technical structure before acting.</p>
               </div>}
             </article>;
           })}
@@ -352,7 +368,12 @@ export function NewsIntelligence() {
                     <div className="mt-3 space-y-3 rounded-xl border border-accent/15 bg-accent/[.035] p-4">
                       <div><p className="text-xs font-bold text-ink">What this indicator measures</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.description}</p><p className="mt-1 text-[10px] text-ink-3">Category: {guide.category} · Typical units: {guide.units}</p></div>
                       <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-lg bg-rose-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-rose-300">If higher than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.higher}</p></div><div className="rounded-lg bg-emerald-400/[.06] p-3"><p className="text-[10px] font-bold uppercase text-emerald-300">If lower than expected</p><p className="mt-1 text-xs leading-relaxed text-ink-2">{guide.lower}</p></div></div>
-                      {signal && <div className="rounded-lg border border-accent/15 p-3"><div className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-black uppercase text-accent">Fundamental context</span><span className="rounded-full border border-line/15 px-2 py-1 text-[10px] font-bold text-ink-2">{signal.bias} · {signal.confidence}</span></div><p className="mt-1 text-xs leading-relaxed text-ink-2">{signal.explanation}</p><p className="mt-1 text-[10px] text-amber-200/80">{signal.caution}</p></div>}
+                      {released && event.actual && event.forecast && <div className="rounded-lg border border-sky-400/20 bg-sky-400/[.04] p-3">
+                        <p className="text-xs font-bold uppercase tracking-wide text-sky-300">Actual vs forecast · {releaseComparison(event)}</p>
+                        {signal && <><p className="mt-2 text-xs leading-relaxed text-ink-2">{signal.explanation}</p><div className="mt-2 flex flex-wrap gap-2"><span className="rounded-full border border-line/15 px-2 py-1 text-[10px] font-black text-ink">{signal.bias === 'BUY' ? event.currency + ' strength' : signal.bias === 'SELL' ? event.currency + ' weakness' : 'WAIT'}</span><span className="text-[10px] text-ink-3">{signal.confidence} confidence</span></div>
+                        <div className="mt-2 grid gap-1 sm:grid-cols-2">{eventPairCalls(event.currency, signal.bias).map(pair => <div key={pair.symbol} className="flex items-center justify-between rounded-md bg-surface/[.06] px-3 py-2"><span className="text-xs font-bold text-ink">{pair.symbol}</span><span className={'text-xs font-black ' + (pair.action === 'BUY' ? 'text-emerald-300' : 'text-rose-300')}>{pair.action}</span></div>)}</div><p className="mt-2 text-[10px] text-amber-200/80">{signal.caution}</p>
+                        {(() => { const minutes = eventReactionWindow(event, signal); const expiry = event.ts * 1000 + minutes * 60000; return <p className="mt-2 text-[10px] font-semibold text-ink-2">{clock <= expiry ? `Initial reaction window: about ${minutes} minutes · reassess by ${new Date(expiry).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit'})} EAT` : `Initial ${minutes}-minute window elapsed · signal expired; reassess current price action`}</p>; })()}</>}
+                      </div>}
                       <p className="text-[10px] leading-relaxed text-ink-3">This is an indicator guide, not a prediction. The actual market response can differ from the typical relationship shown.</p>
                     </div>
                     {event.status === 'moved' && <p className="mt-2 text-[10px] text-amber-300">Release time changed{event.moved_from ? ' from ' + calendarTime(event.moved_from) : ''}.</p>}
