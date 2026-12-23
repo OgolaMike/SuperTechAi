@@ -35,7 +35,7 @@ function DeferredSignalChartSnapshot(props: DeferredSignalChartSnapshotProps) {
     <div ref={containerRef} className="min-w-0">
       {shouldRender ? (
         <Suspense fallback={<div className="flex aspect-[1440/620] min-h-[310px] items-center justify-center rounded-xl border border-line/10 bg-surface/[0.03] text-xs text-ink-3">Loading chart…</div>}>
-          <DeferredSignalChartSnapshot {...props} />
+          <SignalChartSnapshot {...props} />
         </Suspense>
       ) : (
         <div className="flex aspect-[1440/620] min-h-[310px] items-center justify-center rounded-xl border border-line/10 bg-surface/[0.03] px-4 text-center text-xs text-ink-3">
