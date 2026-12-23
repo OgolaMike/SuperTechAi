@@ -28,7 +28,7 @@ function makeCandles(granularity: number, count: number, start: number): Candle[
 }
 
 const h1Candles = makeCandles(3600, Math.max(24, Math.floor((now - weekStart) / 3600) + 1), weekStart);
-const h4Candles = makeCandles(14400, Math.max(6, Math.floor((now - weekStart) / 14400) + 1), weekStart);
+const h4Candles = makeCandles(14400, 40, now - 39 * 14400);
 const d1Candles = makeCandles(86400, Math.max(2, Math.floor((now - weekStart) / 86400) + 1), weekStart);
 
 function stateFor(label: string, candles: Candle[]) {
