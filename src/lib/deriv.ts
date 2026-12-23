@@ -349,8 +349,14 @@ export class DerivClient {
     let cursor = endEpoch;
     let pages = 0;
     const maxPages = 100;
+    const olderThanRetentionWindow = startEpoch < Math.floor(Date.now() / 1000) - 60 * 86400
+      || endEpoch < Math.floor(Date.now() / 1000) - 60 * 86400;
 
     while (cursor > startEpoch && pages < maxPages) {
+      if (pages > 0 && olderThanRetentionWindow) {
+        // Historical requests older than 60 days use Deriv's tighter history bucket.
+        await new Promise((resolve) => setTimeout(resolve, 2100));
+      }
       const data = await this.send({
         ticks_history: symbol,
         start: startEpoch,
