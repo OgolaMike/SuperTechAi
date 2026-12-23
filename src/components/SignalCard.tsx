@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, statusTone } from '@/components/SignalParts';
@@ -27,7 +27,16 @@ type Props = {
 export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true, higherTimeframeCandle, higherTimeframeLabel, availableTimeframes = [], onSelectTimeframe }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
   const [chartOnly, setChartOnly] = useState(false);
+  const chartModalRef = useRef<HTMLDivElement>(null);
   const [clockMinute, setClockMinute] = useState(() => Math.floor(Date.now() / 60000));
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) setChartOnly(false);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       const currentMinute = Math.floor(Date.now() / 60000);
@@ -179,7 +188,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
         <span>Last update: {new Date(clockMinute * 60000).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span>
       </div>
       {showChart && chartOpen && createPortal((
-        <div className={`fixed inset-0 z-[100] overflow-y-auto bg-[#050914]/[0.98] p-2 backdrop-blur-md sm:p-4 ${chartOnly ? 'flex flex-col' : ''}`} onClick={(event) => event.stopPropagation()}>
+        <div ref={chartModalRef} className={`fixed inset-0 z-[100] overflow-y-auto bg-[#050914]/[0.98] p-2 backdrop-blur-md sm:p-4 ${chartOnly ? 'flex flex-col' : ''}`} onClick={(event) => event.stopPropagation()}>
           <div className={`mx-auto flex w-full flex-col gap-3 ${chartOnly ? 'min-h-0 flex-1 max-w-none' : 'min-h-full max-w-7xl'}`}>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0c1423] p-3 text-white shadow-2xl">
               <div className="min-w-0">
@@ -188,7 +197,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
                 <p className={`mt-1 text-sm font-bold ${isBuy ? 'text-blue-300' : 'text-rose-300'}`}>{signal ? (signal.direction === 'BUY' ? 'BUY — UP' : 'SELL — DOWN') : 'No confirmed signal on this timeframe'} · {tf.label}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setChartOnly((value) => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-sky-300/30 bg-sky-400/10 px-3 py-2 text-xs font-bold text-sky-100 hover:bg-sky-400/20" aria-pressed={chartOnly} aria-label={chartOnly ? 'Show chart details' : 'Show chart only'}>{chartOnly ? 'Show details' : 'Chart only'}</button>
+                <button type="button" onClick={() => { if (!chartOnly) { setChartOnly(true); const node = chartModalRef.current; if (node?.requestFullscreen) void node.requestFullscreen().catch(() => undefined); } else { setChartOnly(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); } }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-sky-300/30 bg-sky-400/10 px-3 py-2 text-xs font-bold text-sky-100 hover:bg-sky-400/20" aria-pressed={chartOnly} aria-label={chartOnly ? 'Show chart details' : 'Show chart only'}>{chartOnly ? 'Show details' : 'Chart only'}</button>
                 <button type="button" onClick={() => { setChartOpen(false); setChartOnly(false); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10" aria-label="Close live signal chart"><X className="h-4 w-4" /> Close</button>
               </div>
             </div>
