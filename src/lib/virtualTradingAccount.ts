@@ -188,7 +188,7 @@ export function getAccountSnapshot(
     const quote = account.lastQuotes[position.symbol];
     if (!spec || !quote) continue;
     validateSpec(spec, account);
-    floatingProfit += floatingFor(position, quote, spec) - position.commission + position.swap;
+    floatingProfit += floatingFor(position, quote, spec);
     usedMargin += requiredMargin(position, spec, account.settings.leverage);
   }
   floatingProfit = roundMoney(floatingProfit);
@@ -283,7 +283,7 @@ export function closeMarketPosition(args: {
     commission: roundMoney(position.commission + exitCommission), netProfit,
     closeReason: args.reason ?? 'MANUAL',
   };
-  const balanceDelta = roundMoney(grossProfit - exitCommission + position.swap);
+  // Entry commission and accrued swap were already posted to balance when incurred.\n  const balanceDelta = roundMoney(grossProfit - exitCommission);
   const next: VirtualAccountState = {
     ...account,
     balance: roundMoney(account.balance + balanceDelta),
