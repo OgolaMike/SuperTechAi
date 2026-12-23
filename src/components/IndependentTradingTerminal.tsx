@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import { RotateCw } from 'lucide-react';
 import { formatLocalDateTime } from '@/lib/localTime';
 import { AppwriteMembershipAdmin } from '@/components/AppwriteMembershipAdmin';
 import { MembershipPaymentPanel } from '@/components/MembershipPaymentPanel';
@@ -69,6 +70,34 @@ export function IndependentTradingTerminal({email,userId,isAdmin=false}:Props){
 function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  const [view,setView]=useState<View>('dashboard');
  const [dashboardTimeframe,setDashboardTimeframe]=useState('H4');
+ const [landscapeMode,setLandscapeMode]=useState(false);
+ const [orientationHint,setOrientationHint]=useState('');
+ useEffect(()=>{
+  const media=window.matchMedia('(orientation: landscape)');
+  const sync=()=>setLandscapeMode(Boolean(document.fullscreenElement)||media.matches);
+  media.addEventListener?.('change',sync);
+  window.addEventListener('orientationchange',sync);
+  document.addEventListener('fullscreenchange',sync);
+  sync();
+  return()=>{media.removeEventListener?.('change',sync);window.removeEventListener('orientationchange',sync);document.removeEventListener('fullscreenchange',sync)};
+ },[]);
+ const toggleLandscapeMode=async()=>{
+  const orientation=window.screen.orientation as ScreenOrientation & {lock?:(value:'landscape')=>Promise<void>;unlock?:()=>void};
+  if(landscapeMode){
+   orientation.unlock?.();
+   if(document.fullscreenElement){try{await document.exitFullscreen()}catch{/* Fullscreen may already have been dismissed by the browser. */}}
+   setOrientationHint('');
+   return;
+  }
+  try{
+   const workspace=document.querySelector<HTMLElement>('.supertech-workspace');
+   if(!document.fullscreenElement&&workspace?.requestFullscreen)await workspace.requestFullscreen();
+   if(orientation.lock)await orientation.lock('landscape');
+   else setOrientationHint('For landscape, enable Auto-rotate in Quick Settings and turn your phone sideways.');
+  }catch{
+   setOrientationHint('Automatic rotation is restricted by this browser. Enable Auto-rotate in Quick Settings and turn your phone sideways.');
+  }
+ };
  useEffect(()=>{const handleServiceNavigation=(event:Event)=>setView((event as CustomEvent<View>).detail);window.addEventListener('supertech:navigate',handleServiceNavigation);return()=>window.removeEventListener('supertech:navigate',handleServiceNavigation)},[]);
  const [selectedSymbols,setSelectedSymbols]=useState<string[]>(readSelected);
  const [soundsEnabled,setSoundsEnabled]=useState(()=>localStorage.getItem(SOUND_KEY)==='true');
@@ -115,6 +144,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       </div>
       <div className="flex items-center gap-2 sm:gap-3">
        <span className="hidden max-w-52 truncate rounded-full border border-line/10 bg-canvas/45 px-3 py-2 text-[11px] text-ink-3 md:block">{email}</span>
+       <button type="button" onClick={()=>void toggleLandscapeMode()} aria-pressed={landscapeMode} aria-label={landscapeMode?'Exit landscape mode':'Switch to landscape mode'} title={landscapeMode?'Exit landscape mode':'Switch to landscape mode'} className="landscape-mode-control inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-accent/25 bg-accent/[.07] px-2.5 text-[11px] font-bold text-accent hover:border-accent/50 hover:bg-accent/[.13]"><RotateCw className="h-4 w-4"/><span>{landscapeMode?'Exit':'Landscape'}</span></button>
        <MemberAvatarButton email={email} onOpen={()=>setView('referrals')}/>
        <ThemeToggle theme={theme} onToggle={toggleTheme}/>
        <button onClick={()=>window.dispatchEvent(new Event('supertech-independent-signout'))} className="rounded-xl border border-line/15 bg-canvas/35 px-3 py-2 text-xs font-semibold text-ink-2 hover:border-accent/35 hover:bg-surface/10">Sign out</button>
@@ -128,6 +158,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
       <IndependentAssetSelector assets={assets} selected={selectedSymbols} onChange={updateSelected} soundsEnabled={soundsEnabled} onToggleSounds={toggleSounds}/>
      </div>
     </header>
+    {orientationHint&&<p role="status" className="mt-2 rounded-xl border border-accent/20 bg-accent/[.06] px-3 py-2 text-xs text-ink-2">{orientationHint}</p>}
     <div className="mt-6"><StatusBar status={status.status} detail={status.detail} lastTick={lastTick} monitoredCount={selectedSymbols.length} saveError={sync.error}/></div>
     <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]"/>}>
      <div key={view} className="view-transition">
