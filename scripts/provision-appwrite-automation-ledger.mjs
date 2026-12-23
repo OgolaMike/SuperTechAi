@@ -88,14 +88,31 @@ async function ensureTable(spec) {
       await request(`${root}/tables/${spec.id}/columns/${apiType}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
     } catch (error) {
       if (error.status !== 409) throw error;
-      // Another deployment or an earlier in-flight request may have created
-      // the column after the initial list. Re-read and validate before proceeding.
-      columns = await list(`${root}/tables/${spec.id}/columns?limit=100`, "columns");
-      const raced = columns.find(item => item.key === key);
+      // Appwrite can report a duplicate before the collection list reflects it.
+      // Read the exact column resource, retrying briefly for schema consistency.
       const normalizeType = (value) => value === "double" || value === "float" ? "float" : value;
-      if (!raced || normalizeType(raced.type) !== normalizeType(type)) {
-        throw new Error(`Column create conflict for ${spec.id}.${key}; existing column is missing or has incompatible type.`);
+      let raced = null;
+      let lookupError = null;
+      for (let attempt = 0; attempt < 10 && !raced; attempt++) {
+        try {
+          raced = await request(`${root}/tables/${spec.id}/columns/${key}`);
+        } catch (readError) {
+          lookupError = readError;
+          if (readError.status !== 404) throw readError;
+          columns = await list(`${root}/tables/${spec.id}/columns?limit=100`, "columns");
+          raced = columns.find(item => item.key === key || item.$id === key) || null;
+          if (!raced && attempt < 9) await sleep(500);
+        }
       }
+      if (!raced) {
+        throw new Error(`Column create conflict for ${spec.id}.${key}; Appwrite reports the key exists, but direct lookup and list lookup could not resolve it. Last lookup: ${lookupError?.message || "not found"}.`);
+      }
+      const existingType = normalizeType(raced.type);
+      const expectedType = normalizeType(type);
+      if (existingType !== expectedType) {
+        throw new Error(`Column create conflict for ${spec.id}.${key}; existing type is ${raced.type || "unknown"}, expected ${type}. No schema change was made.`);
+      }
+      console.log(`  Verified pre-existing column ${key} (${raced.type}) after duplicate response.`);
     }
   }
   for (let attempt=0; attempt<120; attempt++) {
