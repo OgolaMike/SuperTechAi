@@ -78,7 +78,9 @@ jobs:
       - name: Build production frontend
         run: npm run build
       - name: Install Playwright Chromium for chart and orientation checks
-        run: npx playwright install --with-deps chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
       - name: Verify chart SAR shading, context candles and mobile rotation
         run: node scripts/playwright-feature-verification.mjs
 
