@@ -91,7 +91,10 @@ async function loadSevenDayHistory():Promise<CryptoMover[]>{
  const grouped=new Map<string,CryptoMover[]>();
  for(const row of rows){const group=grouped.get(row.tradeDate)??[];group.push(row);grouped.set(row.tradeDate,group)}
  const dates=[...grouped.keys()].sort().slice(-7);
- if(dates.length<7)throw new Error(`Only ${dates.length} complete daily snapshots were returned; seven are required.`);
+ // Keep rankings useful during partial provider outages. Require at least two
+ // completed daily snapshots so the comparison is real, and expose coverage
+ // in the Crypto page rather than rejecting all available history.
+ if(dates.length<2)throw new Error(`Only ${dates.length} complete daily snapshot(s) were returned; at least two are required for a comparison.`);
  return dates.flatMap(date=>{
   const day=grouped.get(date)??[];
   day.sort((a,b)=>b.quoteVolume-a.quoteVolume);

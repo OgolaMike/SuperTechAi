@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CandlestickChart, Loader2, Search, Sparkles, TrendingDown, TrendingUp, RefreshCw } from 'lucide-react';
 import { fetchCryptoMovers, fetchCurrentDayCryptoMovers, formatChange, formatCompactUsd, formatUsd, type CryptoMover } from '@/lib/cryptoMovers';
-import { isStale, TIMEFRAMES, type Asset, type TfState } from '@/lib/sma';
+import { BinanceStream, fetchBinanceCandles } from '@/lib/binance';
+import { computeTfState, isStale, mergeCandle, TIMEFRAMES, type Asset, type TfState } from '@/lib/sma';
 
 type Props = {
   assets: Asset[];
@@ -18,6 +19,9 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
   const cryptoAssets = useMemo(() => assets.filter((asset) => asset.exchange === 'BINANCE'), [assets]);
   const [symbol, setSymbol] = useState('');
   const [timeframe, setTimeframe] = useState('H4');
+  const [fallbackCandles, setFallbackCandles] = useState<import('@/lib/deriv').Candle[]>([]);
+  const [fallbackLoading, setFallbackLoading] = useState(false);
+  const [fallbackError, setFallbackError] = useState<string | null>(null);
 
   const [query, setQuery] = useState('');
   const [dailyMovers, setDailyMovers] = useState<CryptoMover[]>([]);
@@ -74,7 +78,10 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
   const asset = cryptoAssets.find((item) => item.symbol === symbol);
   const activeInSharedFeed = !!asset && selectedSymbols[0] === asset.symbol;
   const timeframeConfig = ANALYSIS_TIMEFRAMES.find((item) => item.label === timeframe) ?? ANALYSIS_TIMEFRAMES.find((item) => item.label === 'H4')!;
-  const state = activeInSharedFeed ? states[symbol]?.[timeframeConfig.granularity] : undefined;
+  const sharedState = activeInSharedFeed ? states[symbol]?.[timeframeConfig.granularity] : undefined;
+  const state = sharedState?.candles.length ? sharedState : fallbackCandles.length
+    ? computeTfState(timeframeConfig, fallbackCandles, Math.floor(Date.now() / 1000))
+    : sharedState;
   const price = activeInSharedFeed ? prices[symbol] ?? state?.lastClose ?? null : null;
   const fresh = !!state && !isStale(state, Math.floor(Date.now() / 1000)) && state.lastClose != null && state.currentSma != null;
   const signal = fresh ? state?.latestSignal : null;
@@ -94,6 +101,38 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
     const term = query.trim().toLowerCase();
     return cryptoAssets.filter((item) => !term || `${item.name} ${item.symbol} ${item.fullName}`.toLowerCase().includes(term));
   }, [cryptoAssets, query]);
+
+  // If the shared dashboard feed has not hydrated this selected crypto yet,
+  // load its history directly through the same market-data adapter and calculate
+  // with the exact same computeTfState engine. Stop the fallback as soon as the
+  // shared state has confirmed candles, so the page never maintains a second
+  // signal implementation.
+  useEffect(() => {
+    if (!asset || !activeInSharedFeed || (sharedState?.candles.length ?? 0) > 0) {
+      setFallbackCandles([]);
+      setFallbackLoading(false);
+      setFallbackError(null);
+      return;
+    }
+    let cancelled = false;
+    const stream = new BinanceStream();
+    setFallbackCandles([]);
+    setFallbackLoading(true);
+    setFallbackError(null);
+    void fetchBinanceCandles(asset.symbol, timeframeConfig, 500)
+      .then((rows) => {
+        if (cancelled) return;
+        setFallbackCandles(rows);
+        stream.start([asset.symbol], [timeframeConfig], (_granularity, candle) => {
+          if (!cancelled) setFallbackCandles((previous) => mergeCandle(previous, candle));
+        });
+      })
+      .catch((error: Error) => {
+        if (!cancelled) setFallbackError(error.message || 'Historical crypto candles are temporarily unavailable.');
+      })
+      .finally(() => { if (!cancelled) setFallbackLoading(false); });
+    return () => { cancelled = true; stream.stop(); };
+  }, [asset?.symbol, activeInSharedFeed, sharedState?.candles.length, timeframeConfig]);
 
   const chooseAsset = (nextSymbol: string) => {
     setSymbol(nextSymbol);
@@ -151,13 +190,16 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
         </section>
       )}
 
-      {asset && activeInSharedFeed && !state && (
+      {asset && activeInSharedFeed && !state?.candles.length && (fallbackLoading || !fallbackError) && (
         <section role="status" className="rounded-2xl border border-line/15 bg-surface/[.04] p-5 text-sm text-ink-2">
-          <Loader2 className="mr-2 inline h-4 w-4 animate-spin text-accent" /> Loading {asset.name} {timeframe} candles from the shared market feed…
+          <Loader2 className="mr-2 inline h-4 w-4 animate-spin text-accent" /> Loading {asset.name} {timeframe} history for the shared analysis engine…
         </section>
       )}
+      {asset && activeInSharedFeed && fallbackError && !state?.candles.length && (
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/[.06] p-5 text-sm text-amber-200">{fallbackError}</section>
+      )}
 
-      {asset && activeInSharedFeed && state && (
+      {asset && activeInSharedFeed && state && state.candles.length > 0 && (
         <>
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="SMA 20" value={fmt(state.currentSma)} note="Shared dashboard calculation" />
