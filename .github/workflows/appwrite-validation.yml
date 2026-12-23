@@ -64,6 +64,7 @@ jobs:
           node --check scripts/check-independent-worker.mjs
           node --check scripts/verify-appwrite-pages-alias.mjs
           node --check scripts/playwright-appwrite-smoke.mjs
+          node --check scripts/playwright-feature-verification.mjs
           npx --yes wrangler deploy --dry-run --config workers/independent-api/wrangler.toml
       - name: Set up Deno for Appwrite Worker contract tests
         uses: denoland/setup-deno@v2
