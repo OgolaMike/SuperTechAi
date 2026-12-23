@@ -119,7 +119,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       client.start();
       await waitForConnection(client);
       const returnedCandles = await client.loadHistoricalCandles(symbol, granularity, start, end);
-      // Enforce the 90-day boundary locally as well as in the provider request.
+      // Enforce the rolling 12-month boundary locally as well as in the provider request.
       const candles = returnedCandles.filter((candle) => candle.epoch >= start && candle.epoch <= end);
       if (requestId !== loadRequestRef.current) return;
       if (candles.length < 20) {
