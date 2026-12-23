@@ -110,21 +110,21 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
             </div>
           )}
 
-          <div data-testid="psar-follow-trend-analysis" className={`rounded-xl border p-3 ${psarTrend === 'UP' ? 'border-blue-400/30 bg-blue-400/[.06] text-blue-200' : psarTrend === 'DOWN' ? 'border-red-400/30 bg-red-400/[.06] text-red-200' : 'border-line/15 bg-surface/[0.025] text-ink-2'}`}>
+          <div data-testid="psar-follow-trend-analysis" className={`rounded-xl border-2 p-3 shadow-lg ${psarTrend === 'UP' ? 'border-blue-300 bg-blue-700 text-white shadow-blue-500/30' : psarTrend === 'DOWN' ? 'border-red-300 bg-red-700 text-white shadow-red-500/30' : 'border-slate-400 bg-slate-700 text-white'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                {psarTrend === 'UP' ? <TrendingUp className="h-5 w-5 shrink-0" /> : psarTrend === 'DOWN' ? <TrendingDown className="h-5 w-5 shrink-0" /> : <Minus className="h-5 w-5 shrink-0" />}
+                {psarTrend === 'UP' ? <TrendingUp className="h-6 w-6 shrink-0 text-white" /> : psarTrend === 'DOWN' ? <TrendingDown className="h-6 w-6 shrink-0 text-white" /> : <Minus className="h-6 w-6 shrink-0 text-white" />}
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[.12em] opacity-75">Parabolic SAR · Follow the trend</p>
-                  <p className="truncate text-sm font-semibold">{psarTrend === 'UP' ? 'Bullish trend' : psarTrend === 'DOWN' ? 'Bearish trend' : 'Building trend history'}</p>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[.12em] text-white">Parabolic SAR · Follow the trend</p>
+                  <p className="truncate text-base font-extrabold text-white">{psarTrend === 'UP' ? 'Bullish trend' : psarTrend === 'DOWN' ? 'Bearish trend' : 'Building trend history'}</p>
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <span className="text-lg font-black">{psarTrend === 'UP' ? 'UPTREND' : psarTrend === 'DOWN' ? 'DOWNTREND' : '—'}</span>
-                <p className="text-[10px] font-semibold opacity-75">Step 0.009 · Max 0.20</p>
+                <span className="text-xl font-black tracking-wide text-white">{psarTrend === 'UP' ? 'UPTREND' : psarTrend === 'DOWN' ? 'DOWNTREND' : '—'}</span>
+                <p className="text-[10px] font-bold text-white">Step 0.009 · Max 0.20</p>
               </div>
             </div>
-            <div className="mt-3 border-t border-current/10 pt-2 text-[11px] leading-relaxed">
+            <div className="mt-3 border-t border-white/40 pt-2 text-xs font-semibold leading-relaxed text-white">
               {psarTrend == null
                 ? 'Waiting for enough candles to establish the Parabolic SAR trend.'
                 : `SAR is ${psarTrend === 'UP' ? 'below' : 'above'} current price, indicating a ${psarTrend === 'UP' ? 'bullish' : 'bearish'} trend.`}
@@ -132,7 +132,12 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
                 : trendAligned === false ? ' Current signal is against the SAR trend; use caution.'
                 : ''}
             </div>
-            <p className="mt-2 border-t border-current/10 pt-2 text-[9px] opacity-65">Trend context only · Uses the same Parabolic SAR settings and direction shown on the chart. It does not change signal entries or targets.</p>
+            {trendAligned != null && (
+              <div className={`mt-2 inline-flex rounded-md border px-2 py-1 text-[10px] font-black tracking-wide ${trendAligned ? 'border-white bg-white text-emerald-800' : 'border-white bg-white text-red-800'}`}>
+                {trendAligned ? 'SIGNAL ALIGNED WITH TREND' : 'COUNTER-TREND SIGNAL'}
+              </div>
+            )}
+            <p className="mt-2 border-t border-white/30 pt-2 text-[10px] font-medium text-white">Trend context only · Uses the same Parabolic SAR settings and direction shown on the chart. It does not change signal entries or targets.</p>
           </div>
 
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
