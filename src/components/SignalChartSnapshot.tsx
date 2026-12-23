@@ -840,11 +840,25 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </text>
           </g>)}
 
-          {signalIndex >= 0 && direction && <g>
-            <line x1={transitionX} x2={transitionX} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={direction === 'BUY' ? '#93c5fd' : '#fda4af'} strokeWidth="2" strokeDasharray="5 6" />
-            <rect x={Math.min(svgWidth - PAD.right - 112, transitionX + 12)} y={Math.max(PAD.top + 8, y(data[signalIndex].close) - 42)} width="96" height="27" rx="6" fill={direction === 'BUY' ? '#1d4ed8' : '#be123c'} stroke="#fff" strokeOpacity="0.65" />
-            <text x={Math.min(svgWidth - PAD.right - 64, transitionX + 60)} y={Math.max(PAD.top + 26, y(data[signalIndex].close) - 24)} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">{direction}</text>
-            <circle cx={transitionX} cy={y(data[signalIndex].close)} r="7" fill={direction === 'BUY' ? '#60a5fa' : '#fb7185'} stroke="#fff" strokeWidth="2" />
+          {direction && levels && <g data-testid="entry-direction-label" pointerEvents="none">
+            <rect
+              x={svgWidth - PAD.right + 5}
+              y={Math.max(PAD.top + 42, Math.min(HEIGHT - PAD.bottom - 22, y(levels.entry) - 11))}
+              width="104"
+              height="22"
+              rx="5"
+              fill={direction === 'BUY' ? '#1d4ed8' : '#be123c'}
+              stroke={direction === 'BUY' ? '#93c5fd' : '#fda4af'}
+              strokeWidth="1.2"
+            />
+            <text
+              x={svgWidth - PAD.right + 57}
+              y={Math.max(PAD.top + 42, Math.min(HEIGHT - PAD.bottom - 22, y(levels.entry) - 11)) + 15}
+              textAnchor="middle"
+              fill="#fff"
+              fontSize="11"
+              fontWeight="900"
+              letterSpacing=".5">{direction} · ENTRY</text>
           </g>}
 
           {latestStats && <>
