@@ -28,13 +28,14 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trophy,
+  TrendingUp,
   UserRound,
   UsersRound,
   Wallet,
   Video,
 } from 'lucide-react';
 
-export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge' | 'backtest';
+export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge' | 'backtest' | 'account-analysis';
 
 type NavItem = { id: View; label: string; icon: typeof House; adminOnly?: boolean };
 
@@ -45,6 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'trade-challenge', label: 'Challenge Centre', icon: Trophy },
   { id: 'super', label: 'Super Signals', icon: Sparkles },
   { id: 'backtest', label: 'Backtest', icon: ChartNoAxesCombined },
+  { id: 'account-analysis', label: 'Account Analysis', icon: TrendingUp },
   { id: 'records', label: 'Simple Signals', icon: ChartCandlestick },
   { id: 'crypto', label: 'Crypto', icon: Bitcoin },
   { id: 'deriv-market', label: 'Deriv', icon: Activity },
