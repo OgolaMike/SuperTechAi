@@ -6,6 +6,7 @@ import { transformChartCandles } from '@/lib/chartTransforms';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
 import { getLatestBreakRetestZones } from '@/lib/breakRetest';
+import { calculateParabolicSar } from '@/lib/parabolicSar';
 type ChartSignalLevels = Pick<SignalLevels, 'entry' | 'stopLoss' | 'tp1' | 'tp2' | 'tp3'> & Partial<Pick<SignalLevels, 'mean' | 'deviation'>>;
 
 type Props = {
@@ -112,37 +113,6 @@ function rolling(values: number[], index: number) {
   return { mean, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, upper35: mean + deviation * 3.5, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3, lower35: mean - deviation * 3.5 };
 }
 
-const PARABOLIC_SAR_STEP = 0.009;
-const PARABOLIC_SAR_MAXIMUM = 0.2;
-
-function calculateParabolicSar(source: Candle[]): Array<number | null> {
-  const result: Array<number | null> = Array(source.length).fill(null);
-  if (source.length < 3) return result;
-  let rising = source[1].close >= source[0].close;
-  let sar = rising ? Math.min(source[0].low, source[1].low) : Math.max(source[0].high, source[1].high);
-  let extreme = rising ? Math.max(source[0].high, source[1].high) : Math.min(source[0].low, source[1].low);
-  let acceleration = PARABOLIC_SAR_STEP;
-  for (let index = 2; index < source.length; index += 1) {
-    sar += acceleration * (extreme - sar);
-    if (rising) {
-      sar = Math.min(sar, source[index - 1].low, source[index - 2].low);
-      if (source[index].low < sar) {
-        rising = false; sar = extreme; extreme = source[index].low; acceleration = PARABOLIC_SAR_STEP;
-      } else if (source[index].high > extreme) {
-        extreme = source[index].high; acceleration = Math.min(PARABOLIC_SAR_MAXIMUM, acceleration + PARABOLIC_SAR_STEP);
-      }
-    } else {
-      sar = Math.max(sar, source[index - 1].high, source[index - 2].high);
-      if (source[index].high > sar) {
-        rising = true; sar = extreme; extreme = source[index].high; acceleration = PARABOLIC_SAR_STEP;
-      } else if (source[index].low < extreme) {
-        extreme = source[index].low; acceleration = Math.min(PARABOLIC_SAR_MAXIMUM, acceleration + PARABOLIC_SAR_STEP);
-      }
-    }
-    result[index] = Number.isFinite(sar) ? sar : null;
-  }
-  return result;
-}
 function timeLabel(epoch: number, granularity: number) {
   const date = new Date(epoch * 1000);
   return granularity >= 86400

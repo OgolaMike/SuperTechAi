@@ -7,13 +7,15 @@ import { chromium } from 'playwright';
 const baseUrl = 'http://127.0.0.1:4173';
 
 async function verifyRotationContract() {
-  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource] = await Promise.all([
+  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource] = await Promise.all([
     readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
     readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/SignalChartSnapshot.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/DashboardView.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/SignalCard.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lib/parabolicSar.ts', import.meta.url), 'utf8'),
   ]);
   const webManifest = JSON.parse(webManifestText);
   assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
@@ -32,6 +34,11 @@ async function verifyRotationContract() {
   assert.match(dashboardSource, /open: fixedHigherOpen \?\? latestHigher\.open/, 'Extra candle open must remain fixed as live quotes update');
   assert.match(dashboardSource, /close: liveHigherPrice \?\? latestHigher\.close/, 'Only the extra candle close follows the live quote');
   assert.match(dashboardSource, /if \(!h4ByEpoch\.has\(candle\.epoch\)\) h4ByEpoch\.set\(candle\.epoch, candle\)/, 'Derived H4 candles must not overwrite a native H4 opening price');
+  assert.match(signalCardSource, /Parabolic SAR · Follow the trend/, 'Signal cards must use Parabolic SAR as follow-the-trend analysis');
+  assert.match(signalCardSource, /calculateParabolicSar\(trendCandles\)/, 'Signal-card trend must use the shared chart SAR calculation');
+  assert.doesNotMatch(signalCardSource, /BB opportunity|gradeBollingerOpportunity|bollingerGrade/, 'BB opportunity grading must be removed from signal cards');
+  assert.match(sarHelperSource, /PARABOLIC_SAR_STEP = 0\.009/, 'Shared SAR step must retain the chart setting');
+  assert.match(sarHelperSource, /PARABOLIC_SAR_MAXIMUM = 0\.2/, 'Shared SAR maximum must retain the chart setting');
 }
 
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
