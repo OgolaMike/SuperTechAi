@@ -143,7 +143,7 @@ export async function handleAutomationLedgerRequest(
         page++;
       }
       const historyComplete = rawRows.length >= expectedTotal;
-      const records: Array<Record<string, unknown>> = rawRows.map((row) => {
+      const records = rawRows.map((row): Record<string, unknown> => {
         const safe = { ...row };
         const id = String(safe.$id || '');
         for (const key of ['$id', '$createdAt', '$updatedAt', '$permissions', 'user_id']) delete safe[key];
