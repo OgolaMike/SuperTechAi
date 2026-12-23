@@ -7,12 +7,13 @@ import { chromium } from 'playwright';
 const baseUrl = 'http://127.0.0.1:4173';
 
 async function verifyRotationContract() {
-  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource] = await Promise.all([
+  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource] = await Promise.all([
     readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
     readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/SignalChartSnapshot.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/DashboardView.tsx', import.meta.url), 'utf8'),
   ]);
   const webManifest = JSON.parse(webManifestText);
   assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
@@ -27,6 +28,9 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /y\(levels\.entry\) - 11/, 'BUY/SELL label must align with the entry-price level');
   assert.doesNotMatch(chartExportSource, /y\(data\[signalIndex\]\.close\) - 42/, 'Signal direction badge must not be positioned over the signal candle');
   assert.doesNotMatch(chartExportSource, /r="7" fill=\{direction === 'BUY'/, 'No oversized marker may cover the signal candle');
+  assert.match(dashboardSource, /higherCandleOpenByBucket = useRef\(new Map<string, number>\(\)\)/, 'Extra candle opening price must be pinned per timeframe bucket');
+  assert.match(dashboardSource, /open: fixedHigherOpen \?\? latestHigher\.open/, 'Extra candle open must remain fixed as live quotes update');
+  assert.match(dashboardSource, /close: liveHigherPrice \?\? latestHigher\.close/, 'Only the extra candle close follows the live quote');
 }
 
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
