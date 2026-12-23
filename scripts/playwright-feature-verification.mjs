@@ -7,11 +7,12 @@ import { chromium } from 'playwright';
 const baseUrl = 'http://127.0.0.1:4173';
 
 async function verifyRotationContract() {
-  const [webManifestText, androidManifest, terminalSource, styles] = await Promise.all([
+  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource] = await Promise.all([
     readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
     readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/SignalChartSnapshot.tsx', import.meta.url), 'utf8'),
   ]);
   const webManifest = JSON.parse(webManifestText);
   assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
@@ -19,6 +20,9 @@ async function verifyRotationContract() {
   assert.match(terminalSource, /orientation\.lock\('landscape'\)/, 'Mobile workspace must offer a landscape orientation lock');
   assert.match(terminalSource, /landscape-mode-control/, 'Mobile workspace must expose the landscape control');
   assert.match(styles, /@media \(orientation: landscape\) and \(max-height: 600px\)/, 'Landscape workspace layout rules must be present');
+  assert.match(chartExportSource, /if \(card\.hit && index >= 1 && index <= 3\)/, 'Downloaded signal images must mark achieved TP1–TP3 cards');
+  assert.match(chartExportSource, /context\.lineWidth = 9/, 'Downloaded hit-target ticks must be large and prominent');
+  assert.match(chartExportSource, /context\.shadowBlur = 18/, 'Downloaded hit-target ticks must have a visible glow');
 }
 
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
