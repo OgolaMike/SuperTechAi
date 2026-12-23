@@ -231,7 +231,12 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 ? buildLiveAggregatedCandle(fallbackH4Source.candles, fallbackH4Source.granularity, 14400)
                 : [];
               const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
-              [...derivedH4History, ...derivedH4Live].forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
+              // A native H4 candle is the authoritative source for its own
+              // open. Finer-feed aggregates may fill missing buckets, but must
+              // never overwrite a native period open with a rolling-window open.
+              [...derivedH4History, ...derivedH4Live].forEach((candle) => {
+                if (!h4ByEpoch.has(candle.epoch)) h4ByEpoch.set(candle.epoch, candle);
+              });
               // Prefer the daily feed only when it contains data for the current
               // Monday-based UTC week. A non-empty but stale daily history must
               // not hide a finer feed that is already receiving this week's prices.
