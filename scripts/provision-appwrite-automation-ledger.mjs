@@ -77,7 +77,7 @@ async function ensureTable(spec) {
   for (const column of spec.columns) {
     const existing = columns.find(item => item.key === column.key);
     if (existing) {
-      const normalizeType = (value) => value === "float" ? "float" : value;
+      const normalizeType = (value) => value === "double" || value === "float" ? "float" : value;
       if (normalizeType(existing.type) !== normalizeType(column.type)) throw new Error(`Column type mismatch: ${spec.id}.${column.key} is ${existing.type}, expected ${column.type}.`);
       continue;
     }
