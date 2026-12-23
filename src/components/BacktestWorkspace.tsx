@@ -16,12 +16,7 @@ const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 86400, label: 'D1', role: 'Daily candles', candleCount: 5000 },
 ];
 
-function localDate(daysAgo = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() - daysAgo);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
-}
+const BACKTEST_WINDOW_SECONDS = 90 * 24 * 60 * 60;
 
 function waitForConnection(client: DerivClient): Promise<void> {
   if (client.getStatus() === 'open') return Promise.resolve();
@@ -68,8 +63,6 @@ function SignalRow({ signal, digits, onCopy }: { signal: Signal; digits: number;
 export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [symbol, setSymbol] = useState(assets[0]?.symbol ?? 'R_25');
   const [granularity, setGranularity] = useState(900);
-  const [startDate, setStartDate] = useState(localDate(30));
-  const [endDate, setEndDate] = useState(localDate());
   const [loadedCandles, setLoadedCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadMessage, setLoadMessage] = useState('');
@@ -116,17 +109,16 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     setLoadedCandles([]);
     setSimulated([]);
     try {
-      const start = Math.floor(new Date(startDate + 'T00:00:00').getTime() / 1000);
-      const end = Math.floor(new Date(endDate + 'T23:59:59').getTime() / 1000);
-      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-        throw new Error('The end date must be after the start date.');
-      }
+      const end = Math.floor(Date.now() / 1000);
+      const start = end - BACKTEST_WINDOW_SECONDS;
       const client = new DerivClient();
       clientRef.current?.stop();
       clientRef.current = client;
       client.start();
       await waitForConnection(client);
-      const candles = await client.loadHistoricalCandles(symbol, granularity, start, end);
+      const returnedCandles = await client.loadHistoricalCandles(symbol, granularity, start, end);
+      // Enforce the 90-day boundary locally as well as in the provider request.
+      const candles = returnedCandles.filter((candle) => candle.epoch >= start && candle.epoch <= end);
       if (candles.length < 20) {
         throw new Error('The provider returned fewer than 20 candles. Choose a wider date range or another timeframe.');
       }
@@ -134,7 +126,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       setCursor(19);
       const actualStart = new Date(candles[0].epoch * 1000).toLocaleString();
       const actualEnd = new Date(candles[candles.length - 1].epoch * 1000).toLocaleString();
-      setLoadMessage(`Loaded ${candles.length.toLocaleString()} candles · available data: ${actualStart} – ${actualEnd}. Replay is paused; press Play when ready.`);
+      setLoadMessage(`Loaded ${candles.length.toLocaleString()} candles within the fixed last-90-days window · available data: ${actualStart} – ${actualEnd}. Replay is paused; press Play when ready.`);
     } catch (error) {
       setLoadMessage(error instanceof Error ? error.message : 'Historical data could not be loaded.');
     } finally {
@@ -176,12 +168,12 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     <header className="rounded-2xl border border-accent/20 bg-surface/[.04] p-5">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-accent">Historical market replay</p>
       <h2 className="mt-1 text-2xl font-black text-ink">SuperTech AI Backtest</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-2">Load the selected market's historical candles first. Inspect the available data, then start the replay manually. Future candles and future signals remain hidden until the replay reaches them.</p>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-2">Every market uses the same fixed rolling window: the most recent 90 days only. Select an asset and timeframe, load its available candles, then start the replay. Older data is excluded and future candles and signals remain hidden until the replay reaches them.</p>
     </header>
 
     <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4 sm:p-5">
-      <div className="mb-4 flex items-center gap-2"><Upload className="h-4 w-4 text-accent"/><h3 className="font-bold text-ink">1. Load historical data</h3></div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Upload className="h-4 w-4 text-accent"/><h3 className="font-bold text-ink">1. Load historical data</h3></div><span className="rounded-full border border-accent/25 bg-accent/[.06] px-3 py-1 text-[11px] font-bold text-accent">Fixed window · Last 90 days</span></div>
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-xs text-ink-2">Market
           <select value={symbol} onChange={(event) => setSymbol(event.target.value)} className="min-h-11 w-full rounded-xl border border-line/15 bg-canvas px-3 text-sm text-ink">
             {assets.filter((item) => item.exchange === 'DERIV' || !item.exchange).map((item) => <option key={item.symbol} value={item.symbol}>{item.name} · {item.symbol}</option>)}
@@ -192,12 +184,9 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
             {HISTORICAL_TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-xs text-ink-2">Start date
-          <input type="date" value={startDate} max={endDate} onChange={(event) => setStartDate(event.target.value)} className="min-h-11 w-full rounded-xl border border-line/15 bg-canvas px-3 text-sm text-ink"/>
-        </label>
-        <label className="space-y-1 text-xs text-ink-2">End date
-          <input type="date" value={endDate} min={startDate} max={localDate()} onChange={(event) => setEndDate(event.target.value)} className="min-h-11 w-full rounded-xl border border-line/15 bg-canvas px-3 text-sm text-ink"/>
-        </label>
+        <div className="flex min-h-11 items-center rounded-xl border border-line/10 bg-canvas/40 px-3 text-xs text-ink-2 sm:col-span-2">
+          Historical coverage: rolling 90 days ending now · Same cutoff for every asset · Date selection is disabled.
+        </div>
       </div>
       <button type="button" disabled={loading || !symbol} onClick={() => void loadHistory()} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
         {loading ? 'Loading historical candles…' : 'Load historical data'} <ArrowRight className="h-4 w-4"/>
