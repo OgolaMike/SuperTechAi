@@ -31,6 +31,7 @@ async function verifyRotationContract() {
   assert.match(dashboardSource, /higherCandleOpenByBucket = useRef\(new Map<string, number>\(\)\)/, 'Extra candle opening price must be pinned per timeframe bucket');
   assert.match(dashboardSource, /open: fixedHigherOpen \?\? latestHigher\.open/, 'Extra candle open must remain fixed as live quotes update');
   assert.match(dashboardSource, /close: liveHigherPrice \?\? latestHigher\.close/, 'Only the extra candle close follows the live quote');
+  assert.match(dashboardSource, /if \(!h4ByEpoch\.has\(candle\.epoch\)\) h4ByEpoch\.set\(candle\.epoch, candle\)/, 'Derived H4 candles must not overwrite a native H4 opening price');
 }
 
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
