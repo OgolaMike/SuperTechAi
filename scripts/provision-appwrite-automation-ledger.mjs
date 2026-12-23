@@ -84,7 +84,19 @@ async function ensureTable(spec) {
     const {key,type,size,required} = column;
     const apiType = type === "float" ? "float" : type;
     console.log(`  Creating column ${key} (${apiType})`);
-    await request(`${root}/tables/${spec.id}/columns/${apiType}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
+    try {
+      await request(`${root}/tables/${spec.id}/columns/${apiType}`, "POST", { columnId:key, key, required, ...(size ? {size} : {}) });
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      // Another deployment or an earlier in-flight request may have created
+      // the column after the initial list. Re-read and validate before proceeding.
+      columns = await list(`${root}/tables/${spec.id}/columns?limit=100`, "columns");
+      const raced = columns.find(item => item.key === key);
+      const normalizeType = (value) => value === "double" || value === "float" ? "float" : value;
+      if (!raced || normalizeType(raced.type) !== normalizeType(type)) {
+        throw new Error(`Column create conflict for ${spec.id}.${key}; existing column is missing or has incompatible type.`);
+      }
+    }
   }
   for (let attempt=0; attempt<120; attempt++) {
     columns = await list(`${root}/tables/${spec.id}/columns?limit=100`, "columns");
