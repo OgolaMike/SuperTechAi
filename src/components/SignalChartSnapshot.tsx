@@ -290,7 +290,34 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         const cardGap = 12;
         const cardWidth = (WIDTH - 56 - cardGap * 4) / 5;
         priceCards.forEach((card, index) => {
-          drawMeta(card.hit ? `✓ ${card.label} · HIT` : card.label, card.value, 28 + index * (cardWidth + cardGap), 108, cardWidth, 82, card.hit ? '#86efac' : card.color, 25);
+          const cardX = 28 + index * (cardWidth + cardGap);
+          drawMeta(card.hit ? `${card.label} · HIT` : card.label, card.value, cardX, 108, cardWidth, 82, card.hit ? '#86efac' : card.color, 25);
+          // Put a prominent, unmistakable hit marker in the reserved right side
+          // of each achieved TP card in the exported PNG (not only on-screen UI).
+          if (card.hit && index >= 1 && index <= 3) {
+            const tickX = cardX + cardWidth - 43;
+            context.save();
+            context.strokeStyle = '#86efac';
+            context.lineWidth = 9;
+            context.lineCap = 'round';
+            context.lineJoin = 'round';
+            context.shadowColor = '#22c55e';
+            context.shadowBlur = 18;
+            context.beginPath();
+            context.moveTo(tickX - 16, 153);
+            context.lineTo(tickX - 4, 166);
+            context.lineTo(tickX + 22, 136);
+            context.stroke();
+            context.shadowBlur = 0;
+            context.strokeStyle = '#dcfce7';
+            context.lineWidth = 3;
+            context.beginPath();
+            context.moveTo(tickX - 16, 153);
+            context.lineTo(tickX - 4, 166);
+            context.lineTo(tickX + 22, 136);
+            context.stroke();
+            context.restore();
+          }
         });
 
         context.fillStyle = '#1c2d45';
