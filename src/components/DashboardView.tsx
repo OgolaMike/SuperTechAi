@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX, Trophy } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
@@ -24,6 +24,9 @@ type Props = {
 
 export function DashboardView({ selectedSymbols, assetMap, states, prices, loaded, soundsEnabled, unifiedSignals, initialTimeframe = 'H4', onNavigate }: Props) {
   const [selectedTimeframe, setSelectedTimeframe] = useState(initialTimeframe);
+  // Keep the forming higher-timeframe candle's opening price fixed for the
+  // lifetime of its bucket, even if a rolling broker feed drops older candles.
+  const higherCandleOpenByBucket = useRef(new Map<string, number>());
   useEffect(() => setSelectedTimeframe(initialTimeframe), [initialTimeframe]);
   const [showAllTimeframes, setShowAllTimeframes] = useState(false);
   const unifiedSignal = unifiedSignals.find((signal) => signal.symbol === selectedSymbols[0] && signal.timeframe === selectedTimeframe) ?? null;
@@ -228,7 +231,12 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                 ? buildLiveAggregatedCandle(fallbackH4Source.candles, fallbackH4Source.granularity, 14400)
                 : [];
               const h4ByEpoch = new Map<number, Candle>(higherSource.map((candle) => [candle.epoch, candle]));
-              [...derivedH4History, ...derivedH4Live].forEach((candle) => h4ByEpoch.set(candle.epoch, candle));
+              // A native H4 candle is the authoritative source for its own
+              // open. Finer-feed aggregates may fill missing buckets, but must
+              // never overwrite a native period open with a rolling-window open.
+              [...derivedH4History, ...derivedH4Live].forEach((candle) => {
+                if (!h4ByEpoch.has(candle.epoch)) h4ByEpoch.set(candle.epoch, candle);
+              });
               // Prefer the daily feed only when it contains data for the current
               // Monday-based UTC week. A non-empty but stale daily history must
               // not hide a finer feed that is already receiving this week's prices.
@@ -285,9 +293,28 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
               const latestHigher = currentHigherBucketEpoch == null
                 ? undefined
                 : higherHistory.find((candle) => candle.epoch === currentHigherBucketEpoch);
-              const liveHigherCandle = latestHigher && prices[symbol] != null
-                ? { ...latestHigher, close: prices[symbol], high: Math.max(latestHigher.high, prices[symbol]), low: Math.min(latestHigher.low, prices[symbol]) }
-                : latestHigher;
+              const higherBucketKey = latestHigher && higherLabel
+                ? `${symbol}:${higherLabel}:${latestHigher.epoch}`
+                : undefined;
+              if (latestHigher && higherBucketKey && !higherCandleOpenByBucket.current.has(higherBucketKey)) {
+                higherCandleOpenByBucket.current.set(higherBucketKey, latestHigher.open);
+              }
+              const fixedHigherOpen = higherBucketKey
+                ? higherCandleOpenByBucket.current.get(higherBucketKey)
+                : undefined;
+              const liveHigherPrice = prices[symbol];
+              const liveHigherCandle = latestHigher
+                ? {
+                    ...latestHigher,
+                    // The period open is an immutable reference price. Only the
+                    // live close follows the quote; high/low expand only when
+                    // price makes a new extreme during this same period.
+                    open: fixedHigherOpen ?? latestHigher.open,
+                    close: liveHigherPrice ?? latestHigher.close,
+                    high: Math.max(latestHigher.high, fixedHigherOpen ?? latestHigher.open, liveHigherPrice ?? latestHigher.close),
+                    low: Math.min(latestHigher.low, fixedHigherOpen ?? latestHigher.open, liveHigherPrice ?? latestHigher.close),
+                  }
+                : undefined;
               return <div key={`${symbol}-${selectedTimeframe}`} className="mt-4 min-w-0 animate-[timeframe-slide-in_420ms_cubic-bezier(0.2,0.8,0.2,1)]">
                 {higherLabel && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/30 bg-amber-300/[0.07] px-3 py-2" data-testid="higher-timeframe-candle-status" data-context-timeframe={higherLabel}>
                   <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-200">Extra live candle · {higherLabel}</span>
