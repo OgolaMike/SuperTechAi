@@ -25,16 +25,43 @@ function digitsFromTickSize(value?: string): number {
   return Math.min(12, Math.max(0, decimals));
 }
 
+async function fetchMarketProxyJson<T>(url: string): Promise<T> {
+  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(url)}`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    const diagnostic = await response.json().catch(() => null) as { error?: string; upstreamStatus?: number } | null;
+    throw new Error(`Market proxy HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}${diagnostic?.upstreamStatus ? ` · upstream ${diagnostic.upstreamStatus}` : ''}`);
+  }
+  return await response.json() as T;
+}
+
 export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
-  const [tickerResponse, exchangeResponse] = await Promise.all([
-    fetch(`${REST_BASE}/ticker/24hr`),
-    fetch(`${REST_BASE}/exchangeInfo`),
-  ]);
-  if (!tickerResponse.ok || !exchangeResponse.ok) throw new Error('Binance market list is temporarily unavailable');
-  const [tickers, exchangeInfo] = await Promise.all([tickerResponse.json(), exchangeResponse.json()]);
-  if (!Array.isArray(tickers) || !Array.isArray(exchangeInfo?.symbols)) throw new Error('Binance returned an invalid market list');
+  let tickers: BinanceTicker[] | null = null;
+  let symbols: BinanceExchangeSymbol[] | null = null;
+  const failures: string[] = [];
+  for (const host of REST_HOSTS) {
+    try {
+      const [tickerData, exchangeInfo] = await Promise.all([
+        fetchMarketProxyJson<BinanceTicker[]>(`${host}/api/v3/ticker/24hr`),
+        fetchMarketProxyJson<{ symbols: BinanceExchangeSymbol[] }>(`${host}/api/v3/exchangeInfo`),
+      ]);
+      if (!Array.isArray(tickerData) || !Array.isArray(exchangeInfo?.symbols)) {
+        throw new Error('Binance returned an invalid market catalogue');
+      }
+      tickers = tickerData;
+      symbols = exchangeInfo.symbols;
+      break;
+    } catch (error) {
+      failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
+    }
+  }
+  if (!tickers || !symbols) {
+    throw new Error(`Binance market catalogue unavailable through the Cloudflare proxy. ${failures.join(' | ')}`);
+  }
   const tradable = new Map<string, BinanceExchangeSymbol>();
-  for (const item of exchangeInfo.symbols as BinanceExchangeSymbol[]) {
+  for (const item of symbols) {
     if (item.status === 'TRADING' && item.quoteAsset === 'USDT' && item.isSpotTradingAllowed !== false &&
         item.baseAsset.length >= 2 && !EXCLUDED_BASES.has(item.baseAsset) && !LEVERAGED_SUFFIX.test(item.baseAsset)) {
       tradable.set(item.symbol, item);
@@ -163,73 +190,151 @@ export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Pr
   });
 }
 
+function chunkStreams(streams: string[], maxPerConnection = 900): string[][] {
+  const chunks: string[][] = [];
+  for (let index = 0; index < streams.length; index += maxPerConnection) {
+    chunks.push(streams.slice(index, index + maxPerConnection));
+  }
+  return chunks;
+}
+
 export class BinanceTradeStream {
-  private socket: WebSocket | null = null;
+  private sockets: WebSocket[] = [];
+  private reconnectTimers: Array<ReturnType<typeof setTimeout> | null> = [];
+  private reconnectAttempts: number[] = [];
+  private stopped = true;
 
   start(symbols: string[], onTrade: (symbol: string, epoch: number, price: number) => void): void {
     this.stop();
     if (symbols.length === 0) return;
+    this.stopped = false;
     const streams = symbols.map((symbol) => `${symbol.toLowerCase()}@aggTrade`);
-    this.socket = new WebSocket(STREAM_BASE + streams.join('/'));
-    this.socket.onmessage = (event) => {
-      try {
-        const message = JSON.parse(String(event.data));
-        const trade = message?.data;
-        if (trade?.e !== 'aggTrade' || typeof trade.s !== 'string') return;
-        const epoch = Math.floor(Number(trade.T) / 1000);
-        const price = Number(trade.p);
-        if (Number.isFinite(epoch) && Number.isFinite(price)) onTrade(trade.s, epoch, price);
-      } catch {
-        // Ignore malformed public trade messages.
-      }
-    };
+    chunkStreams(streams).forEach((chunk, index) => this.connect(index, chunk, onTrade));
+  }
+
+  private connect(index: number, streams: string[], onTrade: (symbol: string, epoch: number, price: number) => void): void {
+    if (this.stopped) return;
+    try {
+      const socket = new WebSocket(STREAM_BASE + streams.join('/'));
+      this.sockets[index] = socket;
+      socket.onopen = () => { this.reconnectAttempts[index] = 0; };
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(String(event.data));
+          const trade = message?.data;
+          if (trade?.e !== 'aggTrade' || typeof trade.s !== 'string') return;
+          const epoch = Math.floor(Number(trade.T) / 1000);
+          const price = Number(trade.p);
+          if (Number.isFinite(epoch) && Number.isFinite(price)) onTrade(trade.s, epoch, price);
+        } catch {
+          // Ignore malformed public trade messages.
+        }
+      };
+      socket.onerror = () => socket.close();
+      socket.onclose = () => this.scheduleReconnect(index, streams, (i, items) => this.connect(i, items, onTrade));
+    } catch {
+      this.scheduleReconnect(index, streams, (i, items) => this.connect(i, items, onTrade));
+    }
+  }
+
+  private scheduleReconnect(index: number, streams: string[], reconnect: (index: number, streams: string[]) => void): void {
+    if (this.stopped || this.reconnectTimers[index]) return;
+    const attempt = this.reconnectAttempts[index] ?? 0;
+    this.reconnectAttempts[index] = attempt + 1;
+    const delay = Math.min(30_000, 1_000 * (2 ** Math.min(attempt, 5)));
+    this.reconnectTimers[index] = setTimeout(() => {
+      this.reconnectTimers[index] = null;
+      reconnect(index, streams);
+    }, delay);
   }
 
   stop(): void {
-    if (this.socket) {
-      this.socket.onmessage = null;
-      this.socket.close();
-      this.socket = null;
-    }
+    this.stopped = true;
+    this.reconnectTimers.forEach((timer) => { if (timer) clearTimeout(timer); });
+    this.reconnectTimers = [];
+    this.reconnectAttempts = [];
+    this.sockets.forEach((socket) => {
+      socket.onmessage = null;
+      socket.onopen = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      socket.close();
+    });
+    this.sockets = [];
   }
 }
 
 export class BinanceStream {
-  private socket: WebSocket | null = null;
+  private sockets: WebSocket[] = [];
+  private reconnectTimers: Array<ReturnType<typeof setTimeout> | null> = [];
+  private reconnectAttempts: number[] = [];
+  private stopped = true;
 
   start(symbols: string[], timeframes: Timeframe[], onCandle: (granularity: number, candle: Candle) => void): void {
     this.stop();
-    if (symbols.length === 0) return;
+    if (symbols.length === 0 || timeframes.length === 0) return;
+    this.stopped = false;
     const intervals = new Map(Object.entries(INTERVALS).map(([seconds, interval]) => [interval, Number(seconds)]));
-    const streams = symbols.flatMap((symbol) => timeframes.map((timeframe) => {
+    const streams = symbols.flatMap((symbol) => timeframes.flatMap((timeframe) => {
       const interval = INTERVALS[timeframe.granularity];
-      return `${symbol.toLowerCase()}@kline_${interval}`;
+      return interval ? [`${symbol.toLowerCase()}@kline_${interval}`] : [];
     }));
-    this.socket = new WebSocket(STREAM_BASE + streams.join('/'));
-    this.socket.onmessage = (event) => {
-      try {
-        const message = JSON.parse(String(event.data));
-        const data = message?.data;
-        const kline = data?.k;
-        if (!kline || typeof data.s !== 'string' || typeof kline.i !== 'string') return;
-        const granularity = intervals.get(kline.i);
-        if (!granularity) return;
-        onCandle(granularity, {
-          epoch: Math.floor(Number(kline.t) / 1000),
-          open: Number(kline.o), high: Number(kline.h), low: Number(kline.l), close: Number(kline.c),
-          symbol: data.s,
-        });
-      } catch {
-        // Ignore malformed public stream messages.
-      }
-    };
+    chunkStreams(streams).forEach((chunk, index) => this.connect(index, chunk, intervals, onCandle));
+  }
+
+  private connect(index: number, streams: string[], intervals: Map<string, number>, onCandle: (granularity: number, candle: Candle) => void): void {
+    if (this.stopped) return;
+    try {
+      const socket = new WebSocket(STREAM_BASE + streams.join('/'));
+      this.sockets[index] = socket;
+      socket.onopen = () => { this.reconnectAttempts[index] = 0; };
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(String(event.data));
+          const data = message?.data;
+          const kline = data?.k;
+          if (!kline || typeof data.s !== 'string' || typeof kline.i !== 'string') return;
+          const granularity = intervals.get(kline.i);
+          if (!granularity) return;
+          onCandle(granularity, {
+            epoch: Math.floor(Number(kline.t) / 1000),
+            open: Number(kline.o), high: Number(kline.h), low: Number(kline.l), close: Number(kline.c),
+            symbol: data.s,
+          });
+        } catch {
+          // Ignore malformed public stream messages.
+        }
+      };
+      socket.onerror = () => socket.close();
+      socket.onclose = () => this.scheduleReconnect(index, streams, intervals, onCandle);
+    } catch {
+      this.scheduleReconnect(index, streams, intervals, onCandle);
+    }
+  }
+
+  private scheduleReconnect(index: number, streams: string[], intervals: Map<string, number>, onCandle: (granularity: number, candle: Candle) => void): void {
+    if (this.stopped || this.reconnectTimers[index]) return;
+    const attempt = this.reconnectAttempts[index] ?? 0;
+    this.reconnectAttempts[index] = attempt + 1;
+    const delay = Math.min(30_000, 1_000 * (2 ** Math.min(attempt, 5)));
+    this.reconnectTimers[index] = setTimeout(() => {
+      this.reconnectTimers[index] = null;
+      this.connect(index, streams, intervals, onCandle);
+    }, delay);
   }
 
   stop(): void {
-    if (this.socket) {
-      this.socket.onmessage = null;
-      this.socket.close();
-      this.socket = null;
-    }
+    this.stopped = true;
+    this.reconnectTimers.forEach((timer) => { if (timer) clearTimeout(timer); });
+    this.reconnectTimers = [];
+    this.reconnectAttempts = [];
+    this.sockets.forEach((socket) => {
+      socket.onmessage = null;
+      socket.onopen = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      socket.close();
+    });
+    this.sockets = [];
   }
 }
