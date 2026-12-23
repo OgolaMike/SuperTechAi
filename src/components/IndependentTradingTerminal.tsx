@@ -15,6 +15,7 @@ import { ViewNav, type View } from '@/components/ViewNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Toasts } from '@/components/Toasts';
 import { DashboardView } from '@/components/DashboardView';
+import { BacktestWorkspace } from '@/components/BacktestWorkspace';
 import { TradeChallengePanel } from '@/components/TradeChallengePanel';
 import { BubbleHistory } from '@/components/BubbleHistory';
 import { AnalysisPanel } from '@/components/AnalysisPanel';
@@ -164,6 +165,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
      <div key={view} className="view-transition">
       {view==='dashboard'&&<DashboardView selectedSymbols={selectedSymbols} assetMap={assetMap} states={states} prices={prices} loaded={loaded} soundsEnabled={soundsEnabled} aiModel={aiModel} unifiedSignals={superSignals} initialTimeframe={dashboardTimeframe} onNavigate={setView}/>}
       {view==='trade-challenge'&&<TradeChallengePanel memberId={userId} />}
+      {view==='backtest'&&<BacktestWorkspace assets={assets}/>}
       {view==='analysis'&&<AnalysisPanel assets={assets} states={states} prices={prices} superSignals={superSignals} pendingOrderIdeas={pendingIdeas} loaded={loaded} nowEpoch={now} initialSymbol={selectedSymbols[0]}/>}
       {view==='news'&&<NewsIntelligence/>}
       {view==='academy'&&<IndependentAcademy/>}
