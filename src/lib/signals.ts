@@ -1,5 +1,4 @@
 import type { Candle } from './deriv';
-import { gradeBollingerOpportunity, type BollingerOpportunityGrade } from './bollingerOpportunity';
 import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, type Asset, type TfState } from './sma';
 
 export type Direction = 'BUY' | 'SELL';
@@ -39,7 +38,6 @@ export type SignalView = {
   granularity: number;
   timeframe: string;
   signal: Signal;
-  bollingerOpportunity?: BollingerOpportunityGrade | null;
 };
 
 const TP1_DEVIATIONS = 1.5;
@@ -136,9 +134,6 @@ export function flattenSignals(
           granularity: state.granularity,
           timeframe: state.label,
           signal,
-          ...(state.latestSignal?.signalEpoch === signal.signalEpoch
-            ? { bollingerOpportunity: gradeBollingerOpportunity(state.candles, signal.signalEpoch, state.granularity, signal.levels) }
-            : {}),
         });
       }
     }
