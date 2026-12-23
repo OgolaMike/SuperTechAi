@@ -112,6 +112,37 @@ function rolling(values: number[], index: number) {
   return { mean, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, upper35: mean + deviation * 3.5, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3, lower35: mean - deviation * 3.5 };
 }
 
+const PARABOLIC_SAR_STEP = 0.009;
+const PARABOLIC_SAR_MAXIMUM = 0.2;
+
+function calculateParabolicSar(source: Candle[]): Array<number | null> {
+  const result: Array<number | null> = Array(source.length).fill(null);
+  if (source.length < 3) return result;
+  let rising = source[1].close >= source[0].close;
+  let sar = rising ? Math.min(source[0].low, source[1].low) : Math.max(source[0].high, source[1].high);
+  let extreme = rising ? Math.max(source[0].high, source[1].high) : Math.min(source[0].low, source[1].low);
+  let acceleration = PARABOLIC_SAR_STEP;
+  for (let index = 2; index < source.length; index += 1) {
+    sar += acceleration * (extreme - sar);
+    if (rising) {
+      sar = Math.min(sar, source[index - 1].low, source[index - 2].low);
+      if (source[index].low < sar) {
+        rising = false; sar = extreme; extreme = source[index].low; acceleration = PARABOLIC_SAR_STEP;
+      } else if (source[index].high > extreme) {
+        extreme = source[index].high; acceleration = Math.min(PARABOLIC_SAR_MAXIMUM, acceleration + PARABOLIC_SAR_STEP);
+      }
+    } else {
+      sar = Math.max(sar, source[index - 1].high, source[index - 2].high);
+      if (source[index].high > sar) {
+        rising = true; sar = extreme; extreme = source[index].high; acceleration = PARABOLIC_SAR_STEP;
+      } else if (source[index].low < extreme) {
+        extreme = source[index].low; acceleration = Math.min(PARABOLIC_SAR_MAXIMUM, acceleration + PARABOLIC_SAR_STEP);
+      }
+    }
+    result[index] = Number.isFinite(sar) ? sar : null;
+  }
+  return result;
+}
 function timeLabel(epoch: number, granularity: number) {
   const date = new Date(epoch * 1000);
   return granularity >= 86400
@@ -138,6 +169,7 @@ function packRightAxisLabels(labels: Array<{ key: string; y: number }>, minY: nu
 export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   const [zoom, setZoom] = useState(MIN_ZOOM);
+  const [parabolicSarVisible, setParabolicSarVisible] = useState(true);
   const verticalScaleKey = `supertechai-chart-vertical-scale-v1:${granularity}`;
   const [verticalScale, setVerticalScale] = useState(() => {
     if (typeof window === 'undefined') return 1;
@@ -333,6 +365,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     return isLatest && hasLivePrice ? livePrice : candle.close;
   });
   const stats = data.map((_, index) => rolling(visibleCloses, visibleStart - warmupStart + index));
+  const sarSource = candles.map((candle, index) => index === candles.length - 1 && hasLivePrice ? { ...candle, close: livePrice, high: Math.max(candle.high, livePrice), low: Math.min(candle.low, livePrice) } : candle);
+  const parabolicSar = calculateParabolicSar(sarSource).slice(visibleStart);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockEpoch(Math.floor(Date.now() / 1000)), 1000);
@@ -501,6 +535,16 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     .map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item[key])}` : '')
     .filter(Boolean)
     .join(' ');
+  const bb35ClipPath = [
+    ...stats.map((item, index) => item ? (index === 0 || !stats[index - 1] ? 'M ' : 'L ') + x(index) + ' ' + y(item.upper35) : '').filter(Boolean),
+    ...stats.map((item, index) => item ? [x(index), y(item.lower35)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => 'L ' + px + ' ' + py),
+    'Z',
+  ].join(' ');
+  const sarRegimeSegments = parabolicSar.slice(0, Math.max(0, data.length - 1)).map((sar, index) => {
+    const current = stats[index]; const next = stats[index + 1];
+    if (sar == null || !current || !next) return null;
+    return { key: data[index].epoch, color: sar > data[index].close ? '#ef4444' : '#2563eb', path: 'M ' + x(index) + ' ' + y(current.upper35) + ' L ' + x(index + 1) + ' ' + y(next.upper35) + ' L ' + x(index + 1) + ' ' + y(next.lower35) + ' L ' + x(index) + ' ' + y(current.lower35) + ' Z' };
+  }).filter((segment): segment is { key: number; color: string; path: string } => segment !== null);
 
   const bandPoints: Array<[number, number, number] | null> = stats.map((item, index) =>
     item ? [x(index), y(item.upper25), y(item.lower25)] : null
@@ -583,6 +627,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className="text-[9px] font-medium text-slate-400">SMA 20 · BB 2.5 / 3 / 3.5σ</span>
           <ChartStylePicker value={chartStyle} onChange={setChartStyle} />
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.5 — SOLID</span><span>3.0 – DASHED</span><span>3.5 · DOTTED</span></span>
+          <button type="button" onClick={() => setParabolicSarVisible((visible) => !visible)} aria-pressed={parabolicSarVisible} className="inline-flex h-8 items-center gap-2 rounded-lg border border-sky-300/35 bg-sky-300/10 px-2.5 text-[10px] font-bold text-sky-100"><span className="h-2 w-2 rounded-full bg-sky-400" />PSAR {parabolicSarVisible ? "ON" : "OFF"}</button>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => void exportChart(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5" />{exporting ? 'Preparing…' : 'Share image'}</button>
@@ -627,6 +672,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               <stop offset="0%" stopColor={rightRegime} stopOpacity="0.07" />
               <stop offset="100%" stopColor={rightRegime} stopOpacity="0.16" />
             </linearGradient>
+            <clipPath id={gradientId + '-bb35-clip'}><path d={bb35ClipPath} /></clipPath>
             <filter id={`${gradientId}-context-progress-glow`} x="-250%" y="-250%" width="600%" height="600%">
               <feGaussianBlur stdDeviation="2.8" result="blur" />
               <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
@@ -643,6 +689,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
+          {parabolicSarVisible && bb35ClipPath && <g data-testid="parabolic-sar-bb35-regime" clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={segment.color} fillOpacity="0.16" />)}</g>}
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
@@ -693,6 +740,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
+          {parabolicSarVisible && parabolicSar.map((sar, index) => sar == null || index >= data.length ? null : <circle key={data[index].epoch} data-testid="parabolic-sar-dot" cx={x(index)} cy={y(sar)} r="3.2" fill={sar > data[index].close ? '#ef4444' : '#2563eb'} stroke={sar > data[index].close ? '#fecaca' : '#bfdbfe'} strokeWidth="0.9" />)}
           {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && contextOpenAnchorIndex >= 0 && <g
             data-testid="higher-timeframe-open-connector"
             data-context-timeframe={resolvedHigherTimeframeLabel}
@@ -802,6 +850,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 20</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
+          <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-rose-500" /> PSAR above · red</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-blue-500" /> PSAR below · blue</span>
           {isLineStyle ? <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-sky-400" /> {chartStyle === 'area' ? 'Price area' : chartStyle === 'baseline' ? 'Baseline view' : 'Live price line'}</span> : chartStyle === 'columns' ? <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-sky-400" /> Price columns</span> : <><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish</span></>}
         </div>
         <span className="min-w-0 break-words whitespace-normal font-semibold tracking-[0.08em] text-amber-200/90" title={`${assetName} (${symbol})`}>{assetName} <span className="text-white/60">·</span> {symbol}</span>
