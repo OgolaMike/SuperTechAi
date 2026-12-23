@@ -5,6 +5,7 @@ const PersonalAIExperience = lazy(() => import('@/components/PersonalAIExperienc
 const AnalysisPanel = lazy(() => import('@/components/AnalysisPanel').then((module) => ({ default: module.AnalysisPanel })));
 const BacktestWorkspace = lazy(() => import('@/components/BacktestWorkspace').then((module) => ({ default: module.BacktestWorkspace })));
 const StrategyDissectionStudio = lazy(() => import('@/components/StrategyDissectionStudio').then((module) => ({ default: module.StrategyDissectionStudio })));
+const PersonalTradingUniverse = lazy(() => import('@/components/PersonalTradingUniverse').then((module) => ({ default: module.PersonalTradingUniverse })));
 const AccountPerformanceCoach = lazy(() => import('@/components/AccountPerformanceCoach').then((module) => ({ default: module.AccountPerformanceCoach })));
 const NewsIntelligence = lazy(() => import('@/components/NewsIntelligence').then((module) => ({ default: module.NewsIntelligence })));
 const MarketingStudio = lazy(() => import('@/components/MarketingStudio').then((module) => ({ default: module.MarketingStudio })));
@@ -229,6 +230,7 @@ function App() {
         {view === 'backtest' && <BacktestWorkspace assets={assets} />}
         {view === 'account-analysis' && <AccountPerformanceCoach />}
         {view === 'strategy-studio' && <StrategyDissectionStudio />}
+        {view === 'trading-universe' && <PersonalTradingUniverse assets={assets} selectedSymbol={selectedSymbols[0]} onMonitorAsset={monitorAsset} />}
 
         {view === 'analysis' && <AnalysisPanel assets={assets} states={states} prices={prices} superSignals={superSignals} pendingOrderIdeas={pendingOrderIdeas} loaded={loaded} nowEpoch={now} initialSymbol={selectedSymbols[0]} />}
 
