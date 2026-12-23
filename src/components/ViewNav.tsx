@@ -7,6 +7,7 @@ import {
   Orbit,
   AudioLines,
   Award,
+  Globe2,
   Bot,
   BrainCircuit,
   Cable,
@@ -39,7 +40,7 @@ import {
   Video,
 } from 'lucide-react';
 
-export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge' | 'backtest' | 'account-analysis' | 'strategy-studio' | 'trading-universe' | 'voice-workspace' | 'certification';
+export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge' | 'backtest' | 'account-analysis' | 'strategy-studio' | 'trading-universe' | 'voice-workspace' | 'certification' | 'market-globe';
 
 type NavItem = { id: View; label: string; icon: typeof House; adminOnly?: boolean };
 
@@ -64,6 +65,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'trading-universe', label: 'My Universe', icon: Orbit },
   { id: 'voice-workspace', label: 'Voice Workspace', icon: AudioLines },
   { id: 'certification', label: 'Certification', icon: Award },
+  { id: 'market-globe', label: 'Market Globe', icon: Globe2 },
   { id: 'break-retest', label: 'Break & Retest', icon: Repeat2 },
   { id: 'five-minute', label: 'Momentum', icon: Gauge },
   { id: 'orders', label: 'Orders', icon: ListOrdered },
