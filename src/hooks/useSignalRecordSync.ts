@@ -63,11 +63,6 @@ export function useSignalRecordSync(views: SignalView[], loaded: boolean): SyncS
             tp1: view.signal.levels.tp1,
             tp2: view.signal.levels.tp2,
             tp3: view.signal.levels.tp3,
-            ...(view.bollingerOpportunity ? {
-              bollingerGrade: view.bollingerOpportunity.grade,
-              bollingerScore: view.bollingerOpportunity.score,
-              bollingerBandwidthPercent: view.bollingerOpportunity.bandwidthPercent,
-            } : {}),
           })));
           if (!cancelled) batch.forEach(view => tracked.current.add(view.key));
         } catch {
