@@ -30,6 +30,7 @@ import {
   Trophy,
   UserRound,
   UsersRound,
+  Wallet,
   Video,
 } from 'lucide-react';
 
