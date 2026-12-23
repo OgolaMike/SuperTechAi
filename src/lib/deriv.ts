@@ -319,6 +319,75 @@ export class DerivClient {
     });
   }
 
+  /**
+   * Loads a bounded historical candle range for manual replay.
+   * This is deliberately separate from subscribeCandles(): it never subscribes
+   * to live updates, so replay data remains a fixed historical snapshot.
+   *
+   * Deriv may cap the number of candles returned by one request. Page backwards
+   * from the requested end until the requested start is reached or the provider
+   * has no more data. The caller must still inspect actualStart/actualEnd before
+   * presenting the range as fully available.
+   */
+  async loadHistoricalCandles(
+    symbol: string,
+    granularity: number,
+    startEpoch: number,
+    endEpoch: number,
+    pageSize = 5000,
+  ): Promise<Candle[]> {
+    if (!/^[\\w]{2,30}$/.test(symbol)) throw new Error('Invalid Deriv market symbol');
+    if (!Number.isInteger(granularity) || granularity <= 0) {
+      throw new Error('Invalid candle granularity');
+    }
+    if (!Number.isInteger(startEpoch) || !Number.isInteger(endEpoch)
+      || startEpoch < 0 || endEpoch <= startEpoch) {
+      throw new Error('Choose a valid historical start and end date');
+    }
+    const safePageSize = Math.min(5000, Math.max(100, Math.floor(pageSize)));
+    const byEpoch = new Map<number, Candle>();
+    let cursor = endEpoch;
+    let pages = 0;
+    const maxPages = 100;
+
+    while (cursor > startEpoch && pages < maxPages) {
+      const data = await this.send({
+        ticks_history: symbol,
+        start: startEpoch,
+        end: String(cursor),
+        granularity,
+        count: safePageSize,
+        style: 'candles',
+      });
+      if (!Array.isArray(data.candles)) break;
+
+      const page = data.candles
+        .filter(isRecord)
+        .map((item) => ({
+          epoch: Number(item.epoch),
+          open: Number(item.open),
+          high: Number(item.high),
+          low: Number(item.low),
+          close: Number(item.close),
+          symbol,
+        }))
+        .filter((item) => Number.isInteger(item.epoch)
+          && item.epoch >= startEpoch && item.epoch <= endEpoch
+          && [item.open, item.high, item.low, item.close].every(Number.isFinite))
+        .sort((a, b) => a.epoch - b.epoch);
+
+      if (page.length === 0) break;
+      for (const candle of page) byEpoch.set(candle.epoch, candle);
+
+      const oldestEpoch = page[0].epoch;
+      if (oldestEpoch <= startEpoch || oldestEpoch >= cursor) break;
+      cursor = oldestEpoch - 1;
+      pages += 1;
+    }
+
+    return [...byEpoch.values()].sort((a, b) => a.epoch - b.epoch);
+  }
+
   subscribeCandles(symbol: string, granularity: number, count = 200): Promise<Candle[]> {
     return this.send({
       ticks_history: symbol,
