@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-react';
 import { DerivClient, type Candle } from '@/lib/deriv';
 import { computeTfState, type Asset, type Timeframe } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
@@ -16,7 +16,7 @@ const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 86400, label: 'D1', role: 'Daily candles', candleCount: 5000 },
 ];
 
-const BACKTEST_WINDOW_SECONDS = 90 * 24 * 60 * 60;
+const BACKTEST_WINDOW_SECONDS = 365 * 24 * 60 * 60;
 
 function waitForConnection(client: DerivClient): Promise<void> {
   if (client.getStatus() === 'open') return Promise.resolve();
@@ -71,6 +71,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [speed, setSpeed] = useState(1);
   const [simulated, setSimulated] = useState<Array<{ id: string; direction: string; entry: number; stop: number; target: number; epoch: number }>>([]);
   const clientRef = useRef<DerivClient | null>(null);
+  const loadRequestRef = useRef(0);
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
   const visibleCandles = useMemo(() => loadedCandles.slice(0, cursor + 1), [loadedCandles, cursor]);
@@ -102,7 +103,8 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     clientRef.current = null;
   }, []);
 
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
     setPlaying(false);
     setLoading(true);
     setLoadMessage('');
@@ -119,20 +121,29 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       const returnedCandles = await client.loadHistoricalCandles(symbol, granularity, start, end);
       // Enforce the 90-day boundary locally as well as in the provider request.
       const candles = returnedCandles.filter((candle) => candle.epoch >= start && candle.epoch <= end);
+      if (requestId !== loadRequestRef.current) return;
       if (candles.length < 20) {
-        throw new Error('The provider returned fewer than 20 candles. Choose a wider date range or another timeframe.');
+        throw new Error('The provider returned fewer than 20 candles in the available 12-month history for this market and timeframe.');
       }
       setLoadedCandles(candles);
       setCursor(19);
-      const actualStart = new Date(candles[0].epoch * 1000).toLocaleString();
-      const actualEnd = new Date(candles[candles.length - 1].epoch * 1000).toLocaleString();
-      setLoadMessage(`Loaded ${candles.length.toLocaleString()} candles within the fixed last-90-days window · available data: ${actualStart} – ${actualEnd}. Replay is paused; press Play when ready.`);
+      const actualStartEpoch = candles[0].epoch;
+      const actualEndEpoch = candles[candles.length - 1].epoch;
+      const actualStart = new Date(actualStartEpoch * 1000).toLocaleString();
+      const actualEnd = new Date(actualEndEpoch * 1000).toLocaleString();
+      const hasFullYear = actualStartEpoch <= start + 2 * granularity;
+      setLoadMessage(`Loaded ${candles.length.toLocaleString()} candles · ${hasFullYear ? 'full rolling 12-month window' : 'shorter history available for this market/timeframe'} · ${actualStart} – ${actualEnd}. Replay is paused; press Play when ready.`);
     } catch (error) {
-      setLoadMessage(error instanceof Error ? error.message : 'Historical data could not be loaded.');
+      if (requestId === loadRequestRef.current) setLoadMessage(error instanceof Error ? error.message : 'Historical data could not be loaded.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestRef.current) setLoading(false);
     }
-  };
+  }, [symbol, granularity]);
+
+  useEffect(() => {
+    void loadHistory();
+    return () => { loadRequestRef.current += 1; };
+  }, [loadHistory]);
 
   useEffect(() => {
     if (loadedCandles.length > 0 && cursor >= loadedCandles.length - 1) setPlaying(false);
@@ -168,11 +179,11 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     <header className="rounded-2xl border border-accent/20 bg-surface/[.04] p-5">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-accent">Historical market replay</p>
       <h2 className="mt-1 text-2xl font-black text-ink">SuperTech AI Backtest</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-2">Every market uses the same fixed rolling window: the most recent 90 days only. Select an asset and timeframe, load its available candles, then start the replay. Older data is excluded and future candles and signals remain hidden until the replay reaches them.</p>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-2">Every market automatically loads up to the most recent 12 months of history when you select an asset or timeframe. No dates to configure. Older data is excluded and future candles and signals remain hidden until the replay reaches them.</p>
     </header>
 
     <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Upload className="h-4 w-4 text-accent"/><h3 className="font-bold text-ink">1. Load historical data</h3></div><span className="rounded-full border border-accent/25 bg-accent/[.06] px-3 py-1 text-[11px] font-bold text-accent">Fixed window · Last 90 days</span></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Upload className="h-4 w-4 text-accent"/><h3 className="font-bold text-ink">1. Load historical data</h3></div><span className="rounded-full border border-accent/25 bg-accent/[.06] px-3 py-1 text-[11px] font-bold text-accent">Automatic · Last 12 months</span></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-xs text-ink-2">Market
           <select value={symbol} onChange={(event) => setSymbol(event.target.value)} className="min-h-11 w-full rounded-xl border border-line/15 bg-canvas px-3 text-sm text-ink">
@@ -185,12 +196,12 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
           </select>
         </label>
         <div className="flex min-h-11 items-center rounded-xl border border-line/10 bg-canvas/40 px-3 text-xs text-ink-2 sm:col-span-2">
-          Historical coverage: rolling 90 days ending now · Same cutoff for every asset · Date selection is disabled.
+          Automatically loading the latest available 12 months · Same rolling cutoff for every asset · No manual date selection.
         </div>
       </div>
-      <button type="button" disabled={loading || !symbol} onClick={() => void loadHistory()} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
-        {loading ? 'Loading historical candles…' : 'Load historical data'} <ArrowRight className="h-4 w-4"/>
-      </button>
+      <div className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-accent/20 bg-accent/[.06] px-4 text-sm font-bold text-accent" role="status">
+        {loading ? 'Loading historical candles automatically…' : loadedCandles.length ? 'Historical data ready for replay' : 'Waiting for historical data'}
+      </div>
       {loadMessage && <p role="status" className="mt-3 rounded-xl border border-line/15 bg-canvas/45 p-3 text-xs leading-5 text-ink-2">{loadMessage}</p>}
     </section>
 
