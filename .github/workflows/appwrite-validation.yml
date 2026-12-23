@@ -77,6 +77,10 @@ jobs:
           deno test workers/independent-api/src/automation-ledger_test.ts
       - name: Build production frontend
         run: npm run build
+      - name: Install Playwright Chromium for chart and orientation checks
+        run: npx playwright install --with-deps chromium
+      - name: Verify chart SAR shading, context candles and mobile rotation
+        run: node scripts/playwright-feature-verification.mjs
 
       - name: Verify Appwrite Pages Functions routes
         run: |
