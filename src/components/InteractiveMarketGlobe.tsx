@@ -25,9 +25,18 @@ function sessionStatus(session: Session, now: Date) {
   let minutesUntil = 0;
   if (isOpen) minutesUntil = closes - minuteOfDay;
   else {
-    minutesUntil = minuteOfDay < opens ? opens - minuteOfDay : 1440 - minuteOfDay + opens;
-    if (clock.weekday === 5 && minuteOfDay >= closes) minutesUntil += 48 * 60;
-    if (clock.weekday === 6) minutesUntil += 24 * 60;
+    for (let dayOffset = 0; dayOffset <= 7; dayOffset += 1) {
+      const weekday = (clock.weekday + dayOffset) % 7;
+      if (weekday < 1 || weekday > 5) continue;
+      if (dayOffset === 0 && minuteOfDay < opens) {
+        minutesUntil = opens - minuteOfDay;
+        break;
+      }
+      if (dayOffset > 0) {
+        minutesUntil = dayOffset * 1440 + opens - minuteOfDay;
+        break;
+      }
+    }
   }
   return { ...clock, isOpen, minutesUntil };
 }
