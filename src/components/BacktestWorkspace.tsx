@@ -87,7 +87,6 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     [timeframe, visibleCandles, replayEpoch],
   );
   const signals = historicalState.signals;
-  const activeSignal = signals[signals.length - 1] ?? null;
   const currentCandle = visibleCandles[visibleCandles.length - 1] ?? null;
 
   useEffect(() => {
