@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Sparkles, Target, X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, statusTone } from '@/components/SignalParts';
 import { formatDateTime, type Asset, type TfState } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
 import type { Candle } from '@/lib/deriv';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
 import type { SignalLearningModel } from '@/lib/aiLearning';
-import { gradeBollingerOpportunity } from '@/lib/bollingerOpportunity';
+import { calculateParabolicSar } from '@/lib/parabolicSar';
 
 type Props = {
   asset: Asset;
@@ -42,12 +42,18 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
   const marketClosed = asset.exchange === 'DERIV' && isWeekend && !weekendTrading;
   const isBuy = signal?.direction === 'BUY';
   const isSell = signal?.direction === 'SELL';
-  const bollingerGrade = signal ? gradeBollingerOpportunity(tf.candles, signal.signalEpoch, tf.granularity, signal.levels) : null;
-  const bollingerTone = !bollingerGrade ? 'border-line/15 bg-surface/[0.025] text-ink-2'
-    : bollingerGrade.grade === 'A+' || bollingerGrade.grade === 'A' ? 'border-emerald-400/30 bg-emerald-400/[.06] text-emerald-300'
-    : bollingerGrade.grade === 'B' ? 'border-accent/30 bg-accent/[.06] text-accent'
-    : bollingerGrade.grade === 'C' ? 'border-amber-400/25 bg-amber-400/[.05] text-amber-200'
-    : 'border-line/15 bg-surface/[0.025] text-ink-2';
+  const trendCandles = tf.candles.map((candle, index) => index === tf.candles.length - 1 && price != null
+    ? { ...candle, close: price, high: Math.max(candle.high, price), low: Math.min(candle.low, price) }
+    : candle);
+  const trendSarValues = calculateParabolicSar(trendCandles);
+  const latestTrendCandle = trendCandles[trendCandles.length - 1];
+  const latestSar = trendSarValues[trendSarValues.length - 1];
+  const psarTrend = latestSar == null || !latestTrendCandle
+    ? null
+    : latestSar > latestTrendCandle.close ? 'DOWN' : 'UP';
+  const trendAligned = psarTrend != null && signal != null
+    ? (psarTrend === 'UP' && signal.direction === 'BUY') || (psarTrend === 'DOWN' && signal.direction === 'SELL')
+    : null;
   const gradeTone = confluenceCount === 13
     ? 'border-up/60 bg-up/15 text-up shadow-[0_0_22px_rgba(34,197,94,0.18)]'
     : confluenceCount !== undefined && confluenceCount >= 10
@@ -104,37 +110,29 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
             </div>
           )}
 
-          <div className={`rounded-xl border p-3 ${bollingerTone}`}>
+          <div data-testid="psar-follow-trend-analysis" className={`rounded-xl border p-3 ${psarTrend === 'UP' ? 'border-blue-400/30 bg-blue-400/[.06] text-blue-200' : psarTrend === 'DOWN' ? 'border-red-400/30 bg-red-400/[.06] text-red-200' : 'border-line/15 bg-surface/[0.025] text-ink-2'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0" />
+                {psarTrend === 'UP' ? <TrendingUp className="h-5 w-5 shrink-0" /> : psarTrend === 'DOWN' ? <TrendingDown className="h-5 w-5 shrink-0" /> : <Minus className="h-5 w-5 shrink-0" />}
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[.12em] opacity-75">BB opportunity</p>
-                  <p className="truncate text-sm font-semibold">{bollingerGrade?.label ?? 'Building history'}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-[.12em] opacity-75">Parabolic SAR · Follow the trend</p>
+                  <p className="truncate text-sm font-semibold">{psarTrend === 'UP' ? 'Bullish trend' : psarTrend === 'DOWN' ? 'Bearish trend' : 'Building trend history'}</p>
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <span className="text-2xl font-black tabular-nums">{bollingerGrade ? bollingerGrade.grade : '—'}</span>
-                {bollingerGrade && <p className="text-[10px] font-semibold opacity-75">{bollingerGrade.score}/100</p>}
+                <span className="text-lg font-black">{psarTrend === 'UP' ? 'UPTREND' : psarTrend === 'DOWN' ? 'DOWNTREND' : '—'}</span>
+                <p className="text-[10px] font-semibold opacity-75">Step 0.009 · Max 0.20</p>
               </div>
             </div>
-            {bollingerGrade ? (
-              <>
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-current/10 pt-2 text-[10px]">
-                  <div><p className="opacity-65">Width</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.bandwidthPercent.toFixed(2)}%</p></div>
-                  <div><p className="opacity-65">Rank</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.historicalPercentile}th pct</p></div>
-                  <div><p className="opacity-65">Expansion</p><p className="mt-0.5 font-bold tabular-nums">{bollingerGrade.expansionRatio.toFixed(2)}×</p></div>
-                </div>
-                <p className="mt-2 text-[10px] opacity-75">
-                  {bollingerGrade.historicalPercentile <= 30 ? 'Bands compressed' : bollingerGrade.historicalPercentile >= 70 ? 'Bands widening' : 'Band width near normal'}
-                  {' · '}
-                  {bollingerGrade.expansionRatio >= 1.15 ? 'Volatility rising' : bollingerGrade.expansionRatio <= 0.9 ? 'Volatility easing' : 'Volatility steady'}
-                </p>
-              </>
-            ) : (
-              <p className="mt-2 text-[10px] opacity-75">Waiting for enough confirmed candles.</p>
-            )}
-            <p className="mt-2 border-t border-current/10 pt-2 text-[9px] opacity-60">Volatility estimate only · Not a win probability or profit guarantee · BB 20 / 2.5</p>
+            <div className="mt-3 border-t border-current/10 pt-2 text-[11px] leading-relaxed">
+              {psarTrend == null
+                ? 'Waiting for enough candles to establish the Parabolic SAR trend.'
+                : `SAR is ${psarTrend === 'UP' ? 'below' : 'above'} current price, indicating a ${psarTrend === 'UP' ? 'bullish' : 'bearish'} trend.`}
+              {trendAligned === true ? ' Current signal follows the SAR trend.'
+                : trendAligned === false ? ' Current signal is against the SAR trend; use caution.'
+                : ''}
+            </div>
+            <p className="mt-2 border-t border-current/10 pt-2 text-[9px] opacity-65">Trend context only · Uses the same Parabolic SAR settings and direction shown on the chart. It does not change signal entries or targets.</p>
           </div>
 
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
