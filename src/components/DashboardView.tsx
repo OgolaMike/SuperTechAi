@@ -320,7 +320,7 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-200">Extra live candle · {higherLabel}</span>
                   <span className="text-[10px] font-semibold text-ink-3">{liveHigherCandle ? 'Current-period OHLC · updating with live price' : 'Waiting for current-period OHLC data — stale candles are not reused'}</span>
                 </div>}
-                <SignalCard asset={asset} tf={selectedState} loaded={loaded} price={prices[symbol]} unifiedOnly higherTimeframeCandle={liveHigherCandle} higherTimeframeLabel={higherLabel ?? undefined} />
+                <SignalCard asset={asset} tf={selectedState} loaded={loaded} price={prices[symbol]} unifiedOnly availableTimeframes={chartTimeframes.map((item) => ({ label: item.label, tf: assetStates[item.granularity] ?? emptyTfState(item) }))} onSelectTimeframe={setSelectedTimeframe} higherTimeframeCandle={liveHigherCandle} higherTimeframeLabel={higherLabel ?? undefined} />
               </div>;
             })()}
             {latestBreakRetest && <BreakRetestLevelStrip setup={latestBreakRetest} digits={asset.digits} />}
