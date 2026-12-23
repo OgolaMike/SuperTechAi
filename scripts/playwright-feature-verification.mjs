@@ -23,6 +23,10 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /if \(card\.hit && index >= 1 && index <= 3\)/, 'Downloaded signal images must mark achieved TP1–TP3 cards');
   assert.match(chartExportSource, /context\.lineWidth = 9/, 'Downloaded hit-target ticks must be large and prominent');
   assert.match(chartExportSource, /context\.shadowBlur = 18/, 'Downloaded hit-target ticks must have a visible glow');
+  assert.match(chartExportSource, /data-testid="entry-direction-label"/, 'BUY/SELL must be anchored to the entry-price line');
+  assert.match(chartExportSource, /y\(levels\.entry\) - 11/, 'BUY/SELL label must align with the entry-price level');
+  assert.doesNotMatch(chartExportSource, /y\(data\[signalIndex\]\.close\) - 42/, 'Signal direction badge must not be positioned over the signal candle');
+  assert.doesNotMatch(chartExportSource, /r="7" fill=\{direction === 'BUY'/, 'No oversized marker may cover the signal candle');
 }
 
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
