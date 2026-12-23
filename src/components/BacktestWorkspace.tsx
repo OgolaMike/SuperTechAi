@@ -87,12 +87,14 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
 
   useEffect(() => {
     if (!playing) return;
+    // Playback is measured in historical candles per second. Above 20x,
+    // advance several candles per visual frame instead of trying to repaint
+    // the chart hundreds of times per second.
+    const intervalMs = Math.max(50, Math.round(1000 / speed));
+    const candlesPerTick = Math.max(1, Math.round(speed * intervalMs / 1000));
     const timer = window.setInterval(() => {
-      setCursor((current) => {
-        if (current >= loadedCandles.length - 1) return current;
-        return current + 1;
-      });
-    }, Math.max(50, Math.round(1000 / speed)));
+      setCursor((current) => Math.min(loadedCandles.length - 1, current + candlesPerTick));
+    }, intervalMs);
     return () => window.clearInterval(timer);
   }, [playing, speed, loadedCandles.length]);
 
@@ -225,11 +227,12 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-ink-2">{currentCandle ? new Date(currentCandle.epoch * 1000).toLocaleString() : 'Waiting'} · Close <strong className="font-mono text-ink">{currentCandle ? formatPrice(currentCandle.close, asset?.digits ?? 4) : '—'}</strong></div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs text-ink-2">Speed
+            <label className="text-xs text-ink-2">Playback speed
               <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))} className="ml-2 min-h-9 rounded-lg border border-line/15 bg-canvas px-2 text-xs text-ink">
-                {[1, 2, 5, 10, 25, 50].map((value) => <option key={value} value={value}>{value}×</option>)}
+                {[1, 2, 5, 10, 20, 30, 50, 75, 100].map((value) => <option key={value} value={value}>{value}×</option>)}
               </select>
             </label>
+            <span className="rounded-lg border border-accent/20 bg-accent/[.06] px-2 py-2 text-[10px] font-bold text-accent">{speed} candles/sec</span>
             <button type="button" onClick={() => setCursor((value) => Math.max(19, value - 1))} disabled={playing || cursor <= 19} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
             <button type="button" onClick={() => setCursor((value) => Math.min(loadedCandles.length - 1, value + 1))} disabled={playing || cursor >= loadedCandles.length - 1} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40"><StepForward className="h-3.5 w-3.5"/> Step</button>
             <button type="button" onClick={() => setPlaying((value) => !value)} disabled={cursor >= loadedCandles.length - 1 && !playing} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-accent px-4 text-xs font-black text-slate-950 disabled:opacity-40">{playing ? <Pause className="h-3.5 w-3.5"/> : <Play className="h-3.5 w-3.5"/>}{playing ? 'Pause' : 'Play'}</button>
