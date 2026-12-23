@@ -540,7 +540,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const sarRegimeSegments = parabolicSar.slice(0, Math.max(0, data.length - 1)).map((sar, index) => {
     const current = stats[index]; const next = stats[index + 1];
     if (sar == null || !current || !next) return null;
-    return { key: data[index].epoch, color: sar > data[index].close ? '#ef4444' : '#2563eb', path: 'M ' + x(index) + ' ' + y(current.upper35) + ' L ' + x(index + 1) + ' ' + y(next.upper35) + ' L ' + x(index + 1) + ' ' + y(next.lower35) + ' L ' + x(index) + ' ' + y(current.lower35) + ' Z' };
+    return { key: data[index].epoch, color: sar > data[index].close ? '#ff1744' : '#1677ff', path: 'M ' + x(index) + ' ' + y(current.upper35) + ' L ' + x(index + 1) + ' ' + y(next.upper35) + ' L ' + x(index + 1) + ' ' + y(next.lower35) + ' L ' + x(index) + ' ' + y(current.lower35) + ' Z' };
   }).filter((segment): segment is { key: number; color: string; path: string } => segment !== null);
 
   const bandPoints: Array<[number, number, number] | null> = stats.map((item, index) =>
@@ -686,7 +686,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {parabolicSarVisible && bb35ClipPath && <g data-testid="parabolic-sar-bb35-regime" clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={segment.color} fillOpacity="0.16" />)}</g>}
+          {parabolicSarVisible && bb35ClipPath && <g data-testid="parabolic-sar-bb35-regime" clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={segment.color} fillOpacity="0.34" stroke={segment.color} strokeOpacity="0.78" strokeWidth="1.4" />)}</g>}
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}

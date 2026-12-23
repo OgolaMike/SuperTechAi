@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, statusTone } from '@/components/SignalParts';
@@ -20,11 +20,23 @@ type Props = {
   showChart?: boolean;
   higherTimeframeCandle?: Candle;
   higherTimeframeLabel?: string;
+  availableTimeframes?: Array<{ label: string; tf: TfState }>;
+  onSelectTimeframe?: (label: string) => void;
 };
 
-export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true, higherTimeframeCandle, higherTimeframeLabel }: Props) {
+export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true, higherTimeframeCandle, higherTimeframeLabel, availableTimeframes = [], onSelectTimeframe }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
+  const [chartOnly, setChartOnly] = useState(false);
+  const chartModalRef = useRef<HTMLDivElement>(null);
   const [clockMinute, setClockMinute] = useState(() => Math.floor(Date.now() / 60000));
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) setChartOnly(false);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       const currentMinute = Math.floor(Date.now() / 60000);
@@ -143,7 +155,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
           <LevelList rows={buildRows(signal)} digits={asset.digits} />
-          {showChart && <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />}
+          {showChart && <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal?.levels} targetHitEpochs={signal ? { tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch } : undefined} signalEpoch={signal?.signalEpoch} direction={signal?.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />}
 
           {signal.outcome.tp3Epoch != null && (
             <div className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
@@ -175,25 +187,31 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
         <Clock className="h-3.5 w-3.5 flex-shrink-0 text-ink-3" />
         <span>Last update: {new Date(clockMinute * 60000).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span>
       </div>
-      {showChart && chartOpen && signal && createPortal((
-        <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#050914]/95 p-3 backdrop-blur-md sm:p-6" onClick={(event) => event.stopPropagation()}>
-          <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0c1423] p-4 text-white shadow-2xl">
+      {showChart && chartOpen && createPortal((
+        <div ref={chartModalRef} className={`fixed inset-0 z-[100] overflow-y-auto bg-[#050914]/[0.98] p-2 backdrop-blur-md sm:p-4 ${chartOnly ? 'flex flex-col' : ''}`} onClick={(event) => event.stopPropagation()}>
+          <div className={`mx-auto flex w-full flex-col gap-3 ${chartOnly ? 'min-h-0 flex-1 max-w-none' : 'min-h-full max-w-7xl'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0c1423] p-3 text-white shadow-2xl">
               <div className="min-w-0">
                 <p className="break-words text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Live signal detail</p>
                 <h2 className="mt-1 break-words text-lg font-bold sm:text-2xl">{asset.fullName} <span className="text-sm font-medium text-slate-400">({asset.symbol})</span></h2>
-                <p className={`mt-1 text-sm font-bold ${isBuy ? 'text-blue-300' : 'text-rose-300'}`}>{signal.direction === 'BUY' ? 'BUY — UP' : 'SELL — DOWN'} · {tf.label}</p>
+                <p className={`mt-1 text-sm font-bold ${isBuy ? 'text-blue-300' : 'text-rose-300'}`}>{signal ? (signal.direction === 'BUY' ? 'BUY — UP' : 'SELL — DOWN') : 'No confirmed signal on this timeframe'} · {tf.label}</p>
               </div>
-              <button type="button" onClick={() => setChartOpen(false)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10" aria-label="Close live signal chart"><X className="h-4 w-4" /> Close</button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => { if (!chartOnly) { setChartOnly(true); const node = chartModalRef.current; if (node?.requestFullscreen) void node.requestFullscreen().catch(() => undefined); } else { setChartOnly(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); } }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-sky-300/30 bg-sky-400/10 px-3 py-2 text-xs font-bold text-sky-100 hover:bg-sky-400/20" aria-pressed={chartOnly} aria-label={chartOnly ? 'Show chart details' : 'Show chart only'}>{chartOnly ? 'Show details' : 'Chart only'}</button>
+                <button type="button" onClick={() => { setChartOpen(false); setChartOnly(false); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10" aria-label="Close live signal chart"><X className="h-4 w-4" /> Close</button>
+              </div>
             </div>
-            <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-detail-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {availableTimeframes.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#0c1423] p-3 text-white"><span className="mr-1 text-[10px] font-extrabold uppercase tracking-[.16em] text-slate-400">Chart timeframe</span>{availableTimeframes.map((item) => <button key={item.tf.granularity} type="button" onClick={() => onSelectTimeframe?.(item.label)} aria-pressed={item.label === tf.label} className={`rounded-lg border px-3 py-2 text-xs font-extrabold transition-colors ${item.label === tf.label ? 'border-amber-300 bg-amber-300 text-slate-950 shadow-[0_0_14px_rgba(245,190,65,.28)]' : 'border-white/15 bg-white/[.04] text-slate-200 hover:border-sky-300/50 hover:bg-sky-300/10'}`}>{item.label}</button>)}</div>}
+            <div className={chartOnly ? 'min-h-0 flex-1 rounded-2xl border border-sky-300/20 bg-[#08111f] p-1' : ''}>
+              <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-detail-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />
+            </div>
+            {!chartOnly && signal && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-white/10 bg-[#0c1423] p-3 text-white"><p className="text-[10px] font-semibold uppercase text-slate-400">Entry</p><p className="mt-1 break-all font-mono text-sm font-bold tabular-nums">{signal.levels.entry.toFixed(asset.digits)}</p></div>
               <div className="rounded-xl border border-rose-400/20 bg-[#0c1423] p-3 text-white"><p className="text-[10px] font-semibold uppercase text-rose-300">Stop loss</p><p className="mt-1 break-all font-mono text-sm font-bold tabular-nums">{signal.levels.stopLoss.toFixed(asset.digits)}</p></div>
               <div className="rounded-xl border border-emerald-400/20 bg-[#0c1423] p-3 text-white"><p className="text-[10px] font-semibold uppercase text-emerald-300">Take profit 1</p><p className="mt-1 break-all font-mono text-sm font-bold tabular-nums">{signal.levels.tp1.toFixed(asset.digits)}</p></div>
               <div className="rounded-xl border border-emerald-400/20 bg-[#0c1423] p-3 text-white"><p className="text-[10px] font-semibold uppercase text-emerald-300">Take profit 3</p><p className="mt-1 break-all font-mono text-sm font-bold tabular-nums">{signal.levels.tp3.toFixed(asset.digits)}</p></div>
-            </div>
-            <p className="pb-4 text-center text-xs leading-relaxed text-slate-400">Live market data updates as new prices and candles arrive. A signal is not a guarantee of profit.</p>
+            </div>}
+            {!chartOnly && <p className="pb-4 text-center text-xs leading-relaxed text-slate-400">Live market data updates as new prices and candles arrive. A signal is not a guarantee of profit.</p>}
           </div>
         </div>
       ), document.body)}
