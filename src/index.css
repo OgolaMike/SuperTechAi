@@ -1161,3 +1161,41 @@ nav[aria-label="Main navigation"] button:not([aria-current="page"]):hover {
 @media (prefers-reduced-motion: reduce) {
   .hud-panel::before { animation: none !important; }
 }
+
+
+/* Mobile landscape workspace: reclaim vertical space and let the live chart use
+   the wider viewport without changing its candle calculations or zoom state. */
+.landscape-mode-control { -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  .landscape-mode-control { display: none; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .supertech-workspace > .mx-auto {
+    max-width: none;
+    padding: .5rem .75rem 1rem;
+  }
+  .supertech-workspace .workspace-header {
+    padding: .65rem;
+    border-radius: 1rem;
+  }
+  .supertech-workspace .workspace-header .brand-emblem {
+    width: 2.65rem;
+    height: 2.65rem;
+  }
+  .supertech-workspace .workspace-header .brand-emblem + div > p:last-child {
+    display: none;
+  }
+  .supertech-workspace .workspace-nav-divider {
+    flex-direction: row;
+    align-items: center;
+    gap: .5rem;
+  }
+  .supertech-workspace .view-transition [data-testid="chart-viewport"] {
+    max-height: calc(100dvh - 9rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .supertech-workspace .view-transition [aria-label^="Premium"] {
+    max-width: 100%;
+  }
+}

@@ -1,9 +1,26 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const baseUrl = 'http://127.0.0.1:4173';
+
+async function verifyRotationContract() {
+  const [webManifestText, androidManifest, terminalSource, styles] = await Promise.all([
+    readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
+    readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
+  ]);
+  const webManifest = JSON.parse(webManifestText);
+  assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
+  assert.match(androidManifest, /android:screenOrientation="fullSensor"/, 'Android app must follow full sensor rotation');
+  assert.match(terminalSource, /orientation\.lock\('landscape'\)/, 'Mobile workspace must offer a landscape orientation lock');
+  assert.match(terminalSource, /landscape-mode-control/, 'Mobile workspace must expose the landscape control');
+  assert.match(styles, /@media \(orientation: landscape\) and \(max-height: 600px\)/, 'Landscape workspace layout rules must be present');
+}
+
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
   stdio: 'ignore',
   env: process.env,
@@ -56,6 +73,20 @@ async function verifyViewport(name, viewport, challengeSelector) {
     assert.equal(await status.getAttribute('data-context-timeframe'), 'W1', name + ': H4 default must show W1 context');
     assert.equal(await chart.getAttribute('data-context-timeframe'), 'W1', name + ': chart must draw W1 context candle');
 
+    const sarDots = page.getByTestId('parabolic-sar-dot');
+    await sarDots.first().waitFor({ state: 'attached' });
+    assert.ok(await sarDots.count() > 0, name + ': Parabolic SAR dots should be rendered');
+    const sarRegime = page.getByTestId('parabolic-sar-bb35-regime');
+    await sarRegime.waitFor({ state: 'attached' });
+    const regimeClip = await sarRegime.getAttribute('clip-path');
+    assert.match(regimeClip || '', /bb35-clip/, name + ': SAR regime background must be clipped to the BB 3.5 envelope');
+    const sarDotColours = await sarDots.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
+    assert.ok(sarDotColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': SAR dots must use red/blue regime colours');
+    const regimePaths = sarRegime.locator('path');
+    assert.ok(await regimePaths.count() > 0, name + ': clipped SAR background segments should be rendered');
+    const regimeColours = await regimePaths.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
+    assert.ok(regimeColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': clipped SAR background must use matching red/blue regime colours');
+
     const timeframeButtons = page.locator('[aria-label="Select Volatility 25 Index timeframe"] button');
     const contextCases = [
       ['S1', 'H4'], ['S5', 'H4'], ['S10', 'H4'], ['S15', 'H4'], ['S30', 'H4'],
@@ -80,6 +111,8 @@ async function verifyViewport(name, viewport, challengeSelector) {
       && !document.querySelector('[data-testid="higher-timeframe-context-candle"]'));
     assert.equal(await page.getByTestId('higher-timeframe-candle-status').count(), 0, name + ': 12M is the terminal timeframe and must have no extra candle');
 
+    await page.setViewportSize({ width: 844, height: 390 });
+    assert.equal(await page.evaluate(() => matchMedia('(orientation: landscape)').matches), true, name + ': landscape viewport should be recognised');
     assert.deepEqual(errors, [], name + ': browser runtime errors');
     console.log('PASS ' + name + ': 11 challenge cards; all mapped context candles are drawn, including H8 to D1, and 12M has none.');
   } finally {
@@ -88,6 +121,7 @@ async function verifyViewport(name, viewport, challengeSelector) {
 }
 
 try {
+  await verifyRotationContract();
   await waitForServer();
   browser = await chromium.launch({ headless: true });
   await verifyViewport('desktop', { width: 1440, height: 1000 }, 'desktop-challenge-centre');

@@ -64,6 +64,7 @@ jobs:
           node --check scripts/check-independent-worker.mjs
           node --check scripts/verify-appwrite-pages-alias.mjs
           node --check scripts/playwright-appwrite-smoke.mjs
+          node --check scripts/playwright-feature-verification.mjs
           npx --yes wrangler deploy --dry-run --config workers/independent-api/wrangler.toml
       - name: Set up Deno for Appwrite Worker contract tests
         uses: denoland/setup-deno@v2
@@ -76,6 +77,12 @@ jobs:
           deno test workers/independent-api/src/automation-ledger_test.ts
       - name: Build production frontend
         run: npm run build
+      - name: Install Playwright Chromium for chart and orientation checks
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Verify chart SAR shading, context candles and mobile rotation
+        run: node scripts/playwright-feature-verification.mjs
 
       - name: Verify Appwrite Pages Functions routes
         run: |
