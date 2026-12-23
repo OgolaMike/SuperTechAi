@@ -70,6 +70,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [simulated, setSimulated] = useState<Array<{ id: string; direction: string; entry: number; stop: number; target: number; epoch: number }>>([]);
   const clientRef = useRef<DerivClient | null>(null);
   const loadRequestRef = useRef(0);
+  const playbackAccumulatorRef = useRef(0);
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
   const visibleCandles = useMemo(() => loadedCandles.slice(0, cursor + 1), [loadedCandles, cursor]);
@@ -87,14 +88,16 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
 
   useEffect(() => {
     if (!playing) return;
-    // Playback is measured in historical candles per second. Above 20x,
-    // advance several candles per visual frame instead of trying to repaint
-    // the chart hundreds of times per second.
-    const intervalMs = Math.max(50, Math.round(1000 / speed));
-    const candlesPerTick = Math.max(1, Math.round(speed * intervalMs / 1000));
+    // Keep rendering at 20 frames per second while advancing the exact
+    // requested average number of historical candles per second.
+    playbackAccumulatorRef.current = 0;
     const timer = window.setInterval(() => {
-      setCursor((current) => Math.min(loadedCandles.length - 1, current + candlesPerTick));
-    }, intervalMs);
+      playbackAccumulatorRef.current += speed / 20;
+      const candlesToAdvance = Math.floor(playbackAccumulatorRef.current);
+      if (candlesToAdvance < 1) return;
+      playbackAccumulatorRef.current -= candlesToAdvance;
+      setCursor((current) => Math.min(loadedCandles.length - 1, current + candlesToAdvance));
+    }, 50);
     return () => window.clearInterval(timer);
   }, [playing, speed, loadedCandles.length]);
 
