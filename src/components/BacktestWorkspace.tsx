@@ -3,6 +3,7 @@ import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-
 import { DerivClient, type Candle } from '@/lib/deriv';
 import { computeTfState, type Asset, type Timeframe } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
+import { evaluatePracticeOrders, type PracticeOrder } from '@/lib/backtestSimulation';
 
 const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 60, label: 'M1', role: '1-minute candles', candleCount: 5000 },
@@ -49,8 +50,11 @@ function formatPrice(value: number, digits: number) {
   return value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-function SignalRow({ signal, digits, onCopy }: { signal: Signal; digits: number; onCopy: () => void }) {
+function SignalRow({ signal, digits, entryPrice, onCopy }: { signal: Signal; digits: number; entryPrice: number | null; onCopy: () => void }) {
   const buy = signal.direction === 'BUY';
+  const canCopy = entryPrice !== null && (buy
+    ? entryPrice > signal.levels.stopLoss && entryPrice < signal.levels.tp2
+    : entryPrice < signal.levels.stopLoss && entryPrice > signal.levels.tp2);
   return <article className="rounded-xl border border-line/15 bg-canvas/35 p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className={buy ? 'text-xs font-black tracking-wider text-up' : 'text-xs font-black tracking-wider text-down'}>{signal.direction} · {new Date(signal.signalEpoch * 1000).toLocaleString()}</span>
@@ -61,7 +65,7 @@ function SignalRow({ signal, digits, onCopy }: { signal: Signal; digits: number;
       <span className="text-ink-3">Stop loss</span><span className="text-right font-mono text-down">{formatPrice(signal.levels.stopLoss, digits)}</span>
       <span className="text-ink-3">TP1 / TP2 / TP3</span><span className="text-right font-mono text-up">{formatPrice(signal.levels.tp1, digits)} / {formatPrice(signal.levels.tp2, digits)} / {formatPrice(signal.levels.tp3, digits)}</span>
     </div>
-    <button type="button" onClick={onCopy} className="mt-3 min-h-9 w-full rounded-lg border border-accent/25 bg-accent/[.07] px-3 text-xs font-bold text-accent hover:bg-accent/[.13]">Copy to simulated order</button>
+    <button type="button" disabled={!canCopy} onClick={onCopy} className="mt-3 min-h-9 w-full rounded-lg border border-accent/25 bg-accent/[.07] px-3 text-xs font-bold text-accent hover:bg-accent/[.13] disabled:cursor-not-allowed disabled:opacity-40">{canCopy ? 'Copy at current replay price' : 'Signal no longer tradable at this price'}</button>
   </article>;
 }
 
@@ -76,7 +80,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [cursor, setCursor] = useState(19);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [simulated, setSimulated] = useState<Array<{ id: string; direction: string; entry: number; stop: number; target: number; epoch: number }>>([]);
+  const [simulated, setSimulated] = useState<PracticeOrder[]>([]);
   const clientRef = useRef<DerivClient | null>(null);
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
@@ -88,6 +92,11 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   );
   const signals = historicalState.signals;
   const currentCandle = visibleCandles[visibleCandles.length - 1] ?? null;
+  const practiceTrades = useMemo(() => evaluatePracticeOrders(simulated, visibleCandles), [simulated, visibleCandles]);
+  const closedTrades = practiceTrades.filter((trade) => trade.status !== 'Open');
+  const winningTrades = closedTrades.filter((trade) => (trade.rMultiple ?? 0) > 0);
+  const netR = closedTrades.reduce((total, trade) => total + (trade.rMultiple ?? 0), 0);
+  const floatingR = practiceTrades.filter((trade) => trade.status === 'Open').reduce((total, trade) => total + trade.floatingR, 0);
 
   useEffect(() => {
     setSymbol((current) => assets.some((item) => item.symbol === current) ? current : (assets[0]?.symbol ?? current));
@@ -162,14 +171,26 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   }, [chartCandles]);
 
   const copySignal = (signal: Signal) => {
-    setSimulated((current) => [...current, {
-      id: `${signal.signalEpoch}-${signal.direction}-${current.length}`,
-      direction: signal.direction,
-      entry: currentCandle?.close ?? signal.levels.entry,
-      stop: signal.levels.stopLoss,
-      target: signal.levels.tp2,
-      epoch: replayEpoch,
-    }]);
+    if (!currentCandle) return;
+    const entry = currentCandle.close;
+    const buy = signal.direction === 'BUY';
+    const validLevels = buy
+      ? entry > signal.levels.stopLoss && entry < signal.levels.tp2
+      : entry < signal.levels.stopLoss && entry > signal.levels.tp2;
+    if (!validLevels) return;
+    setSimulated((current) => {
+      const id = `${signal.signalEpoch}-${signal.direction}-${cursor}`;
+      if (current.some((order) => order.id === id)) return current;
+      return [...current, {
+        id,
+        direction: signal.direction,
+        entry,
+        stop: signal.levels.stopLoss,
+        target: signal.levels.tp2,
+        entryIndex: cursor,
+        entryEpoch: currentCandle.epoch,
+      }];
+    });
   };
 
   return <section className="mt-8 space-y-5">
@@ -242,12 +263,23 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
           <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
           <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Copying a signal creates a local practice entry only.</p>
-          {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4} onCopy={() => copySignal(signal)}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
+          {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4} entryPrice={currentCandle?.close ?? null} onCopy={() => copySignal(signal)}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
         </div>
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-          <h3 className="font-bold text-ink">Simulated practice entries</h3>
-          <p className="mt-2 text-xs leading-5 text-ink-3">These local entries are isolated from broker accounts and live trading. No real orders are sent.</p>
-          {simulated.length ? <div className="mt-3 space-y-2">{simulated.map((order) => <div key={order.id} className="rounded-xl border border-line/10 bg-canvas/35 p-3 text-xs"><div className="flex justify-between"><strong className={order.direction === 'BUY' ? 'text-up' : 'text-down'}>{order.direction} practice entry</strong><span className="text-ink-3">{new Date(order.epoch * 1000).toLocaleString()}</span></div><p className="mt-2 text-ink-2">Entry {formatPrice(order.entry, asset?.digits ?? 4)} · SL {formatPrice(order.stop, asset?.digits ?? 4)} · TP2 {formatPrice(order.target, asset?.digits ?? 4)}</p></div>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">Copy a revealed signal to create your first practice entry.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-ink">Practice account</h3><span className="rounded-full border border-line/15 px-2 py-1 text-[10px] text-ink-3">SIMULATED · NO BROKER ORDERS</span></div>
+          <p className="mt-2 text-xs leading-5 text-ink-3">Trades are entered at the current replay close. Later candle highs and lows evaluate TP2 and stop-loss. If both are touched in one candle, the simulator assumes the stop was hit first.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-lg bg-canvas/50 p-2"><p className="text-[10px] text-ink-3">Trades</p><p className="mt-1 text-lg font-black text-ink">{practiceTrades.length}</p></div>
+            <div className="rounded-lg bg-canvas/50 p-2"><p className="text-[10px] text-ink-3">Win rate</p><p className="mt-1 text-lg font-black text-ink">{closedTrades.length ? Math.round((winningTrades.length / closedTrades.length) * 100) + '%' : '—'}</p></div>
+            <div className="rounded-lg bg-canvas/50 p-2"><p className="text-[10px] text-ink-3">Closed net R</p><p className={'mt-1 text-lg font-black ' + (netR >= 0 ? 'text-up' : 'text-down')}>{netR >= 0 ? '+' : ''}{netR.toFixed(2)}R</p></div>
+            <div className="rounded-lg bg-canvas/50 p-2"><p className="text-[10px] text-ink-3">Open floating R</p><p className={'mt-1 text-lg font-black ' + (floatingR >= 0 ? 'text-up' : 'text-down')}>{floatingR >= 0 ? '+' : ''}{floatingR.toFixed(2)}R</p></div>
+          </div>
+          {practiceTrades.length ? <div className="mt-3 space-y-2">{practiceTrades.slice().reverse().map((trade) => <article key={trade.order.id} className="rounded-xl border border-line/10 bg-canvas/35 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2"><strong className={trade.order.direction === 'BUY' ? 'text-up' : 'text-down'}>{trade.order.direction} · {trade.status}</strong><span className="text-ink-3">{new Date(trade.order.entryEpoch * 1000).toLocaleString()}</span></div>
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-ink-2"><span>Entry</span><span className="text-right font-mono">{formatPrice(trade.order.entry, asset?.digits ?? 4)}</span><span>Stop loss</span><span className="text-right font-mono">{formatPrice(trade.order.stop, asset?.digits ?? 4)}</span><span>TP2</span><span className="text-right font-mono">{formatPrice(trade.order.target, asset?.digits ?? 4)}</span>
+              {trade.status === 'Open' ? <><span>Floating</span><span className={'text-right font-mono ' + (trade.floatingR >= 0 ? 'text-up' : 'text-down')}>{trade.floatingPoints >= 0 ? '+' : ''}{formatPrice(trade.floatingPoints, asset?.digits ?? 4)} · {trade.floatingR >= 0 ? '+' : ''}{trade.floatingR.toFixed(2)}R</span></> : <><span>Exit</span><span className="text-right font-mono">{formatPrice(trade.exitPrice, asset?.digits ?? 4)}</span><span>Result</span><span className={'text-right font-mono ' + ((trade.rMultiple ?? 0) >= 0 ? 'text-up' : 'text-down')}>{(trade.rMultiple ?? 0) >= 0 ? '+' : ''}{(trade.rMultiple ?? 0).toFixed(2)}R</span></>}
+            </div>
+          </article>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">Copy an eligible signal at the current replay price to open your first practice trade.</p>}
         </div>
       </section>
     </>}
