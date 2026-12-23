@@ -26,7 +26,7 @@ function localDate(daysAgo = 0) {
 function waitForConnection(client: DerivClient): Promise<void> {
   if (client.getStatus() === 'open') return Promise.resolve();
   return new Promise((resolve, reject) => {
-    let unsubscribe = () => undefined;
+    let unsubscribe: () => void = () => {};
     const timeout = window.setTimeout(() => {
       unsubscribe();
       reject(new Error('Market-data connection timed out. Please try again.'));
@@ -98,10 +98,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     if (!playing) return;
     const timer = window.setInterval(() => {
       setCursor((current) => {
-        if (current >= loadedCandles.length - 1) {
-          setPlaying(false);
-          return current;
-        }
+        if (current >= loadedCandles.length - 1) return current;
         return current + 1;
       });
     }, Math.max(50, Math.round(1000 / speed)));
@@ -145,6 +142,10 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (loadedCandles.length > 0 && cursor >= loadedCandles.length - 1) setPlaying(false);
+  }, [cursor, loadedCandles.length]);
 
   const chartCandles = visibleCandles.slice(-80);
   const chart = useMemo(() => {
@@ -240,8 +241,8 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-          <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">SuperTech AI historical signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
-          <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor. They do not use later candles. Copying a signal creates a local practice entry only.</p>
+          <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
+          <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Copying a signal creates a local practice entry only.</p>
           {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4} onCopy={() => copySignal(signal)}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
         </div>
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
