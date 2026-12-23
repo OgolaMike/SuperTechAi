@@ -116,14 +116,25 @@ async function ensureTable(spec) {
     }
   }
   for (let attempt=0; attempt<120; attempt++) {
+    // Appwrite may return a duplicate-column conflict while its collection
+    // listing omits the same columns. Resolve each schema entry by its exact
+    // resource first, then fall back to the collection list only on 404.
     columns = await list(`${root}/tables/${spec.id}/columns?limit=100`, "columns");
-    const pending = spec.columns.map(expected => columns.find(actual => actual.key===expected.key)).filter(actual => !actual || actual.status!=="available");
+    const resolved = await Promise.all(spec.columns.map(async expected => {
+      try {
+        return await request(`${root}/tables/${spec.id}/columns/${expected.key}`);
+      } catch (error) {
+        if (error.status !== 404) throw error;
+        return columns.find(actual => actual.key === expected.key || actual.$id === expected.key) || null;
+      }
+    }));
+    const pending = resolved.filter(actual => !actual || actual.status !== "available");
     if (!pending.length) break;
     if (pending.some(actual => actual && ["failed","stuck"].includes(String(actual.status)))) {
-      throw new Error(`Column provisioning failed for ${spec.id}: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
+      throw new Error(`Column provisioning failed for ${spec.id}: ${pending.map(actual => actual ? (actual.key || actual.$id) + "=" + actual.status : "missing").join(", ")}`);
     }
-    if (attempt % 10 === 0) console.log(`  Still waiting for ${spec.id} columns: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
-    if (attempt===119) throw new Error(`Columns for ${spec.id} are still processing: ${pending.map(actual => actual ? actual.key + "=" + actual.status : "missing").join(", ")}`);
+    if (attempt % 10 === 0) console.log(`  Still waiting for ${spec.id} columns: ${pending.map(actual => actual ? (actual.key || actual.$id) + "=" + actual.status : "missing").join(", ")}`);
+    if (attempt===119) throw new Error(`Columns for ${spec.id} are still processing: ${pending.map(actual => actual ? (actual.key || actual.$id) + "=" + actual.status : "missing").join(", ")}`);
     await sleep(2000);
   }
   console.log(`  Columns available in ${spec.id}; ensuring indexes`);
