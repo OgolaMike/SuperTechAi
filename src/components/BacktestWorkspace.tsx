@@ -16,8 +16,6 @@ const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 86400, label: 'D1', role: 'Daily candles', candleCount: 5000 },
 ];
 
-const BACKTEST_WINDOW_SECONDS = 365 * 24 * 60 * 60;
-
 function waitForConnection(client: DerivClient): Promise<void> {
   if (client.getStatus() === 'open') return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -112,7 +110,9 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     setSimulated([]);
     try {
       const end = Math.floor(Date.now() / 1000);
-      const start = end - BACKTEST_WINDOW_SECONDS;
+      const startDate = new Date(end * 1000);
+      startDate.setUTCFullYear(startDate.getUTCFullYear() - 1);
+      const start = Math.floor(startDate.getTime() / 1000);
       const client = new DerivClient();
       clientRef.current?.stop();
       clientRef.current = client;
