@@ -73,7 +73,7 @@ jobs:
       - name: Type-check and test Appwrite automation ledger contract
         run: |
           deno check workers/independent-api/src/automation-ledger.ts workers/independent-api/src/automation-ledger_test.ts
-          deno test --allow-none workers/independent-api/src/automation-ledger_test.ts
+          deno test workers/independent-api/src/automation-ledger_test.ts
       - name: Build production frontend
         run: npm run build
 
