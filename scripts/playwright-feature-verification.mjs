@@ -82,6 +82,10 @@ async function verifyViewport(name, viewport, challengeSelector) {
     assert.match(regimeClip || '', /bb35-clip/, name + ': SAR regime background must be clipped to the BB 3.5 envelope');
     const sarDotColours = await sarDots.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
     assert.ok(sarDotColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': SAR dots must use red/blue regime colours');
+    const regimePaths = sarRegime.locator('path');
+    assert.ok(await regimePaths.count() > 0, name + ': clipped SAR background segments should be rendered');
+    const regimeColours = await regimePaths.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
+    assert.ok(regimeColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': clipped SAR background must use matching red/blue regime colours');
 
     const timeframeButtons = page.locator('[aria-label="Select Volatility 25 Index timeframe"] button');
     const contextCases = [
