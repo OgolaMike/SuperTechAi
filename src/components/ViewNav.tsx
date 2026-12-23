@@ -1,29 +1,57 @@
 import {
-  Activity, BellRing, Bot, Cable, ScanSearch, BrainCircuit,
-  GraduationCap, Gavel, Landmark, LayoutDashboard, ListOrdered, Megaphone,
-  Repeat2, Sparkles, Newspaper,
-  Layers3, House, ChartNoAxesCombined, UserRound, PlugZap, Wallet, UsersRound,
-  Shield, RadioTower, Video, ChartCandlestick, Gauge, Settings2, Coins, History,
-  SlidersHorizontal, Trophy,
+  Activity,
+  ArrowLeftRight,
+  Bitcoin,
+  BellRing,
+  Bot,
+  BrainCircuit,
+  Cable,
+  ChartCandlestick,
+  ChartNoAxesCombined,
+  Coins,
+  Gavel,
+  Gauge,
+  GraduationCap,
+  History,
+  House,
+  Landmark,
+  Layers3,
+  ListOrdered,
+  Megaphone,
+  Newspaper,
+  PlugZap,
+  RadioTower,
+  Repeat2,
+  ScanSearch,
+  Settings2,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Trophy,
+  UserRound,
+  UsersRound,
+  Video,
 } from 'lucide-react';
 
 export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge' | 'backtest';
 
-type NavItem = { id: View; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean };
+type NavItem = { id: View; label: string; icon: typeof House; adminOnly?: boolean };
 
+// Every destination has its own vector symbol. Keep this list one-to-one:
+// never reuse an icon for a second navigation item.
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Home', icon: House },
   { id: 'trade-challenge', label: 'Challenge Centre', icon: Trophy },
   { id: 'super', label: 'Super Signals', icon: Sparkles },
   { id: 'backtest', label: 'Backtest', icon: ChartNoAxesCombined },
   { id: 'records', label: 'Simple Signals', icon: ChartCandlestick },
-  { id: 'crypto', label: 'Crypto', icon: ChartNoAxesCombined },
+  { id: 'crypto', label: 'Crypto', icon: Bitcoin },
   { id: 'deriv-market', label: 'Deriv', icon: Activity },
   { id: 'analysis', label: 'Analysis', icon: ScanSearch },
   { id: 'automate', label: 'Automate', icon: Bot },
   { id: 'referrals', label: 'Account', icon: UserRound },
   { id: 'news', label: 'News', icon: Newspaper },
-  { id: 'exchange-markets', label: 'Exchanges', icon: ChartCandlestick },
+  { id: 'exchange-markets', label: 'Exchanges', icon: ArrowLeftRight },
   { id: 'strategies', label: 'Strategies', icon: Layers3 },
   { id: 'break-retest', label: 'Break & Retest', icon: Repeat2 },
   { id: 'five-minute', label: 'Momentum', icon: Gauge },
@@ -66,8 +94,10 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
           return (
             <button key={id} type="button" onClick={() => onChange(id)} aria-current={active ? 'page' : undefined}
               aria-label={label} title={label} data-testid={isChallenge ? 'desktop-challenge-centre' : undefined}
-              className={`flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl px-2 py-2 text-center text-[11px] font-semibold leading-tight transition-all duration-200 ${isChallenge ? (active ? 'border border-amber-300/70 bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-950 shadow-[0_0_20px_rgba(245,190,65,.28)]' : 'border border-amber-300/30 bg-amber-300/[.07] text-amber-200 hover:bg-amber-300/[.14]') : (active ? 'glow-ring bg-surface/[0.12] text-ink shadow-sm' : 'text-ink-2 hover:bg-surface/[0.07] hover:text-ink')}`}>
-              <Icon className="h-5 w-5 shrink-0" strokeWidth={active ? 2.15 : 1.7} />
+              className={`group flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-transparent px-2 py-2 text-center text-[11px] font-semibold leading-tight transition-all duration-200 ${isChallenge ? (active ? 'border-amber-300/70 bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-950 shadow-[0_0_20px_rgba(245,190,65,.28)]' : 'border-amber-300/30 bg-amber-300/[.07] text-amber-200 hover:bg-amber-300/[.14]') : (active ? 'glow-ring border-accent/30 bg-surface/[0.12] text-ink shadow-sm' : 'text-ink-2 hover:border-accent/20 hover:bg-surface/[0.07] hover:text-ink')}`}>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${active ? 'bg-accent/10 shadow-[0_0_18px_rgb(var(--accent)/.22)]' : 'bg-surface/[0.035] group-hover:bg-accent/[0.08]'}`}>
+                <Icon aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={active ? 2.1 : 1.75} />
+              </span>
               <span className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">{label}</span>
             </button>
           );
@@ -82,9 +112,9 @@ export function ViewNav({ view, isAdmin, onChange }: Props) {
               return (
                 <button key={id} type="button" onClick={() => onChange(id)} aria-current={active ? 'page' : undefined}
                   aria-label={label} title={label} data-testid={id === 'trade-challenge' ? 'mobile-challenge-centre' : undefined}
-                  className={`flex w-[76px] shrink-0 snap-center flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all duration-200 ${active ? 'text-accent' : 'text-ink-3 hover:text-ink-2'}`}>
-                  <span className={`flex h-9 w-11 items-center justify-center rounded-xl transition-all ${active ? 'border border-accent/45 bg-accent/12 shadow-[0_0_8px_rgb(var(--accent)/.28),0_0_22px_-6px_rgb(var(--accent)/.9),inset_0_0_12px_rgb(var(--accent)/.12)]' : 'border border-transparent bg-surface/[0.035]'}`}>
-                    <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.15 : 1.7}/>
+                  className={`group flex w-[76px] shrink-0 snap-center flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all duration-200 ${active ? 'text-accent' : 'text-ink-3 hover:text-ink-2'}`}>
+                  <span className={`flex h-10 w-11 items-center justify-center rounded-xl transition-all duration-200 ${active ? 'border border-accent/45 bg-accent/12 shadow-[0_0_8px_rgb(var(--accent)/.28),0_0_22px_-6px_rgb(var(--accent)/.9),inset_0_0_12px_rgb(var(--accent)/.12)]' : 'border border-transparent bg-surface/[0.035] group-hover:border-accent/20 group-hover:bg-accent/[0.06]'}`}>
+                    <Icon aria-hidden="true" className="h-[23px] w-[23px]" strokeWidth={active ? 2.1 : 1.75} />
                   </span>
                   <span className="min-h-7 w-full text-center leading-[1.05]">{label}</span>
                 </button>
