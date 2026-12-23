@@ -348,7 +348,7 @@ export class DerivClient {
     const byEpoch = new Map<number, Candle>();
     let cursor = endEpoch;
     let pages = 0;
-    const maxPages = 100;
+    const maxPages = 120;
     const olderThanRetentionWindow = startEpoch < Math.floor(Date.now() / 1000) - 60 * 86400
       || endEpoch < Math.floor(Date.now() / 1000) - 60 * 86400;
 
