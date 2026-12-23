@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Bitcoin,
   BellRing,
+  BookOpen,
   Bot,
   BrainCircuit,
   Cable,
@@ -35,7 +36,7 @@ import {
   Video,
 } from 'lucide-react';
 
-export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge' | 'backtest' | 'account-analysis';
+export type View = 'news' | 'automate' | 'personal-ai' | 'analysis' | 'dashboard' | 'ctrader' | 'super' | 'crypto' | 'deriv-market' | 'exchange-markets' | 'records' | 'orders' | 'alerts' | 'admin' | 'mt5' | 'referrals' | 'earnings' | 'finance' | 'binance' | 'okx' | 'network' | 'academy' | 'governance' | 'break-retest' | 'five-minute' | 'bubble-history' | 'options' | 'strategies' | 'connect' | 'marketing' | 'connections' | 'smart-community' | 'trade-challenge' | 'backtest' | 'account-analysis' | 'strategy-studio';
 
 type NavItem = { id: View; label: string; icon: typeof House; adminOnly?: boolean };
 
@@ -56,6 +57,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'news', label: 'News', icon: Newspaper },
   { id: 'exchange-markets', label: 'Exchanges', icon: ArrowLeftRight },
   { id: 'strategies', label: 'Strategies', icon: Layers3 },
+  { id: 'strategy-studio', label: 'Strategy Studio', icon: BookOpen },
   { id: 'break-retest', label: 'Break & Retest', icon: Repeat2 },
   { id: 'five-minute', label: 'Momentum', icon: Gauge },
   { id: 'orders', label: 'Orders', icon: ListOrdered },
