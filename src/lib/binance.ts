@@ -25,16 +25,43 @@ function digitsFromTickSize(value?: string): number {
   return Math.min(12, Math.max(0, decimals));
 }
 
+async function fetchMarketProxyJson<T>(url: string): Promise<T> {
+  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(url)}`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    const diagnostic = await response.json().catch(() => null) as { error?: string; upstreamStatus?: number } | null;
+    throw new Error(`Market proxy HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}${diagnostic?.upstreamStatus ? ` · upstream ${diagnostic.upstreamStatus}` : ''}`);
+  }
+  return await response.json() as T;
+}
+
 export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
-  const [tickerResponse, exchangeResponse] = await Promise.all([
-    fetch(`${REST_BASE}/ticker/24hr`),
-    fetch(`${REST_BASE}/exchangeInfo`),
-  ]);
-  if (!tickerResponse.ok || !exchangeResponse.ok) throw new Error('Binance market list is temporarily unavailable');
-  const [tickers, exchangeInfo] = await Promise.all([tickerResponse.json(), exchangeResponse.json()]);
-  if (!Array.isArray(tickers) || !Array.isArray(exchangeInfo?.symbols)) throw new Error('Binance returned an invalid market list');
+  let tickers: BinanceTicker[] | null = null;
+  let symbols: BinanceExchangeSymbol[] | null = null;
+  const failures: string[] = [];
+  for (const host of REST_HOSTS) {
+    try {
+      const [tickerData, exchangeInfo] = await Promise.all([
+        fetchMarketProxyJson<BinanceTicker[]>(`${host}/api/v3/ticker/24hr`),
+        fetchMarketProxyJson<{ symbols: BinanceExchangeSymbol[] }>(`${host}/api/v3/exchangeInfo`),
+      ]);
+      if (!Array.isArray(tickerData) || !Array.isArray(exchangeInfo?.symbols)) {
+        throw new Error('Binance returned an invalid market catalogue');
+      }
+      tickers = tickerData;
+      symbols = exchangeInfo.symbols;
+      break;
+    } catch (error) {
+      failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
+    }
+  }
+  if (!tickers || !symbols) {
+    throw new Error(`Binance market catalogue unavailable through the Cloudflare proxy. ${failures.join(' | ')}`);
+  }
   const tradable = new Map<string, BinanceExchangeSymbol>();
-  for (const item of exchangeInfo.symbols as BinanceExchangeSymbol[]) {
+  for (const item of symbols) {
     if (item.status === 'TRADING' && item.quoteAsset === 'USDT' && item.isSpotTradingAllowed !== false &&
         item.baseAsset.length >= 2 && !EXCLUDED_BASES.has(item.baseAsset) && !LEVERAGED_SUFFIX.test(item.baseAsset)) {
       tradable.set(item.symbol, item);
