@@ -120,7 +120,7 @@ function IndependentTradingWorkspace({email,userId,isAdmin=false}:Props){
  // Analyse every supported timeframe, but the alert hook only emits notifications from M30 upward.
  const signalAlerts=useSignalAlerts(views,loaded&&alertReady,soundsEnabled);
  const breakAlerts=useBreakRetestAlerts(assets,states,prices,loaded&&alertReady,soundsEnabled);
- const superHistory=useSuperSignalRecords(superSignals,loaded);
+ const superHistory=useSuperSignalRecords(superSignals,loaded,states);
  const sync=useSignalRecordSync(views,loaded);
  useEffect(()=>{let cancelled=false;fetchSignalRecords().then(rows=>{if(!cancelled){setSimpleRecords(rows);setAiModel(trainSignalLearningModel(rows))}}).catch(()=>{if(!cancelled){setSimpleRecords([]);setAiModel(trainSignalLearningModel([]))}});return()=>{cancelled=true}},[sync.version]);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(epoch()),3000);return()=>window.clearInterval(timer)},[]);
