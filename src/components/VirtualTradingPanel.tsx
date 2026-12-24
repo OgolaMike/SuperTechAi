@@ -6,13 +6,13 @@ import {
 } from '@/lib/virtualTradingAccount';
 import type { Candle } from '@/lib/deriv';
 
-type Props = { symbol: string; digits: number; candle: Candle | null; spread: number; onSpreadChange: (value: number) => void };
+type Props = { symbol: string; digits: number; candle: Candle | null; spread: number; onSpreadChange: (value: number) => void; onAccountActiveChange: (active: boolean) => void };
 
 const fieldClass = 'min-h-10 w-full rounded-lg border border-line/15 bg-canvas px-3 text-sm text-ink';
 const cardClass = 'rounded-xl border border-line/15 bg-canvas/35 p-3';
 const money = (value: number, currency: string) => new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);
 
-export function VirtualTradingPanel({ symbol, digits, candle, spread, onSpreadChange }: Props) {
+export function VirtualTradingPanel({ symbol, digits, candle, spread, onSpreadChange, onAccountActiveChange }: Props) {
   const [deposit, setDeposit] = useState('10000');
   const [currency, setCurrency] = useState('USD');
   const [leverage, setLeverage] = useState('100');
@@ -31,6 +31,8 @@ export function VirtualTradingPanel({ symbol, digits, candle, spread, onSpreadCh
   const [account, setAccount] = useState<VirtualAccountState | null>(null);
   const [message, setMessage] = useState('');
   const processedEpoch = useRef<number | null>(null);
+
+  useEffect(() => { onAccountActiveChange(Boolean(account)); }, [account, onAccountActiveChange]);
 
   const spec = useMemo<SymbolSpecification | null>(() => {
     const values = [contractSize, tickSize, tickValue, marginRate].map(Number);
