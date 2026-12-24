@@ -3,7 +3,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { ArrowDownRight, ArrowUpRight, BellRing, BarChart3, BrainCircuit, CircleDot, Compass, Wallet, VolumeX, Trophy } from 'lucide-react';
 import { SignalCard } from '@/components/SignalCard';
 import type { TimeframeStates } from '@/hooks/useDerivSignals';
-import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, emptyTfState, type Asset } from '@/lib/sma';
+import { TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, STRATEGY_PERIOD, emptyTfState, type Asset } from '@/lib/sma';
 import type { Candle } from '@/lib/deriv';
 import type { View } from '@/components/ViewNav';
 import type { SuperSignal } from '@/lib/intelligence';
@@ -149,13 +149,13 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
                   const buy = signal?.direction === 'BUY';
                   return <button key={timeframe.granularity} type="button" onClick={() => { setSelectedTimeframe(timeframe.label); setShowAllTimeframes(false); }}
                     className="hud-panel min-w-0 rounded-xl border border-line/15 bg-canvas/35 p-3 text-left transition-colors hover:border-accent/35">
-                    <div className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-ink">{timeframe.label}</span><span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${signal ? (buy ? 'border-up/30 bg-up/10 text-up' : 'border-down/30 bg-down/10 text-down') : 'border-line/20 text-ink-3'}`}>{signal ? signal.direction : 'NO SIGNAL'}</span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-ink">{timeframe.label}</span><span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${signal ? (buy ? 'border-up/30 bg-up/10 text-up' : 'border-down/30 bg-down/10 text-down') : 'border-line/20 text-ink-3'}`}>{signal ? signal.direction : tf.candles.length < STRATEGY_PERIOD ? 'BUILDING' : 'NO SIGNAL'}</span></div>
                     {signal ? <><p className="mt-2 text-[10px] uppercase tracking-wider text-ink-3">{signal.outcome.closed ? 'Completed setup' : 'Latest tracked setup'} · {signal.outcome.status}</p><div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                       <span className="text-ink-3">Entry <b className="ml-1 font-mono text-ink">{signal.levels.entry.toFixed(asset.digits)}</b></span>
                       <span className="text-ink-3">Stop <b className="ml-1 font-mono text-down">{signal.levels.stopLoss.toFixed(asset.digits)}</b></span>
                       <span className="text-ink-3">TP1 <b className="ml-1 font-mono text-up">{signal.levels.tp1.toFixed(asset.digits)}</b></span>
                       <span className="text-ink-3">TP3 <b className="ml-1 font-mono text-up">{signal.levels.tp3.toFixed(asset.digits)}</b></span>
-                    </div></> : <p className="mt-2 text-xs text-ink-3">No confirmed crossover yet. Market data continues updating.</p>}
+                    </div></> : <p className="mt-2 text-xs text-ink-3">{tf.candles.length < STRATEGY_PERIOD ? `Building SMA360 analysis · ${tf.candles.length}/${STRATEGY_PERIOD} completed candles.` : 'No live SMA360 cross yet. Price monitoring continues without waiting for candle close.'}</p>}
                     <p className="mt-3 text-[10px] font-semibold text-accent">Open {timeframe.label} details →</p>
                   </button>;
                 })}
