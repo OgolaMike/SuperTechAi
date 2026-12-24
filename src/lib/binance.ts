@@ -186,21 +186,27 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
 }
 
 export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Promise<Array<{ epoch: number; price: number }>> {
-  const upstreamUrl = `${REST_BASE}/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=${Math.min(1000, Math.max(100, limit))}`;
-  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error(`Binance recent trades unavailable for ${symbol}: ${response.status}`);
-  const rows: unknown = await response.json();
-  if (!Array.isArray(rows)) throw new Error(`Binance returned invalid recent trades for ${symbol}`);
-  return rows.flatMap((row: unknown) => {
-    if (typeof row !== 'object' || row === null) return [];
-    const trade = row as Record<string, unknown>;
-    const epoch = Math.floor(Number(trade.T) / 1000);
-    const price = Number(trade.p);
-    return Number.isFinite(epoch) && Number.isFinite(price) ? [{ epoch, price }] : [];
-  });
+  const safeLimit = Math.min(1000, Math.max(100, Math.floor(limit)));
+  const failures: string[] = [];
+  for (const host of REST_HOSTS) {
+    try {
+      const upstreamUrl = `${host}/api/v3/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=${safeLimit}`;
+      const rows: unknown = await fetchMarketProxyJson<unknown>(upstreamUrl);
+      if (!Array.isArray(rows)) throw new Error('invalid recent-trades response');
+      const trades = rows.flatMap((row: unknown) => {
+        if (typeof row !== 'object' || row === null) return [];
+        const trade = row as Record<string, unknown>;
+        const epoch = Math.floor(Number(trade.T) / 1000);
+        const price = Number(trade.p);
+        return Number.isFinite(epoch) && Number.isFinite(price) && price > 0 ? [{ epoch, price }] : [];
+      }).sort((a, b) => a.epoch - b.epoch);
+      if (trades.length) return trades;
+      throw new Error('no valid recent trades returned');
+    } catch (error) {
+      failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
+    }
+  }
+  throw new Error(`Binance recent trades unavailable for ${symbol}. ${failures.join(' | ')}`);
 }
 
 function chunkStreams(streams: string[], maxPerConnection = 900): string[][] {
