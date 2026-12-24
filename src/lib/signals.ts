@@ -28,6 +28,8 @@ export type Signal = {
   signalEpoch: number;
   levels: SignalLevels;
   outcome: SignalOutcome;
+  /** True when this entry was issued from a live quote before candle close. */
+  live?: boolean;
 };
 
 export type SignalView = {
