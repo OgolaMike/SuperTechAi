@@ -7,6 +7,7 @@ import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
 import { getLatestBreakRetestZones } from '@/lib/breakRetest';
 import { calculateParabolicSar } from '@/lib/parabolicSar';
+import { STRATEGY_PERIOD } from '@/lib/sma';
 type ChartSignalLevels = Pick<SignalLevels, 'entry' | 'stopLoss' | 'tp1' | 'tp2' | 'tp3'> & Partial<Pick<SignalLevels, 'mean' | 'deviation'>>;
 
 type Props = {
@@ -30,7 +31,7 @@ type Props = {
 const WIDTH = 1440;
 const HEIGHT = 620;
 const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
-const SMA_PERIOD = 20;
+const SMA_PERIOD = STRATEGY_PERIOD;
 const VISIBLE_CANDLES = 60;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
@@ -316,7 +317,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   };
 
   // Keep the normal live-chart path lightweight: only the visible candles and
-  // the 19 preceding closes needed for the rolling SMA/BB window are prepared
+  // the 359 preceding closes needed for the rolling SMA/BB window are prepared
   // on each tick. Stateful chart transforms still receive the full live history.
   const hasLivePrice = livePrice != null && Number.isFinite(livePrice) && candles.length > 0;
   const usesStatefulTransform = ['heikin-ashi', 'renko', 'line-break', 'kagi', 'point-figure'].includes(chartStyle);
@@ -354,8 +355,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     breakRetestCandles?.length ? breakRetestCandles : candles,
     granularity,
   ).filter((zone) => !direction || zone.direction === direction).slice(0, 1);
-  // SMA/BB values for the visible window need at most 79 closes, not the
-  // entire loaded history. Keep the original 20-period population calculation.
+  // SMA/BB values for the visible window need at most 419 closes, not the
+  // entire loaded history. Keep the 360-period population calculation.
   const warmupStart = Math.max(0, candles.length - VISIBLE_CANDLES - SMA_PERIOD + 1);
   const visibleCloses = candles.slice(warmupStart).map((candle, index, values) => {
     const isLatest = index === values.length - 1;
@@ -621,7 +622,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <span className="rounded-md border border-amber-300/25 bg-amber-300/[0.06] px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">{resolvedHigherTimeframeLabel} context</span>}
-          <span className="text-[9px] font-medium text-slate-400">SMA 20 · BB 2.5 / 3 / 3.5σ</span>
+          <span className="text-[9px] font-medium text-slate-400">SMA 360 · BB 2.5 / 3 / 3.5σ</span>
           <ChartStylePicker value={chartStyle} onChange={setChartStyle} />
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.5 — SOLID</span><span>3.0 – DASHED</span><span>3.5 · DOTTED</span></span>
           <button type="button" onClick={() => setParabolicSarVisible((visible) => !visible)} aria-pressed={parabolicSarVisible} className="inline-flex h-8 items-center gap-2 rounded-lg border border-sky-300/35 bg-sky-300/10 px-2.5 text-[10px] font-bold text-sky-100"><span className="h-2 w-2 rounded-full bg-sky-400" />PSAR {parabolicSarVisible ? "ON" : "OFF"}</button>
@@ -859,7 +860,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] text-slate-300 sm:px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
-          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 20</span>
+          <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 360</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-blue-500" /> Lower band</span>
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-rose-500" /> PSAR above · red</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-blue-500" /> PSAR below · blue</span>
           {isLineStyle ? <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-sky-400" /> {chartStyle === 'area' ? 'Price area' : chartStyle === 'baseline' ? 'Baseline view' : 'Live price line'}</span> : chartStyle === 'columns' ? <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-sky-400" /> Price columns</span> : <><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-blue-500" /> Bullish</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-500" /> Bearish</span></>}
