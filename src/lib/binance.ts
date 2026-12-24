@@ -1,7 +1,6 @@
 import type { Candle } from './deriv';
 import type { Timeframe } from './sma';
 
-const REST_BASE = 'https://data-api.binance.vision/api/v3';
 const STREAM_BASE = 'wss://stream.binance.com:443/stream?streams=';
 const REST_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com', 'https://api2.binance.com', 'https://api3.binance.com'];
 const EXCLUDED_BASES = new Set(['USDC','USDT','BUSD','TUSD','FDUSD','DAI','USDP','EUR','GBP','AEUR','PAXG']);
