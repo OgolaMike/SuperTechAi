@@ -32,7 +32,7 @@ const WIDTH = 1440;
 const HEIGHT = 620;
 const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
 const SMA_PERIOD = STRATEGY_PERIOD;
-const VISIBLE_CANDLES = 60;
+const VISIBLE_CANDLES = 1000;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
@@ -333,7 +333,15 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       : candle)
     : candles.length ? candles : contextAnchor;
   const chartHistory = transformChartCandles(history, chartStyle);
-  const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
+  const signalCandleIndex = signalEpoch == null || !granularity
+    ? -1
+    : history.findIndex((candle) => candle.epoch === Math.floor(signalEpoch / granularity) * granularity);
+  // Keep at least the latest 1,000 candles visible, but extend farther left
+  // when necessary so the chart still includes the candle where this signal began.
+  const visibleStart = Math.min(
+    Math.max(0, history.length - VISIBLE_CANDLES),
+    signalCandleIndex >= 0 ? signalCandleIndex : history.length,
+  );
   const data = history.slice(visibleStart);
   if (hasLivePrice && !usesStatefulTransform) {
     const lastIndex = data.length - 1;
