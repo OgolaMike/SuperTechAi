@@ -207,7 +207,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         const signalCandleEpoch = Math.floor(signal.signalEpoch / granularity) * granularity;
         // The signal is confirmed by the candle after the interpolated cross;
         // only candles after that confirmation candle may resolve its outcome.
-        const firstOutcomeEpoch = signalCandleEpoch + 2 * granularity;
+        const firstOutcomeEpoch = signalCandleEpoch + granularity;
         if (!signal.live && latestCandle.epoch < firstOutcomeEpoch) return signal;
         // A live entry starts at the observed crossing tick. Use only the latest
         // quote (not the candle's earlier high/low) so pre-entry extremes cannot
