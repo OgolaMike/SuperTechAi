@@ -236,18 +236,18 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
             <button type="button" onClick={() => setCursor((value) => Math.max(19, value - 1))} disabled={playing || cursor <= 19 || accountActive} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
             <button type="button" onClick={() => setCursor((value) => Math.min(loadedCandles.length - 1, value + 1))} disabled={playing || cursor >= loadedCandles.length - 1} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40"><StepForward className="h-3.5 w-3.5"/> Step</button>
             <button type="button" onClick={() => setPlaying((value) => !value)} disabled={cursor >= loadedCandles.length - 1 && !playing} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-accent px-4 text-xs font-black text-slate-950 disabled:opacity-40">{playing ? <Pause className="h-3.5 w-3.5"/> : <Play className="h-3.5 w-3.5"/>}{playing ? 'Pause' : 'Play'}</button>
-            <button type="button" onClick={() => { setPlaying(false); setCursor(19); setSimulated([]); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
+            <button type="button" onClick={() => { setPlaying(false); setCursor(19); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
           </div>
         </div>
       </section>
 
       <VirtualTradingPanel symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
           <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
-          <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Copying a signal creates a local practice entry only.</p>
-          {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4}/>) }</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
+          <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Signals are educational references; open any position manually in the virtual terminal.</p>
+          {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
         </div>
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
           <h3 className="font-bold text-ink">Simulated practice entries</h3>
