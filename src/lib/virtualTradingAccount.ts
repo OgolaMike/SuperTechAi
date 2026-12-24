@@ -352,17 +352,17 @@ export function evaluateCandleStops(args: {
       ? (args.bothTouchedPolicy ?? 'STOP_FIRST') === 'STOP_FIRST' ? 'STOP_LOSS' : 'TAKE_PROFIT'
       : stopHit ? 'STOP_LOSS' : 'TAKE_PROFIT';
     const trigger = reason === 'STOP_LOSS' ? position.stopLoss! : position.takeProfit!;
-    const execution = reason === 'STOP_LOSS' && position.side === 'BUY'
-      ? Math.min(trigger, args.close)
-      : reason === 'STOP_LOSS' && position.side === 'SELL'
-        ? Math.max(trigger, args.close + args.spread)
-        : trigger;
+    const bidOpen = args.open;
+    const askOpen = args.open + args.spread;
+    const execution = position.side === 'BUY'
+      ? (reason === 'STOP_LOSS' ? (bidOpen <= trigger ? bidOpen : trigger) : (bidOpen >= trigger ? bidOpen : trigger))
+      : (reason === 'STOP_LOSS' ? (askOpen >= trigger ? askOpen : trigger) : (askOpen <= trigger ? askOpen : trigger));
     const quote: ExecutableQuote = position.side === 'BUY'
       ? { symbol, epoch, bid: execution, ask: execution + args.spread }
       : { symbol, epoch, bid: execution - args.spread, ask: execution };
     next = closeMarketPosition({ account: next, positionId: position.id, quote, spec, reason });
   }
-  return next;
+  return enforceStopOut({ account: next, specs: { [symbol]: spec } });
 }
 
 export function applyRolloverSwap(args: {
