@@ -62,7 +62,6 @@ function SignalRow({ signal, digits }: { signal: Signal; digits: number }) {
       <span className="text-ink-3">Stop loss</span><span className="text-right font-mono text-down">{formatPrice(signal.levels.stopLoss, digits)}</span>
       <span className="text-ink-3">TP1 / TP2 / TP3</span><span className="text-right font-mono text-up">{formatPrice(signal.levels.tp1, digits)} / {formatPrice(signal.levels.tp2, digits)} / {formatPrice(signal.levels.tp3, digits)}</span>
     </div>
-    <button type="button" onClick={onCopy} className="mt-3 min-h-9 w-full rounded-lg border border-accent/25 bg-accent/[.07] px-3 text-xs font-bold text-accent hover:bg-accent/[.13]">Copy to simulated order</button>
   </article>;
 }
 
@@ -77,7 +76,6 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [cursor, setCursor] = useState(19);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [simulated, setSimulated] = useState<Array<{ id: string; direction: string; entry: number; stop: number; target: number; epoch: number }>>([]);
   const [spread, setSpread] = useState(0);
   const [accountActive, setAccountActive] = useState(false);
   const clientRef = useRef<DerivClient | null>(null);
@@ -163,17 +161,6 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       up: candle.close >= candle.open,
     })) };
   }, [chartCandles]);
-
-  const copySignal = (signal: Signal) => {
-    setSimulated((current) => [...current, {
-      id: `${signal.signalEpoch}-${signal.direction}-${current.length}`,
-      direction: signal.direction,
-      entry: currentCandle?.close ?? signal.levels.entry,
-      stop: signal.levels.stopLoss,
-      target: signal.levels.tp2,
-      epoch: replayEpoch,
-    }]);
-  };
 
   return <section className="mt-8 space-y-5">
     <header className="rounded-2xl border border-accent/20 bg-surface/[.04] p-5">
