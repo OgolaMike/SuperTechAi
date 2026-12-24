@@ -152,7 +152,8 @@ export type Asset = {
 export const DEFAULT_ASSET = 'R_25';
 export const MAX_MONITORED_ASSETS = 1;
 
-const SMA_PERIOD = 20;
+export const STRATEGY_PERIOD = 360;
+const SMA_PERIOD = STRATEGY_PERIOD;
 const BB_DEVIATION = 2.5;
 
 export type TfState = {
@@ -207,7 +208,7 @@ function rollingStats(values: number[], period: number): Stats[] {
   });
 }
 
-// Signals follow the simple rule: a confirmed close above SMA20 is BUY; below is SELL.
+// Signals follow the simple rule: a confirmed close above SMA360 is BUY; below is SELL.
 // Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
 
 // M15 is the minimum timeframe eligible for automation.
@@ -220,12 +221,12 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const orderedCandles = [...candles].sort((a, b) => a.epoch - b.epoch);
   const confirmed = orderedCandles.filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
 
-  // Every timeframe receives independent SMA20, Bollinger, crossover, and
+  // Every timeframe receives independent SMA360, Bollinger, crossover, and
   // outcome calculations. A signal's timeframe remains explicit in its state.
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
-  // Detect only a real confirmed close-through of SMA20.
+  // Detect only a real confirmed close-through of SMA360.
   // Interpolate the crossing point between the two confirmed closes so entry is
   // fixed at the cross itself, not delayed to the later candle close.
   for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
