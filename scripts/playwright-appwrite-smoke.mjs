@@ -8,13 +8,22 @@ const failures = [];
 async function checkViewport(name, viewport) {
   const page = await browser.newPage({ viewport });
   const pageErrors = [];
-  const failedAssets = [];
+  const consoleErrors = [];
+  const failedRequests = [];
+  const badResponses = [];
 
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
   page.on('requestfailed', request => {
-    const url = request.url();
-    if (url.startsWith(baseUrl) && /\.m?js$/i.test(new URL(url).pathname)) {
-      failedAssets.push(url + ' — ' + (request.failure()?.errorText || 'request failed'));
+    if (request.url().startsWith(baseUrl)) {
+      failedRequests.push(request.url() + ' — ' + (request.failure()?.errorText || 'request failed'));
+    }
+  });
+  page.on('response', response => {
+    if (response.url().startsWith(baseUrl) && response.status() >= 400) {
+      badResponses.push(response.status() + ' ' + response.url());
     }
   });
 
@@ -22,10 +31,24 @@ async function checkViewport(name, viewport) {
     const response = await page.goto(baseUrl + '/', { waitUntil: 'load', timeout: 45000 });
     assert.ok(response && response.ok(), name + ': production page returned an unsuccessful HTTP response');
     await page.waitForSelector('#root', { state: 'attached', timeout: 15000 });
-    await page.waitForFunction(() => {
-      const root = document.querySelector('#root');
-      return Boolean(root && root.childElementCount > 0);
-    }, { timeout: 30000 });
+    try {
+      await page.waitForFunction(() => {
+        const root = document.querySelector('#root');
+        return Boolean(root && root.childElementCount > 0);
+      }, { timeout: 30000 });
+    } catch {
+      const diagnostics = await page.evaluate(() => ({
+        title: document.title,
+        rootHtml: document.querySelector('#root')?.innerHTML.slice(0, 1200) ?? null,
+        bodyText: document.body.innerText.slice(0, 1200),
+        scripts: Array.from(document.scripts).map(script => ({ src: script.src, type: script.type })),
+        stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(link => link.href),
+        serviceWorkerController: Boolean(navigator.serviceWorker?.controller),
+      }));
+      throw new Error(name + ': React did not render within 30 seconds. Browser diagnostics: ' + JSON.stringify({
+        ...diagnostics, pageErrors, consoleErrors, failedRequests, badResponses,
+      }));
+    }
 
     const title = await page.title();
     assert.match(title, /SuperTech/i, name + ': unexpected document title');
@@ -43,11 +66,11 @@ async function checkViewport(name, viewport) {
     );
     assert.ok(loadedStylesheets > 0, name + ': first-party application stylesheet did not load');
 
-    // Wait briefly for delayed module/runtime failures after the initial render.
     await page.waitForTimeout(1500);
     assert.deepEqual(pageErrors, [], name + ': uncaught browser runtime errors');
-    assert.deepEqual(failedAssets, [], name + ': failed first-party JavaScript assets');
-    console.log('PASS ' + name + ': HTTP ' + response.status() + ', React rendered, no runtime errors, no horizontal overflow.');
+    assert.deepEqual(failedRequests, [], name + ': failed first-party requests');
+    assert.deepEqual(badResponses, [], name + ': failed first-party HTTP responses');
+    console.log('PASS ' + name + ': HTTP ' + response.status() + ', React rendered, no runtime errors, no failed first-party requests, no horizontal overflow.');
   } catch (error) {
     failures.push(name + ': ' + (error instanceof Error ? error.message : String(error)));
   } finally {
