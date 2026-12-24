@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  applyRolloverSwap, closeMarketPosition, createVirtualAccount, evaluateCandleStops,
+  closeMarketPosition, createVirtualAccount, evaluateCandleStops,
   getAccountSnapshot, modifyPositionStops, openMarketPosition, type SymbolSpecification,
   type VirtualAccountState, type VirtualPosition,
 } from '@/lib/virtualTradingAccount';
@@ -166,6 +166,7 @@ export function VirtualTradingPanel({ symbol, digits, candle, candles, spread, o
         <div className={cardClass}><p className="text-[10px] text-ink-3">Open positions</p><p className="mt-1 font-mono text-base font-bold text-ink">{openPositions.length}</p></div>
         <div className={cardClass}><p className="text-[10px] text-ink-3">Closed positions</p><p className="mt-1 font-mono text-base font-bold text-ink">{closedPositions.length}</p></div>
       </div>
+      {snapshot?.marginCall && <p role="alert" className="mt-3 rounded-lg border border-down/30 bg-down/10 p-3 text-xs font-bold text-down">Margin call threshold reached. New positions may be rejected; reduce exposure or add virtual funds.</p>}
       <div className="mt-4 rounded-xl border border-line/15 bg-canvas/25 p-3">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-bold text-ink">New market order</h4><span className="text-xs font-mono text-ink-2">Bid {bid?.toFixed(digits) ?? '—'} · Ask {ask?.toFixed(digits) ?? '—'}</span></div>
         <div className="grid gap-3 sm:grid-cols-4">
