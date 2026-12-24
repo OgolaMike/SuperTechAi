@@ -283,7 +283,8 @@ export function closeMarketPosition(args: {
     commission: roundMoney(position.commission + exitCommission), netProfit,
     closeReason: args.reason ?? 'MANUAL',
   };
-  // Entry commission and accrued swap were already posted to balance when incurred.\n  const balanceDelta = roundMoney(grossProfit - exitCommission);
+  // Entry commission and accrued swap were already posted to balance when incurred.
+  const balanceDelta = roundMoney(grossProfit - exitCommission);
   const next: VirtualAccountState = {
     ...account,
     balance: roundMoney(account.balance + balanceDelta),
