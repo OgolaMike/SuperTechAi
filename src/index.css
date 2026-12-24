@@ -1199,3 +1199,144 @@ nav[aria-label="Main navigation"] button:not([aria-current="page"]):hover {
     max-width: 100%;
   }
 }
+
+
+/* Accessible, complete light theme: no dark islands inside a light workspace. */
+:root .market-chart {
+  --chart-canvas: #080d18;
+  --chart-text: #e2e8f0;
+  --chart-muted: #94a3b8;
+  --chart-tag: #111d2e;
+}
+.light body {
+  background-color: rgb(var(--canvas));
+  background-image: linear-gradient(180deg, #f8fafc 0%, #eef3f8 100%) !important;
+  color: rgb(var(--ink));
+}
+.light #root,
+.light .supertech-workspace {
+  background-color: transparent !important;
+  color: rgb(var(--ink));
+}
+.light .market-chart {
+  --chart-canvas: #f8fafc;
+  --chart-text: #172033;
+  --chart-muted: #475569;
+  --chart-tag: #fff7df;
+  background: #f8fafc !important;
+  color: #172033 !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 16px 42px -28px rgb(15 23 42 / .24) !important;
+}
+.light .market-chart__toolbar,
+.light .market-chart__footer {
+  background: #eef3f8 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+.light .market-chart__toolbar .text-white,
+.light .market-chart__toolbar .text-slate-200,
+.light .market-chart__toolbar .text-slate-300,
+.light .market-chart__footer .text-slate-300 {
+  color: #1e293b !important;
+}
+.light .market-chart__toolbar button,
+.light .market-chart button {
+  color: #1e293b !important;
+  border-color: #94a3b8 !important;
+  background-color: #ffffff !important;
+}
+.light .market-chart svg {
+  background: #f8fafc;
+}
+.light .market-chart svg [stroke="#cbd5e1"] {
+  stroke: #94a3b8 !important;
+}
+.light .market-chart svg [fill="#cbd5e1"],
+.light .market-chart svg [fill="#94a3b8"] {
+  fill: #475569 !important;
+}
+.light .market-chart svg [fill="#f8df91"],
+.light .market-chart svg [stroke="#f8df91"] {
+  fill: #b7791f !important;
+  stroke: #b7791f !important;
+}
+.light .market-chart svg [fill="#111d2e"] {
+  fill: #fff7df !important;
+}
+.light .market-chart svg [data-testid="bb-mean-price-label"] {
+  fill: #f5b700 !important;
+  stroke: #713f12 !important;
+  stroke-width: 1.4px;
+}
+.light .market-chart svg [data-testid="bb-mean-price-label"] + text {
+  fill: #422006 !important;
+  font-weight: 900;
+}
+/* Yellow/gold annotations use a dark outline and dark lettering for reliable contrast. */
+.market-chart svg [data-testid="higher-timeframe-context-candle"] rect:last-of-type {
+  stroke: #b7791f;
+  stroke-width: 1.5;
+}
+.light .market-chart svg [data-testid="higher-timeframe-context-candle"] rect:last-of-type {
+  fill: #fff7df;
+  stroke: #a16207;
+}
+.light .market-chart svg [data-testid="higher-timeframe-context-candle"] text {
+  fill: #713f12;
+}
+/* Replace dark utility surfaces throughout the application, not just the page background. */
+.light .supertech-workspace [class*="bg-[#050"],
+.light .supertech-workspace [class*="bg-[#060"],
+.light .supertech-workspace [class*="bg-[#071"],
+.light .supertech-workspace [class*="bg-[#080"],
+.light .supertech-workspace [class*="bg-[#0a"],
+.light .supertech-workspace [class*="bg-[#0b"],
+.light .supertech-workspace [class*="bg-[#0c"],
+.light .supertech-workspace [class*="bg-[#111"] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #172033 !important;
+  border-color: #cbd5e1 !important;
+}
+.light .supertech-workspace [class*="bg-[#050"] *,
+.light .supertech-workspace [class*="bg-[#060"] *,
+.light .supertech-workspace [class*="bg-[#071"] *,
+.light .supertech-workspace [class*="bg-[#080"] *,
+.light .supertech-workspace [class*="bg-[#0a"] *,
+.light .supertech-workspace [class*="bg-[#0b"] *,
+.light .supertech-workspace [class*="bg-[#0c"] *,
+.light .supertech-workspace [class*="bg-[#111"] * {
+  color: #172033 !important;
+}
+.light .supertech-workspace [class*="bg-[#050"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#060"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#071"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#080"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#0a"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#0b"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#0c"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#111"] * [class*="text-slate-300"] {
+  color: #475569 !important;
+}
+.light .supertech-workspace [class*="border-white/"] {
+  border-color: #cbd5e1 !important;
+}
+.light .supertech-workspace input,
+.light .supertech-workspace select,
+.light .supertech-workspace textarea {
+  background: #ffffff !important;
+  color: #172033 !important;
+  border-color: #94a3b8 !important;
+}
+.light .supertech-workspace input::placeholder,
+.light .supertech-workspace textarea::placeholder {
+  color: #64748b !important;
+}
+.light .supertech-workspace .psar-follow-trend-analysis {
+  color: #ffffff !important;
+}
+.light .maintenance-screen {
+  background: #f8fafc !important;
+  color: #172033 !important;
+}
