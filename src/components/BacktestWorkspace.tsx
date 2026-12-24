@@ -115,7 +115,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     setLoading(true);
     setLoadMessage('');
     setLoadedCandles([]);
-    setSimulated([]);
+    
     try {
       const start = Math.floor(new Date(startDate + 'T00:00:00').getTime() / 1000);
       const end = Math.floor(new Date(endDate + 'T23:59:59').getTime() / 1000);
@@ -227,8 +227,6 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
           </div>
         </div>
       </section>
-
-      <VirtualTradingPanel symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
       <VirtualTradingPanel key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
