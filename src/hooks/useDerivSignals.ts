@@ -714,8 +714,8 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         binanceTradePollTimer = setInterval(() => {
           for (const asset of selectedMarkets) {
             void fetchBinanceRecentTrades(asset.symbol, 100).then((trades) => {
-              const previous = lastPolledTrade.get(asset.symbol);
               for (const trade of trades) {
+                const previous = lastPolledTrade.get(asset.symbol);
                 if (previous && (trade.epoch < previous.epoch ||
                     (trade.epoch === previous.epoch && trade.price === previous.price))) continue;
                 applyTick(asset.symbol, trade.epoch, trade.price);
