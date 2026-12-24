@@ -243,17 +243,12 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
 
       <VirtualTradingPanel symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
+      <VirtualTradingPanel key={symbol} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
+
       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-        <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-          <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
-          <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Signals are educational references; open any position manually in the virtual terminal.</p>
-          {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
-        </div>
-        <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-          <h3 className="font-bold text-ink">Simulated practice entries</h3>
-          <p className="mt-2 text-xs leading-5 text-ink-3">These local entries are isolated from broker accounts and live trading. No real orders are sent.</p>
-          {simulated.length ? <div className="mt-3 space-y-2">{simulated.map((order) => <div key={order.id} className="rounded-xl border border-line/10 bg-canvas/35 p-3 text-xs"><div className="flex justify-between"><strong className={order.direction === 'BUY' ? 'text-up' : 'text-down'}>{order.direction} practice entry</strong><span className="text-ink-3">{new Date(order.epoch * 1000).toLocaleString()}</span></div><p className="mt-2 text-ink-2">Entry {formatPrice(order.entry, asset?.digits ?? 4)} · SL {formatPrice(order.stop, asset?.digits ?? 4)} · TP2 {formatPrice(order.target, asset?.digits ?? 4)}</p></div>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">Copy a revealed signal to create your first practice entry.</p>}
-        </div>
+        <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
+        <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Signals are educational references; open any position manually in the virtual terminal.</p>
+        {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
       </section>
     </>}
     <p className="rounded-xl border border-line/10 bg-surface/[.025] p-3 text-[11px] leading-5 text-ink-3">Data availability varies by instrument, timeframe and provider retention. The displayed date range is the range actually returned. This first replay workspace uses Deriv historical candles and the existing confirmed MA20 crossover signal engine; it does not represent tick-by-tick fills or broker execution.</p>
