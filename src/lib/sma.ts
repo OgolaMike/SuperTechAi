@@ -283,6 +283,70 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   };
 }
 
+export type LiveCrossEvaluation = {
+  gap: number | null;
+  baselineGap: number | null;
+  baselinePrice: number | null;
+  signal: Signal | null;
+};
+
+/** Detect an SMA360 price cross from the forming candle, without waiting for close. */
+export function evaluateLiveCrossover(
+  timeframe: Timeframe,
+  candles: Candle[],
+  nowEpoch: number,
+  previousGap?: number,
+  previousPrice?: number,
+): LiveCrossEvaluation {
+  const ordered = [...candles].sort((a, b) => a.epoch - b.epoch);
+  const confirmed = ordered.filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
+  const forming = ordered[ordered.length - 1];
+  if (!forming || forming.epoch + timeframe.granularity <= nowEpoch || confirmed.length < SMA_PERIOD) {
+    return { gap: null, baselineGap: null, baselinePrice: null, signal: null };
+  }
+
+  const baseWindow = confirmed.slice(-SMA_PERIOD);
+  const baseCloses = baseWindow.map((candle) => candle.close);
+  const baselineMean = baseCloses.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
+  const baselineVariance = baseCloses.reduce((sum, value) => sum + (value - baselineMean) ** 2, 0) / SMA_PERIOD;
+  const baselineDeviation = Math.sqrt(baselineVariance);
+  const baselinePrice = baseWindow[baseWindow.length - 1].close;
+  const baselineGap = baselinePrice - baselineMean;
+
+  const liveCloses = [...baseCloses.slice(1), forming.close];
+  const liveMean = liveCloses.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
+  const liveVariance = liveCloses.reduce((sum, value) => sum + (value - liveMean) ** 2, 0) / SMA_PERIOD;
+  const liveDeviation = Math.sqrt(liveVariance);
+  const gap = forming.close - liveMean;
+  const fromGap = previousGap ?? baselineGap;
+  const fromPrice = previousPrice ?? baselinePrice;
+
+  const direction: Direction | null = fromGap <= 0 && gap > 0
+    ? 'BUY'
+    : fromGap >= 0 && gap < 0
+      ? 'SELL'
+      : null;
+  if (!direction || baselineDeviation <= 0 || liveDeviation <= 0) {
+    return { gap, baselineGap, baselinePrice, signal: null };
+  }
+
+  const denominator = fromGap - gap;
+  if (denominator === 0) return { gap, baselineGap, baselinePrice, signal: null };
+  const fraction = Math.max(0, Math.min(1, fromGap / denominator));
+  const entry = fromPrice + (forming.close - fromPrice) * fraction;
+  const meanAtCross = baselineMean + (liveMean - baselineMean) * fraction;
+  const deviationAtCross = baselineDeviation + (liveDeviation - baselineDeviation) * fraction;
+  const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
+  if (!levels) return { gap, baselineGap, baselinePrice, signal: null };
+
+  return {
+    gap,
+    baselineGap,
+    baselinePrice,
+    signal: { direction, signalEpoch: nowEpoch, levels, outcome: evaluateOutcome(direction, levels, [forming]) },
+  };
+}
+
 export function mergeCandle(candles: Candle[], incoming: Candle): Candle[] {
   const index = candles.findIndex((candle) => candle.epoch === incoming.epoch);
   if (index === -1) {
