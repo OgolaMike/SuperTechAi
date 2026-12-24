@@ -550,8 +550,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     'Z',
   ].join(' ');
 
-  const bbUpperFillPath = stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item.upper25)}` : '').filter(Boolean).join(' ') + ' ' + stats.map((item, index) => item ? [x(index), y(item.mean)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => `L ${px} ${py}`).join(' ') + ' Z';
-  const bbLowerFillPath = stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item.mean)}` : '').filter(Boolean).join(' ') + ' ' + stats.map((item, index) => item ? [x(index), y(item.lower25)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => `L ${px} ${py}`).join(' ') + ' Z';
   const bandPoints: Array<[number, number, number] | null> = stats.map((item, index) =>
     item ? [x(index), y(item.upper25), y(item.lower25)] : null
   );
@@ -668,11 +666,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       <div ref={chartViewportRef} data-testid="chart-viewport" className="w-full overflow-x-auto overscroll-x-contain touch-auto">
         <svg ref={chartSvgRef} data-context-candle={resolvedHigherTimeframeCandle ? "ready" : "missing"} data-context-timeframe={resolvedHigherTimeframeLabel ?? ""} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
-            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
-              <stop offset="50%" stopColor="#bfdbfe" stopOpacity="0.10" />
-              <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.20" />
-            </linearGradient>
             <clipPath id={gradientId + '-bb35-clip'}><path d={bb35ClipPath} /></clipPath>
             <filter id={`${gradientId}-context-progress-glow`} x="-250%" y="-250%" width="600%" height="600%">
               <feGaussianBlur stdDeviation="2.8" result="blur" />
@@ -691,7 +684,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           })}
 
           {parabolicSarVisible && bb35ClipPath && <g data-testid="bollinger-direction-zones" data-shading-geometry="psar" data-bollinger-direction={direction ?? 'NONE'} clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={bollingerRegimeColor} fillOpacity="0.17" />)}</g>}
-          {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
           {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ff304f" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper35') && <path d={linePath('upper35')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
