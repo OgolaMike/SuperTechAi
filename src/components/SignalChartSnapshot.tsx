@@ -520,10 +520,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     );
   }
 
-  // Candle bodies must shrink with the actual slot width. A fixed 5px minimum
-  // makes dense 1,000-bar views overlap and look like solid blocks.
-  const bodyW = Math.max(0.8, Math.min(42, candleSpacing * 0.68));
-  const wickWidth = Math.max(0.65, Math.min(2.2, candleSpacing * 0.3));
+  // Width zoom changes candle bodies, not the gap between neighbouring candles.
+  // Keep a 4px visual gap at normal zoom; in very dense views, scale that gap
+  // proportionally so every candle still has its own slot without overlap.
+  const candleGap = Math.min(4, candleSpacing * 0.28);
+  const bodyW = Math.max(0.35, Math.min(42, candleSpacing - candleGap));
+  const wickWidth = Math.max(0.35, Math.min(2.2, bodyW * 0.3));
   const zoneRects = breakRetestZones.map((zone) => {
     const breakIndex = data.findIndex((candle) => candle.epoch >= zone.breakEpoch);
     const startX = breakIndex < 0 ? PAD.left : x(breakIndex);
