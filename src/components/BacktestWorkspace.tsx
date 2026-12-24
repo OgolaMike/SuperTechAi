@@ -243,7 +243,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
 
       <VirtualTradingPanel symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
-      <VirtualTradingPanel key={symbol} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
+      <VirtualTradingPanel key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
         <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
