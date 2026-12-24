@@ -27,7 +27,7 @@ const HOURLY_GRANULARITY = 3600;
 const DAILY_GRANULARITY = 86400;
 const WEEKLY_GRANULARITY = 604800;
 const MONTHLY_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => ['1M', '3M', '6M', '12M'].includes(timeframe.label));
-const ALL_ASSET_M30_HISTORY = 200;
+const ALL_ASSET_M30_HISTORY = 1440;
 // Coalesce live updates at roughly one frame on common 60 Hz displays.
 // This reduces the previous 50 ms batching ceiling while avoiding per-tick React renders.
 const LIVE_PRICE_FLUSH_MS = 16;
