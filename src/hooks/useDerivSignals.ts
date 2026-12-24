@@ -252,6 +252,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     let derivLoaded = false;
     let binanceLoaded = false;
     let stopped = false;
+    let binanceTradePollTimer: ReturnType<typeof setInterval> | null = null;
     const publishAssets = () => setAssets([...derivAssets, ...binanceAssets]);
     const markLoaded = () => {
       if (stopped) return;
@@ -668,7 +669,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       watchedRef.current = new Set([...watchedRef.current, ...allMarkets.map((asset) => asset.symbol)]);
       const loadMarketTasks = (markets: Asset[]) => markets.flatMap((asset) =>
         NATIVE_TIMEFRAMES.map((timeframe) => async () => {
-          const candles = await fetchBinanceCandles(asset.symbol, timeframe, timeframe.candleCount);
+          const isSelected = selectedRef.current.includes(asset.symbol);
+          const historyCount = timeframe.granularity === DAILY_GRANULARITY && isSelected ? 12000 : timeframe.candleCount;
+          const candles = await fetchBinanceCandles(asset.symbol, timeframe, historyCount);
           if (stopped) return;
           candlesRef.current[asset.symbol] ??= {};
           candlesRef.current[asset.symbol][timeframe.granularity] = candles;
@@ -676,6 +679,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
           const confirmedEpoch = latestConfirmedEpoch(candles, timeframe.granularity, Math.floor(Date.now() / 1000));
           if (confirmedEpoch !== null) computedConfirmedRef.current[`${asset.symbol}:${timeframe.granularity}`] = confirmedEpoch;
           recompute(asset.symbol, timeframe.granularity);
+          refreshLiveEntry(asset.symbol, timeframe.granularity, candles);
           if (timeframe.granularity === HOURLY_GRANULARITY) hydrateSyntheticFromHourly(asset.symbol, candles);
           if (timeframe.granularity === DAILY_GRANULARITY) hydrateWeeklyFromDaily(asset.symbol, candles);
         }),
@@ -691,8 +695,28 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
           trades: await fetchBinanceRecentTrades(asset.symbol).catch(() => []),
         })));
         if (stopped) return;
-        for (const item of recentTrades) publishSecondChartHistory(item.asset.symbol, item.trades.map((trade) => ({ symbol: item.asset.symbol, ...trade })));
+        const lastPolledTrade = new Map<string, { epoch: number; price: number }>();
+        for (const item of recentTrades) {
+          publishSecondChartHistory(item.asset.symbol, item.trades.map((trade) => ({ symbol: item.asset.symbol, ...trade })));
+          const latest = item.trades[item.trades.length - 1];
+          if (latest) lastPolledTrade.set(item.asset.symbol, latest);
+        }
         binanceTradeStream.start(selectedMarkets.map((asset) => asset.symbol), (symbol, epoch, price) => applyTick(symbol, epoch, price));
+        // REST polling is a safety net if a browser/network blocks the Binance
+        // WebSocket. It keeps selected crypto charts, entries and targets live.
+        binanceTradePollTimer = setInterval(() => {
+          for (const asset of selectedMarkets) {
+            void fetchBinanceRecentTrades(asset.symbol, 100).then((trades) => {
+              const previous = lastPolledTrade.get(asset.symbol);
+              for (const trade of trades) {
+                if (previous && (trade.epoch < previous.epoch ||
+                    (trade.epoch === previous.epoch && trade.price === previous.price))) continue;
+                applyTick(asset.symbol, trade.epoch, trade.price);
+                lastPolledTrade.set(asset.symbol, trade);
+              }
+            }).catch(() => undefined);
+          }
+        }, 10_000);
       }
       binanceStream.start(allMarkets.map((asset) => asset.symbol), NATIVE_TIMEFRAMES, (granularity, candle) => applyCandle(candle.symbol ?? '', granularity, candle));
       binanceLoaded = true;
@@ -711,6 +735,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       stopped = true;
       binanceStream.stop();
       binanceTradeStream.stop();
+      if (binanceTradePollTimer) clearInterval(binanceTradePollTimer);
       unsubStatus();
       unsubOpen();
       unsubOhlc();
@@ -725,7 +750,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       pendingChartUpdatesRef.current = {};
       client.stop();
     };
-  }, [activeSymbolsKey, recompute]);
+  }, [activeSymbolsKey, recompute, refreshLiveEntry]);
 
   return { assets, states, status, lastTick, prices, loaded };
 }
