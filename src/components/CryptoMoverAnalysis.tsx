@@ -6,7 +6,7 @@ import type { SignalLearningModel } from '@/lib/aiLearning';
 import { BinanceStream, fetchBinanceCandles } from '@/lib/binance';
 import type { Candle } from '@/lib/deriv';
 import { computeTfState, mergeCandle, OFFICIAL_TIMEFRAMES, type TfState, type Timeframe } from '@/lib/sma';
-import { formatPrice } from '@/lib/sma';
+import { STRATEGY_PERIOD, formatPrice } from '@/lib/sma';
 
 type Props = {
   symbol: string;
@@ -24,7 +24,7 @@ function describeMarket(state: TfState) {
   const price = state.lastClose;
   const sma = state.currentSma;
   const deviation = state.stdDev;
-  if (price == null || sma == null || deviation == null || state.candles.length < 20) {
+  if (price == null || sma == null || deviation == null || state.candles.length < STRATEGY_PERIOD) {
     return {
       bias: 'Building analysis',
       detail: 'More confirmed candles are needed before the market structure can be assessed.',
@@ -42,7 +42,7 @@ function describeMarket(state: TfState) {
   const bias = price > sma ? 'Bullish bias' : price < sma ? 'Bearish bias' : 'Neutral bias';
   const band = price >= upper ? 'At / above upper band' : price <= lower ? 'At / below lower band' : 'Inside Bollinger Bands';
   const volatilityPct = price !== 0 ? (deviation * 2.5 / price) * 100 : 0;
-  const structureCandles = state.candles.slice(-20);
+  const structureCandles = state.candles.slice(-STRATEGY_PERIOD);
   const support = Math.min(...structureCandles.map((candle) => candle.low));
   const resistance = Math.max(...structureCandles.map((candle) => candle.high));
   const momentum = momentumPct > 0.15 ? `Positive · +${momentumPct.toFixed(2)}% over 6 candles`
@@ -51,14 +51,14 @@ function describeMarket(state: TfState) {
   return {
     bias,
     detail: price > sma
-      ? 'Price is trading above its 20-period average. Watch for sustained closes and pullbacks before treating the move as a confirmed entry.'
+      ? 'Price is trading above its 360-period average. Watch for sustained closes and pullbacks before treating the move as a confirmed entry.'
       : price < sma
-      ? 'Price is trading below its 20-period average. Watch for sustained closes and rebounds before treating the move as a confirmed entry.'
-      : 'Price is close to its 20-period average; direction is not yet established.',
+      ? 'Price is trading below its 360-period average. Watch for sustained closes and rebounds before treating the move as a confirmed entry.'
+      : 'Price is close to its 360-period average; direction is not yet established.',
     momentum,
     band,
     volatility: `${volatilityPct.toFixed(2)}% band distance from the mean`,
-    structure: `20-candle support ${formatPrice(support, 6)} · resistance ${formatPrice(resistance, 6)}`,
+    structure: `360-candle support ${formatPrice(support, 6)} · resistance ${formatPrice(resistance, 6)}`,
   };
 }
 

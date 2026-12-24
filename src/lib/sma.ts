@@ -16,14 +16,14 @@ export const OFFICIAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 300, label: 'M5', role: 'Full signal analysis · 5-minute candles', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 900, label: 'M15', role: 'Full signal analysis · 15-minute candles', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 1800, label: 'M30', role: 'Market structure and confirmation', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 3600, label: 'H1', role: 'Short-term confirmation', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 3600, label: 'H1', role: 'Short-term confirmation', candleCount: 5000 },
   { granularity: 7200, label: 'H2', role: 'Short-term structure', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 10800, label: 'H3', role: 'Intermediate structure', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 14400, label: 'H4', role: 'Primary signal timeframe', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 21600, label: 'H6', role: 'Higher-timeframe confirmation', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 28800, label: 'H8', role: 'Higher-timeframe trend', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 43200, label: 'H12', role: 'Major market context', candleCount: CHART_HISTORY_CANDLES },
-  { granularity: 86400, label: 'D1', role: 'Daily market context', candleCount: CHART_HISTORY_CANDLES },
+  { granularity: 86400, label: 'D1', role: 'Daily market context', candleCount: 5000 },
   { granularity: 604800, label: 'W1', role: 'Highest timeframe · weekly bias', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 2678400, label: '1M', role: 'Monthly market context', candleCount: CHART_HISTORY_CANDLES },
   { granularity: 7948800, label: '3M', role: 'Quarterly market context', candleCount: CHART_HISTORY_CANDLES },
@@ -152,7 +152,8 @@ export type Asset = {
 export const DEFAULT_ASSET = 'R_25';
 export const MAX_MONITORED_ASSETS = 1;
 
-const SMA_PERIOD = 20;
+export const STRATEGY_PERIOD = 360;
+const SMA_PERIOD = STRATEGY_PERIOD;
 const BB_DEVIATION = 2.5;
 
 export type TfState = {
@@ -207,7 +208,7 @@ function rollingStats(values: number[], period: number): Stats[] {
   });
 }
 
-// Signals follow the simple rule: a confirmed close above SMA20 is BUY; below is SELL.
+// Signals follow the simple rule: a confirmed close above SMA360 is BUY; below is SELL.
 // Emit a fresh signal when the direction changes, avoiding duplicate alerts on every candle.
 
 // M15 is the minimum timeframe eligible for automation.
@@ -220,12 +221,12 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
   const orderedCandles = [...candles].sort((a, b) => a.epoch - b.epoch);
   const confirmed = orderedCandles.filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
 
-  // Every timeframe receives independent SMA20, Bollinger, crossover, and
+  // Every timeframe receives independent SMA360, Bollinger, crossover, and
   // outcome calculations. A signal's timeframe remains explicit in its state.
   const stats = rollingStats(confirmed.map((candle) => candle.close), SMA_PERIOD);
   const signals: Signal[] = [];
 
-  // Detect only a real confirmed close-through of SMA20.
+  // Detect only a real confirmed close-through of SMA360.
   // Interpolate the crossing point between the two confirmed closes so entry is
   // fixed at the cross itself, not delayed to the later candle close.
   for (let i = SMA_PERIOD; i < confirmed.length; i += 1) {
@@ -253,9 +254,11 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
 
     signals.push({
       direction,
-      signalEpoch: Math.floor(confirmed[i - 1].epoch + timeframe.granularity * fraction),
+      signalEpoch: Math.floor(confirmed[i - 1].epoch + timeframe.granularity + timeframe.granularity * fraction),
       levels,
-      outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
+      // Include the forming candle after the signal candle. Its high/low are
+      // refreshed by live ticks, allowing TP/SL hits to register before close.
+      outcome: evaluateOutcome(direction, levels, orderedCandles.filter((candle) => candle.epoch > confirmed[i].epoch)),
     });
   }
 
@@ -277,6 +280,70 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
     bbHigh: hasBands ? latest.mean! + BB_DEVIATION * latest.deviation! : null,
     bbLow: hasBands ? latest.mean! - BB_DEVIATION * latest.deviation! : null,
     updatedEpoch: confirmed[lastIndex]?.epoch ?? null,
+  };
+}
+
+export type LiveCrossEvaluation = {
+  gap: number | null;
+  baselineGap: number | null;
+  baselinePrice: number | null;
+  signal: Signal | null;
+};
+
+/** Detect an SMA360 price cross from the forming candle, without waiting for close. */
+export function evaluateLiveCrossover(
+  timeframe: Timeframe,
+  candles: Candle[],
+  nowEpoch: number,
+  previousGap?: number,
+  previousPrice?: number,
+): LiveCrossEvaluation {
+  const ordered = [...candles].sort((a, b) => a.epoch - b.epoch);
+  const confirmed = ordered.filter((candle) => candle.epoch + timeframe.granularity <= nowEpoch);
+  const forming = ordered[ordered.length - 1];
+  if (!forming || forming.epoch + timeframe.granularity <= nowEpoch || confirmed.length < SMA_PERIOD) {
+    return { gap: null, baselineGap: null, baselinePrice: null, signal: null };
+  }
+
+  const baseWindow = confirmed.slice(-SMA_PERIOD);
+  const baseCloses = baseWindow.map((candle) => candle.close);
+  const baselineMean = baseCloses.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
+  const baselineVariance = baseCloses.reduce((sum, value) => sum + (value - baselineMean) ** 2, 0) / SMA_PERIOD;
+  const baselineDeviation = Math.sqrt(baselineVariance);
+  const baselinePrice = baseWindow[baseWindow.length - 1].close;
+  const baselineGap = baselinePrice - baselineMean;
+
+  const liveCloses = [...baseCloses.slice(1), forming.close];
+  const liveMean = liveCloses.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
+  const liveVariance = liveCloses.reduce((sum, value) => sum + (value - liveMean) ** 2, 0) / SMA_PERIOD;
+  const liveDeviation = Math.sqrt(liveVariance);
+  const gap = forming.close - liveMean;
+  const fromGap = previousGap ?? baselineGap;
+  const fromPrice = previousPrice ?? baselinePrice;
+
+  const direction: Direction | null = fromGap <= 0 && gap > 0
+    ? 'BUY'
+    : fromGap >= 0 && gap < 0
+      ? 'SELL'
+      : null;
+  if (!direction || baselineDeviation <= 0 || liveDeviation <= 0) {
+    return { gap, baselineGap, baselinePrice, signal: null };
+  }
+
+  const denominator = fromGap - gap;
+  if (denominator === 0) return { gap, baselineGap, baselinePrice, signal: null };
+  const fraction = Math.max(0, Math.min(1, fromGap / denominator));
+  const entry = fromPrice + (forming.close - fromPrice) * fraction;
+  const meanAtCross = baselineMean + (liveMean - baselineMean) * fraction;
+  const deviationAtCross = baselineDeviation + (liveDeviation - baselineDeviation) * fraction;
+  const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
+  if (!levels) return { gap, baselineGap, baselinePrice, signal: null };
+
+  return {
+    gap,
+    baselineGap,
+    baselinePrice,
+    signal: { direction, signalEpoch: nowEpoch, levels, outcome: evaluateOutcome(direction, levels, [{ ...forming, high: forming.close, low: forming.close }]), live: true },
   };
 }
 

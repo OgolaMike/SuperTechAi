@@ -1,7 +1,6 @@
 import type { Candle } from './deriv';
 import type { Timeframe } from './sma';
 
-const REST_BASE = 'https://data-api.binance.vision/api/v3';
 const STREAM_BASE = 'wss://stream.binance.com:443/stream?streams=';
 const REST_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com', 'https://api2.binance.com', 'https://api3.binance.com'];
 const EXCLUDED_BASES = new Set(['USDC','USDT','BUSD','TUSD','FDUSD','DAI','USDP','EUR','GBP','AEUR','PAXG']);
@@ -87,44 +86,57 @@ export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
 export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, count: number): Promise<Candle[]> {
   const interval = INTERVALS[timeframe.granularity];
   if (!interval) throw new Error(`Unsupported Binance timeframe: ${timeframe.label}`);
+  const targetCount = Math.min(12000, Math.max(2, Math.floor(count)));
   const failures: string[] = [];
+
+  // Binance returns at most 1,000 klines per request. Page backwards so
+  // SMA360 and synthetic higher timeframes have a real warm-up history.
   for (const host of REST_HOSTS) {
-    const upstreamUrl = `${host}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${Math.min(1000, count)}`;
-    try {
-      const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
-        headers: { accept: 'application/json' },
-        cache: 'no-store',
-      });
-      if (!response.ok) {
-        const diagnostic = await response.json().catch(() => null) as { error?: string } | null;
-        failures.push(`${new URL(host).hostname}: HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}`);
-        continue;
+    const byEpoch = new Map<number, Candle>();
+    let endTime = Date.now();
+    let pages = 0;
+    while (byEpoch.size < targetCount && pages < Math.ceil(targetCount / 1000) + 1) {
+      const limit = Math.min(1000, targetCount - byEpoch.size);
+      const upstreamUrl = `${host}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}&endTime=${endTime}`;
+      try {
+        const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
+          headers: { accept: 'application/json' },
+          cache: 'no-store',
+        });
+        if (!response.ok) {
+          const diagnostic = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(`HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}`);
+        }
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows)) throw new Error('invalid candle response');
+        const candles = rows.flatMap((row: unknown): Candle[] => {
+          if (!Array.isArray(row) || row.length < 6) return [];
+          const epoch = Math.floor(Number(row[0]) / 1000);
+          const open = Number(row[1]), high = Number(row[2]), low = Number(row[3]), close = Number(row[4]);
+          if (!Number.isFinite(epoch) || epoch <= 0 || ![open, high, low, close].every(Number.isFinite) ||
+              open <= 0 || high <= 0 || low <= 0 || close <= 0 || high < low) return [];
+          return [{ epoch, open, high, low, close, symbol }];
+        }).sort((a, b) => a.epoch - b.epoch);
+        if (candles.length === 0) break;
+        for (const candle of candles) byEpoch.set(candle.epoch, candle);
+        const oldestEpochMs = Number((rows[0] as unknown[])[0]);
+        if (!Number.isFinite(oldestEpochMs) || oldestEpochMs <= 0 || candles.length < limit) break;
+        const nextEndTime = oldestEpochMs - 1;
+        if (nextEndTime >= endTime) break;
+        endTime = nextEndTime;
+        pages += 1;
+      } catch (error) {
+        failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
+        break;
       }
-      const rows: unknown = await response.json();
-      if (!Array.isArray(rows)) {
-        failures.push(`${new URL(host).hostname}: invalid candle response`);
-        continue;
-      }
-      const candles = rows.map((row: unknown): Candle | null => {
-        if (!Array.isArray(row) || row.length < 6) return null;
-        const epoch = Math.floor(Number(row[0]) / 1000);
-        const open = Number(row[1]), high = Number(row[2]), low = Number(row[3]), close = Number(row[4]);
-        if (!Number.isFinite(epoch) || epoch <= 0 || ![open, high, low, close].every(Number.isFinite) ||
-            open <= 0 || high <= 0 || low <= 0 || close <= 0 || high < low) return null;
-        return { epoch, open, high, low, close, symbol } satisfies Candle;
-      }).filter((candle): candle is Candle => candle !== null);
-      if (candles.length < 2) {
-        failures.push(`${new URL(host).hostname}: fewer than two valid candles`);
-        continue;
-      }
-      return candles.sort((a, b) => a.epoch - b.epoch);
-    } catch (error) {
-      failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
     }
+    const candles = [...byEpoch.values()].sort((a, b) => a.epoch - b.epoch);
+    if (candles.length >= 2) return candles;
+    failures.push(`${new URL(host).hostname}: fewer than two valid candles`);
   }
+
   // Binance REST can be unavailable from some regions or edge networks.
-  // Fall back to OKX public spot candles for the same USDT pair; this is chart
-  // data only and does not alter the app's signal or execution engines.
+  // Fall back to OKX public spot candles for supported USDT intervals.
   const okxBars: Record<string, string> = {
     M30: '30m', H1: '1H', H2: '2H', H3: '3H', H4: '4H',
     H6: '6H', H8: '8H', H12: '12H', D1: '1Dutc', W1: '1W',
@@ -137,7 +149,7 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
         const target = new URL('https://www.okx.com/api/v5/market/candles');
         target.searchParams.set('instId', instrument);
         target.searchParams.set('bar', okxBar);
-        target.searchParams.set('limit', String(Math.min(300, count)));
+        target.searchParams.set('limit', String(Math.min(300, targetCount)));
         const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(target.toString())}`, {
           headers: { accept: 'application/json' }, cache: 'no-store',
         });
@@ -173,21 +185,27 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
 }
 
 export async function fetchBinanceRecentTrades(symbol: string, limit = 1000): Promise<Array<{ epoch: number; price: number }>> {
-  const upstreamUrl = `${REST_BASE}/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=${Math.min(1000, Math.max(100, limit))}`;
-  const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error(`Binance recent trades unavailable for ${symbol}: ${response.status}`);
-  const rows: unknown = await response.json();
-  if (!Array.isArray(rows)) throw new Error(`Binance returned invalid recent trades for ${symbol}`);
-  return rows.flatMap((row: unknown) => {
-    if (typeof row !== 'object' || row === null) return [];
-    const trade = row as Record<string, unknown>;
-    const epoch = Math.floor(Number(trade.T) / 1000);
-    const price = Number(trade.p);
-    return Number.isFinite(epoch) && Number.isFinite(price) ? [{ epoch, price }] : [];
-  });
+  const safeLimit = Math.min(1000, Math.max(100, Math.floor(limit)));
+  const failures: string[] = [];
+  for (const host of REST_HOSTS) {
+    try {
+      const upstreamUrl = `${host}/api/v3/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=${safeLimit}`;
+      const rows: unknown = await fetchMarketProxyJson<unknown>(upstreamUrl);
+      if (!Array.isArray(rows)) throw new Error('invalid recent-trades response');
+      const trades = rows.flatMap((row: unknown) => {
+        if (typeof row !== 'object' || row === null) return [];
+        const trade = row as Record<string, unknown>;
+        const epoch = Math.floor(Number(trade.T) / 1000);
+        const price = Number(trade.p);
+        return Number.isFinite(epoch) && Number.isFinite(price) && price > 0 ? [{ epoch, price }] : [];
+      }).sort((a, b) => a.epoch - b.epoch);
+      if (trades.length) return trades;
+      throw new Error('no valid recent trades returned');
+    } catch (error) {
+      failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
+    }
+  }
+  throw new Error(`Binance recent trades unavailable for ${symbol}. ${failures.join(' | ')}`);
 }
 
 function chunkStreams(streams: string[], maxPerConnection = 900): string[][] {

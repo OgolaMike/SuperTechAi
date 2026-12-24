@@ -1,4 +1,4 @@
-import { TIMEFRAMES, type Asset, type TfState } from './sma';
+import { STRATEGY_PERIOD, TIMEFRAMES, type Asset, type TfState } from './sma';
 import type { Candle } from './deriv';
 
 export type BreakRetestSetup = {
@@ -42,12 +42,12 @@ function findSetup(candles: Candle[], direction: 'BUY' | 'SELL', granularity: nu
   // live candle remains visible on the chart but cannot trigger an early entry.
   const now = Math.floor(Date.now() / 1000);
   const closedCandles = candles.filter(c => c.epoch + granularity <= now);
-  if (closedCandles.length < 35) return null;
+  if (closedCandles.length < STRATEGY_PERIOD) return null;
   candles = closedCandles;
   const from = Math.max(2, candles.length - 100);
   const side = direction === 'BUY' ? 'high' : 'low';
   const levels = pivots(candles, side, from, candles.length - 3);
-  const atrWindow = candles.slice(-20);
+  const atrWindow = candles.slice(-STRATEGY_PERIOD);
   const avgRange = atrWindow.reduce((sum, c) => sum + c.high - c.low, 0) / atrWindow.length;
   const tolerance = Math.max(avgRange * 0.18, candles[candles.length - 1].close * 0.00015);
   for (let p = levels.length - 1; p >= 0; p--) {

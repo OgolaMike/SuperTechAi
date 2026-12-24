@@ -28,6 +28,8 @@ export type Signal = {
   signalEpoch: number;
   levels: SignalLevels;
   outcome: SignalOutcome;
+  /** True when this entry was issued from a live quote before candle close. */
+  live?: boolean;
 };
 
 export type SignalView = {
@@ -66,34 +68,48 @@ export function buildLevels(
   return sign * (levels.tp1 - entry) > 0 ? levels : null;
 }
 
-// Checks confirmed candle closes only, in time order. The stop or TP3 closes the record.
+// Evaluate the traded range, not just the candle close. This also works on a
+// forming candle: its high/low are updated as live prices arrive, so a target
+// is recorded on the first update that reaches it and remains recorded after a pullback.
+// If TP and SL are both inside one OHLC candle, their order is unknowable; use
+// conservative stop-first ordering rather than inventing a favourable sequence.
 export function evaluateOutcome(
   direction: Direction,
   levels: SignalLevels,
   candlesAfter: Candle[],
 ): SignalOutcome {
-  const sign = direction === 'BUY' ? 1 : -1;
-  const reachedTarget = (close: number, target: number) => sign * (close - target) >= 0;
-  const reachedStop = (close: number, stop: number) => sign * (close - stop) <= 0;
+  const reachedTarget = (candle: Candle, target: number) => direction === 'BUY'
+    ? candle.high >= target
+    : candle.low <= target;
+  const reachedStop = (candle: Candle, stop: number) => direction === 'BUY'
+    ? candle.low <= stop
+    : candle.high >= stop;
 
   let tp1Epoch: number | null = null;
   let tp2Epoch: number | null = null;
   let tp3Epoch: number | null = null;
   let slEpoch: number | null = null;
 
-  for (const candle of candlesAfter) {
+  for (const candle of [...candlesAfter].sort((a, b) => a.epoch - b.epoch)) {
     if (slEpoch !== null || tp3Epoch !== null) break;
-    if (tp1Epoch === null && reachedTarget(candle.close, levels.tp1)) tp1Epoch = candle.epoch;
-    if (tp2Epoch === null && reachedTarget(candle.close, levels.tp2)) tp2Epoch = candle.epoch;
-    if (tp3Epoch === null && reachedTarget(candle.close, levels.tp3)) tp3Epoch = candle.epoch;
-    if (tp3Epoch === null && reachedStop(candle.close, levels.stopLoss)) slEpoch = candle.epoch;
+    const stopTouched = reachedStop(candle, levels.stopLoss);
+    const target1Touched = tp1Epoch === null && reachedTarget(candle, levels.tp1);
+    const target2Touched = tp2Epoch === null && reachedTarget(candle, levels.tp2);
+    const target3Touched = tp3Epoch === null && reachedTarget(candle, levels.tp3);
+    if (stopTouched) {
+      slEpoch = candle.epoch;
+      break;
+    }
+    if (target1Touched) tp1Epoch = candle.epoch;
+    if (target2Touched) tp2Epoch = candle.epoch;
+    if (target3Touched) tp3Epoch = candle.epoch;
   }
 
   const status: SignalStatus =
     tp3Epoch !== null ? 'TP3'
+    : slEpoch !== null ? 'Stopped'
     : tp2Epoch !== null ? 'TP2'
     : tp1Epoch !== null ? 'TP1'
-    : slEpoch !== null ? 'Stopped'
     : 'Open';
 
   return {

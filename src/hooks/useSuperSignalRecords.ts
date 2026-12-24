@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SuperSignal } from '@/lib/intelligence';
+import type { TfState } from '@/lib/sma';
 import { fetchIndependentSuperSignalRecords, upsertIndependentSuperSignalRecords } from '@/lib/independentApi';
 
 export type SuperSignalRecord = {
@@ -23,7 +24,7 @@ function toRow(signal:SuperSignal):SuperSignalRecord {
  created_at:new Date(signal.signalEpoch*1000).toISOString()};
 }
 function readRows():SuperSignalRecord[]{try{const value=JSON.parse(localStorage.getItem(KEY)??'[]');return Array.isArray(value)?value as SuperSignalRecord[]:[]}catch{return[]}}
-export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean){
+export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,states:Record<string,Record<number,TfState>>){
  const [records,setRecords]=useState<SuperSignalRecord[]>(readRows);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState<string|null>(null);
@@ -36,8 +37,27 @@ export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean){
   if(!loaded||!signals.length)return;
   const byKey=new Map(readRows().map(row=>[row.signal_key,row]));
   for(const signal of signals){const row=toRow(signal);if(!seen.current.has(row.signal_key)){seen.current.add(row.signal_key);if(!byKey.has(row.signal_key))byKey.set(row.signal_key,row)}}
+  // Refresh saved Super Signal outcomes from the shared timeframe engine on
+  // every market update. This keeps TP/SL timestamps even after a pullback.
+  for(const [symbol,byGranularity] of Object.entries(states)){
+   for(const state of Object.values(byGranularity)){
+    for(const signal of state.signals){
+     const key=`${symbol}|${state.granularity}|${signal.signalEpoch}|${signal.direction}`;
+     const previous=byKey.get(key);
+     if(!previous)continue;
+     byKey.set(key,{...previous,
+      tp1_hit_epoch:signal.outcome.tp1Epoch??previous.tp1_hit_epoch,
+      tp2_hit_epoch:signal.outcome.tp2Epoch??previous.tp2_hit_epoch,
+      tp3_hit_epoch:signal.outcome.tp3Epoch??previous.tp3_hit_epoch,
+      sl_hit_epoch:signal.outcome.slEpoch??previous.sl_hit_epoch,
+      status:signal.outcome.status,
+      closed:signal.outcome.closed,
+     });
+    }
+   }
+  }
   const next=[...byKey.values()].sort((a,b)=>b.signal_epoch-a.signal_epoch).slice(0,300);
   try{localStorage.setItem(KEY,JSON.stringify(next));setRecords(next);setError(null);void (async()=>{for(let i=0;i<next.length;i+=50)await upsertIndependentSuperSignalRecords(next.slice(i,i+50) as unknown as Array<Record<string,unknown>>);})().catch(()=>setError('History is saved on this device; cross-device sync is not configured yet'))}catch{setError('This device could not save signal history')}
- },[signals,loaded]);
+ },[signals,loaded,states]);
  return {records,loading,error,refresh};
 }
