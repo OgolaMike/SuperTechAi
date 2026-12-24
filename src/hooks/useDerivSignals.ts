@@ -757,7 +757,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       pendingChartUpdatesRef.current = {};
       client.stop();
     };
-  }, [activeSymbolsKey, recompute, refreshLiveEntry]);
+  }, [activeSymbolsKey, recompute, refreshLiveEntry, refreshOutcomes]);
 
   return { assets, states, status, lastTick, prices, loaded };
 }
