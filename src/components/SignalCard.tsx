@@ -140,7 +140,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
             <p className="mt-2 border-t border-white/30 pt-2 text-[10px] font-medium text-white">Trend context only · Uses the same Parabolic SAR settings and direction shown on the chart. It does not change signal entries or targets.</p>
           </div>
 
-          <EntryTime epoch={signal.signalEpoch + tf.granularity} direction={signal.direction} />
+          <EntryTime epoch={signal.signalEpoch} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
           <LevelList rows={buildRows(signal)} digits={asset.digits} />
           {showChart && <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />}
@@ -166,7 +166,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           {loading ? <Loader2 className="h-6 w-6 animate-spin text-ink-3" /> : <Minus className="h-6 w-6 text-ink-3" />}
           <div className="text-base font-semibold text-ink-2">{marketClosed ? 'Market closed' : loading ? 'Loading market data' : 'No new signal'}</div>
           <div className="text-sm text-ink-3">
-            {marketClosed ? 'This market is closed for the weekend. Signals will update when it reopens.' : loading ? 'Waiting for recent price data.' : 'No crossover has closed yet.'}
+            {marketClosed ? 'This market is closed for the weekend. Signals will update when it reopens.' : loading ? 'Waiting for recent price data.' : 'Price has not crossed SMA360 yet. A live cross is signalled immediately.'}
           </div>
         </div>
       )}
