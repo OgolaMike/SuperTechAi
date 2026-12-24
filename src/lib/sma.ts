@@ -254,7 +254,7 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
 
     signals.push({
       direction,
-      signalEpoch: Math.floor(confirmed[i - 1].epoch + timeframe.granularity * fraction),
+      signalEpoch: Math.floor(confirmed[i - 1].epoch + timeframe.granularity + timeframe.granularity * fraction),
       levels,
       // Include the forming candle after the signal candle. Its high/low are
       // refreshed by live ticks, allowing TP/SL hits to register before close.
