@@ -1,4 +1,4 @@
-import { OFFICIAL_TIMEFRAMES, type Asset, type TfState } from './sma';
+import { OFFICIAL_TIMEFRAMES, STRATEGY_PERIOD, type Asset, type TfState } from './sma';
 import type { Direction } from './signals';
 
 export type StopOrderStatus = 'WAITING' | 'ENTRY HIT' | 'TARGET HIT' | 'STOP-LOSS HIT' | 'INVALIDATED' | 'EXPIRED';
@@ -64,11 +64,11 @@ function resolveOutcome(direction: Direction, entry: number, stop: number, targe
 }
 
 function scanTimeframe(asset: Asset, state: TfState | undefined, currentPrice: number, nowEpoch: number): StopOrderIdea[] {
-  if (!state || state.candles.length < 30 || !Number.isFinite(currentPrice) || currentPrice <= 0) return [];
+  if (!state || state.candles.length < STRATEGY_PERIOD || !Number.isFinite(currentPrice) || currentPrice <= 0) return [];
   const candles = state.candles;
   const granularity = state.granularity;
   const from = Math.max(2, candles.length - MAX_PATTERN_AGE_BARS - 2);
-  const recentRanges = candles.slice(-20).map(c => Math.max(0, c.high - c.low));
+  const recentRanges = candles.slice(-STRATEGY_PERIOD).map(c => Math.max(0, c.high - c.low));
   const avgRange = recentRanges.reduce((a, b) => a + b, 0) / Math.max(1, recentRanges.length);
   const tolerance = Math.max(avgRange * 0.35, currentPrice * 0.00005, 10 ** (-asset.digits) * 3);
   const ideas: StopOrderIdea[] = [];
