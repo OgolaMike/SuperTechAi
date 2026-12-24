@@ -6,13 +6,13 @@ import {
 } from '@/lib/virtualTradingAccount';
 import type { Candle } from '@/lib/deriv';
 
-type Props = { symbol: string; digits: number; candle: Candle | null; spread: number; onSpreadChange: (value: number) => void; onAccountActiveChange: (active: boolean) => void };
+type Props = { symbol: string; digits: number; candle: Candle | null; candles: Candle[]; spread: number; onSpreadChange: (value: number) => void; onAccountActiveChange: (active: boolean) => void };
 
 const fieldClass = 'min-h-10 w-full rounded-lg border border-line/15 bg-canvas px-3 text-sm text-ink';
 const cardClass = 'rounded-xl border border-line/15 bg-canvas/35 p-3';
 const money = (value: number, currency: string) => new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);
 
-export function VirtualTradingPanel({ symbol, digits, candle, spread, onSpreadChange, onAccountActiveChange }: Props) {
+export function VirtualTradingPanel({ symbol, digits, candle, candles, spread, onSpreadChange, onAccountActiveChange }: Props) {
   const [deposit, setDeposit] = useState('10000');
   const [currency, setCurrency] = useState('USD');
   const [leverage, setLeverage] = useState('100');
@@ -51,25 +51,31 @@ export function VirtualTradingPanel({ symbol, digits, candle, spread, onSpreadCh
   const ask = bid === null ? null : bid + spread;
 
   useEffect(() => {
-    if (!account || !spec || !candle || processedEpoch.current === candle.epoch) return;
-    if (processedEpoch.current !== null && candle.epoch < processedEpoch.current) {
-      processedEpoch.current = candle.epoch;
+    if (!account || !spec || candles.length === 0) return;
+    const latestEpoch = candles[candles.length - 1].epoch;
+    if (processedEpoch.current !== null && latestEpoch < processedEpoch.current) {
+      processedEpoch.current = latestEpoch;
+      setAccount(null);
+      setMessage('Replay moved backwards. The virtual account was cleared to prevent future trade outcomes from leaking into earlier history. Create a new account to continue.');
       return;
     }
-    if (processedEpoch.current === null) {
-      processedEpoch.current = candle.epoch;
-      return;
-    }
+    if (processedEpoch.current === null) processedEpoch.current = account.lastEpoch || latestEpoch;
+    const unseen = candles.filter((item) => item.epoch > (processedEpoch.current ?? 0));
+    if (unseen.length === 0) return;
     try {
-      setAccount((current) => current ? evaluateCandleStops({
-        account: current, symbol, epoch: candle.epoch, open: candle.open, high: candle.high,
-        low: candle.low, close: candle.close, spread, spec,
-      }) : current);
-      processedEpoch.current = candle.epoch;
+      let next = account;
+      for (const item of unseen) {
+        next = evaluateCandleStops({
+          account: next, symbol, epoch: item.epoch, open: item.open, high: item.high,
+          low: item.low, close: item.close, spread, spec,
+        });
+      }
+      processedEpoch.current = unseen[unseen.length - 1].epoch;
+      setAccount(next);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to update virtual positions.');
     }
-  }, [account, spec, candle, symbol, spread]);
+  }, [account, spec, candles, symbol, spread]);
 
   const startAccount = () => {
     try {
