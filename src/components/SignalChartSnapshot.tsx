@@ -623,7 +623,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
 
   return (
     <section id={anchorId} className="market-chart scroll-mt-[50vh] overflow-hidden rounded-2xl border border-white/20 bg-[#080d18] text-white shadow-[0_18px_55px_-28px_rgba(0,0,0,.9)]" aria-label={`Premium ${timeframe} market chart`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
+      <div className="market-chart__toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <span className="rounded-md border border-amber-300/25 bg-amber-300/[0.06] px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">{resolvedHigherTimeframeLabel} context</span>}
@@ -688,7 +688,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             const gy = y(price);
             return <g key={index}>
               <line x1={PAD.left} x2={svgWidth - PAD.right} y1={gy} y2={gy} stroke="#cbd5e1" strokeOpacity="0.16" strokeDasharray="3 7" />
-              <text x={svgWidth - PAD.right + 10} y={gy + 4} fill="#cbd5e1" fontSize="13" fontWeight="500">{price.toFixed(digits)}</text>
+              <text x={svgWidth - PAD.right + 10} y={gy + 4} fill="var(--chart-text)" fontSize="13" fontWeight="500">{price.toFixed(digits)}</text>
             </g>;
           })}
 
@@ -753,19 +753,19 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               x2={higherCandleX}
               y1={y(resolvedHigherTimeframeCandle.open)}
               y2={y(resolvedHigherTimeframeCandle.open)}
-              stroke="#f8df91"
+              stroke="#f5b700"
               strokeWidth="1.25"
               strokeDasharray="3 5"
               strokeOpacity="0.42"
               vectorEffect="non-scaling-stroke"
             />
-            <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3" fill="#f8df91" fillOpacity="0.62" />
+            <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3" fill="#f5b700" fillOpacity="0.62" />
           </g>}
           {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
             <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} strokeWidth="4" strokeLinecap="round" />
             <rect x={higherCandleX - 9} y={y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)) - y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)))} rx="2" fill={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} stroke="#f8df91" strokeWidth="1.2" />
-            <rect x={higherCandleX - 62} y={HEIGHT - PAD.bottom + 10} width="124" height="22" rx="6" fill="#111d2e" stroke="#d6b85f" strokeOpacity=".7" />
-            <text x={higherCandleX} y={HEIGHT - PAD.bottom + 24} fill="#ffe7a0" fontSize="9" fontWeight="800" textAnchor="middle">CURRENT {resolvedHigherTimeframeLabel} CANDLE</text>
+            <rect x={higherCandleX - 62} y={HEIGHT - PAD.bottom + 10} width="124" height="22" rx="6" fill="var(--chart-tag)" stroke="#b7791f" strokeOpacity=".7" />
+            <text x={higherCandleX} y={HEIGHT - PAD.bottom + 24} fill="#fbbf24" fontSize="9" fontWeight="800" textAnchor="middle">CURRENT {resolvedHigherTimeframeLabel} CANDLE</text>
           </g>}
           {Number.isFinite(chartLivePrice) && chartLivePrice > 0 && <g data-testid="live-price-line" aria-label={`Live price ${chartLivePrice.toFixed(digits)}`}>
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(chartLivePrice)} y2={y(chartLivePrice)} stroke="#67e8f9" strokeWidth="2.2" strokeOpacity=".96" />
@@ -807,7 +807,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             <rect x={zone.startX} y={zone.top} width={Math.max(12, svgWidth - PAD.right - zone.startX)} height={zone.height}
               rx="3" fill={zone.color} fillOpacity="0.24" stroke={zone.color} strokeWidth="3" strokeDasharray="9 3" />
             <rect x={zone.startX + 5} y={Math.max(PAD.top + 4, zone.top + 4)} width="118" height="22" rx="4" fill={zone.color} fillOpacity="0.95" />
-            <text x={zone.startX + 12} y={Math.max(PAD.top + 19, zone.top + 19)} fill="#07111f" fontSize="12" fontWeight="900">
+            <text x={zone.startX + 12} y={Math.max(PAD.top + 19, zone.top + 19)} fill="#ffffff" fontSize="12" fontWeight="900">
               {zone.direction} · BREAK / RETEST
             </text>
             <text x={Math.min(svgWidth - PAD.right - 220, zone.startX + 132)} y={Math.max(PAD.top + 19, zone.top + 19)}
@@ -867,14 +867,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             const index = Math.round((data.length - 1) * step / 4);
             return <g key={step}>
               <line x1={x(index)} x2={x(index)} y1={HEIGHT - PAD.bottom} y2={HEIGHT - PAD.bottom + 5} stroke="#94a3b8" strokeOpacity="0.6" />
-              <text x={x(index)} y={HEIGHT - 14} textAnchor="middle" fill="#94a3b8" fontSize="12">{timeLabel(data[index].epoch, granularity)}</text>
+              <text x={x(index)} y={HEIGHT - 14} textAnchor="middle" fill="var(--chart-muted)" fontSize="12">{timeLabel(data[index].epoch, granularity)}</text>
             </g>;
           })}
-          <text x={PAD.left + 2} y={HEIGHT - 14} fill="#94a3b8" fontSize="10" fontWeight="700" letterSpacing="1.4">SUPERTECH AI · MARKET INTELLIGENCE</text>
+          <text x={PAD.left + 2} y={HEIGHT - 14} fill="var(--chart-muted)" fontSize="10" fontWeight="700" letterSpacing="1.4">SUPERTECH AI · MARKET INTELLIGENCE</text>
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] text-slate-300 sm:px-5">
+      <div className="market-chart__footer flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/10 bg-[#0c1423] px-4 py-3 text-[10px] text-slate-300 sm:px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-rose-500" /> Upper band</span>
           <span className="flex items-center gap-2"><i className="h-1 w-5 rounded-full bg-yellow-400" /> SMA 360</span>
