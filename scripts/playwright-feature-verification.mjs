@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const baseUrl = 'http://127.0.0.1:4173';
 
 async function verifyRotationContract() {
-  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource] = await Promise.all([
+  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource, liveFeedSource, strategySource, binanceSource] = await Promise.all([
     readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
     readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
@@ -16,6 +16,9 @@ async function verifyRotationContract() {
     readFile(new URL('../src/components/DashboardView.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/SignalCard.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/lib/parabolicSar.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/hooks/useDerivSignals.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lib/sma.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lib/binance.ts', import.meta.url), 'utf8'),
   ]);
   const webManifest = JSON.parse(webManifestText);
   assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
@@ -39,6 +42,15 @@ async function verifyRotationContract() {
   assert.doesNotMatch(signalCardSource, /BB opportunity|gradeBollingerOpportunity|bollingerGrade/, 'BB opportunity grading must be removed from signal cards');
   assert.match(sarHelperSource, /PARABOLIC_SAR_STEP = 0\.009/, 'Shared SAR step must retain the chart setting');
   assert.match(sarHelperSource, /PARABOLIC_SAR_MAXIMUM = 0\.2/, 'Shared SAR maximum must retain the chart setting');
+  assert.match(strategySource, /export function evaluateLiveCrossover/, 'SMA360 entry detection must evaluate live prices');
+  assert.match(strategySource, /confirmed\.length < SMA_PERIOD/, 'Live crossover must wait for a complete 360-candle baseline');
+  assert.match(liveFeedSource, /refreshLiveEntry\(symbol, granularity, next\)/, 'Every live tick must evaluate entry crossings');
+  assert.match(liveFeedSource, /for \(const timeframe of LIVE_TIMEFRAMES\)/, 'Live ticks must update all dashboard timeframes');
+  assert.match(liveFeedSource, /const existingAsset = next\[assetSymbol\] \?\? emptyTimeframes\(\)/, 'A live crypto candle must create missing chart state');
+  assert.match(liveFeedSource, /binanceTradePollTimer = setInterval/, 'Selected Binance assets must have a REST live-feed fallback');
+  assert.match(binanceSource, /targetCount = Math\.min\(12000/, 'Binance candle history must support paginated warm-up requests');
+  assert.match(binanceSource, /endTime=\$\{endTime\}/, 'Binance history must page backwards instead of stopping at 1,000 candles');
+  assert.match(dashboardSource, /tf\.candles\.length < STRATEGY_PERIOD/, 'Dashboard must distinguish SMA360 warm-up from no crossover');
 }
 
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
