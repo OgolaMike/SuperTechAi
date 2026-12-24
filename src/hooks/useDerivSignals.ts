@@ -159,13 +159,14 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
           : tp1Epoch !== null ? 'TP1'
           : 'Open';
         const outcome = { tp1Epoch, tp2Epoch, tp3Epoch, slEpoch, status, closed: tp3Epoch !== null || slEpoch !== null };
-        if (outcome.tp1Epoch !== signal.outcome.tp1Epoch ||
-            outcome.tp2Epoch !== signal.outcome.tp2Epoch ||
-            outcome.tp3Epoch !== signal.outcome.tp3Epoch ||
-            outcome.slEpoch !== signal.outcome.slEpoch ||
-            outcome.status !== signal.outcome.status ||
-            outcome.closed !== signal.outcome.closed) changed = true;
-        return changed ? { ...signal, outcome } : signal;
+        const signalChanged = outcome.tp1Epoch !== signal.outcome.tp1Epoch ||
+          outcome.tp2Epoch !== signal.outcome.tp2Epoch ||
+          outcome.tp3Epoch !== signal.outcome.tp3Epoch ||
+          outcome.slEpoch !== signal.outcome.slEpoch ||
+          outcome.status !== signal.outcome.status ||
+          outcome.closed !== signal.outcome.closed;
+        if (signalChanged) changed = true;
+        return signalChanged ? { ...signal, outcome } : signal;
       });
       if (!changed) return previous;
       return {
