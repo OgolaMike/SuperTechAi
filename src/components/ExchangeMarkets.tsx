@@ -85,7 +85,7 @@ export function ExchangeMarkets({ aiModel, onNavigate }: Props) {
       if (absolute < STRATEGY_PERIOD - 1) return null;
       const values = candles.slice(absolute - STRATEGY_PERIOD + 1, absolute + 1).map((candle) => candle.close);
       const average = values.reduce((sum, value) => sum + value, 0) / STRATEGY_PERIOD;
-      const deviation = Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / 20);
+      const deviation = Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / STRATEGY_PERIOD);
       return { average, upper: average + 2.5 * deviation, lower: average - 2.5 * deviation };
     };
     const stats = visible.map((_, index) => mean(index));
