@@ -26,13 +26,17 @@ async function verifyRotationContract() {
   assert.match(terminalSource, /orientation\.lock\('landscape'\)/, 'Mobile workspace must offer a landscape orientation lock');
   assert.match(terminalSource, /landscape-mode-control/, 'Mobile workspace must expose the landscape control');
   assert.match(styles, /@media \(orientation: landscape\) and \(max-height: 600px\)/, 'Landscape workspace layout rules must be present');
+  assert.match(styles, /\.light \.market-chart__toolbar/, 'Chart toolbar must switch to a light surface in light theme');
+  assert.match(styles, /--chart-canvas: #f8fafc/, 'Chart SVG must use a light canvas in light theme');
+  assert.ok(styles.includes('.light [class*="bg-[#050"]'), 'Dark utility surfaces must be normalized throughout light workspace');
   assert.match(chartExportSource, /if \(card\.hit && index >= 1 && index <= 3\)/, 'Downloaded signal images must mark achieved TP1–TP3 cards');
   assert.match(chartExportSource, /context\.lineWidth = 9/, 'Downloaded hit-target ticks must be large and prominent');
   assert.match(chartExportSource, /context\.shadowBlur = 18/, 'Downloaded hit-target ticks must have a visible glow');
-  assert.match(chartExportSource, /data-testid="entry-direction-label"/, 'BUY/SELL must be anchored to the entry-price line');
-  assert.match(chartExportSource, /y\(levels\.entry\) - 11/, 'BUY/SELL label must align with the entry-price level');
-  assert.doesNotMatch(chartExportSource, /y\(data\[signalIndex\]\.close\) - 42/, 'Signal direction badge must not be positioned over the signal candle');
-  assert.doesNotMatch(chartExportSource, /r="7" fill=\{direction === 'BUY'/, 'No oversized marker may cover the signal candle');
+  assert.match(chartExportSource, /data-testid="signal-origin-label"/, 'BUY/SELL label must return at the signal-origin candle');
+  assert.match(chartExportSource, /anchorPrice = isBuy \? origin\.low : origin\.high/, 'BUY labels must sit below their candle and SELL labels above');
+  assert.match(chartExportSource, /data-testid="entry-direction-label"/, 'Entry price must retain its separate right-axis direction tag');
+  assert.match(chartExportSource, /data-testid="bollinger-direction-zones"/, 'Bollinger Bands, not PSAR, must drive the coloured chart zones');
+  assert.doesNotMatch(chartExportSource, /data-testid="parabolic-sar-bb35-regime"/, 'PSAR must not drive chart regime background colours');
   assert.match(dashboardSource, /higherCandleOpenByBucket = useRef\(new Map<string, number>\(\)\)/, 'Extra candle opening price must be pinned per timeframe bucket');
   assert.match(dashboardSource, /open: fixedHigherOpen \?\? latestHigher\.open/, 'Extra candle open must remain fixed as live quotes update');
   assert.match(dashboardSource, /close: liveHigherPrice \?\? latestHigher\.close/, 'Only the extra candle close follows the live quote');
@@ -41,7 +45,7 @@ async function verifyRotationContract() {
   assert.match(signalCardSource, /calculateParabolicSar\(trendCandles\)/, 'Signal-card trend must use the shared chart SAR calculation');
   assert.doesNotMatch(signalCardSource, /BB opportunity|gradeBollingerOpportunity|bollingerGrade/, 'BB opportunity grading must be removed from signal cards');
   assert.match(sarHelperSource, /PARABOLIC_SAR_STEP = 0\.009/, 'Shared SAR step must retain the chart setting');
-  assert.match(sarHelperSource, /PARABOLIC_SAR_MAXIMUM = 0\.2/, 'Shared SAR maximum must retain the chart setting');
+  assert.match(sarHelperSource, /PARABOLIC_SAR_MAXIMUM = 0\.002/, 'Shared SAR maximum must be 0.0020');
   assert.match(strategySource, /export function evaluateLiveCrossover/, 'SMA360 entry detection must evaluate live prices');
   assert.match(strategySource, /confirmed\.length < SMA_PERIOD/, 'Live crossover must wait for a complete 360-candle baseline');
   assert.match(liveFeedSource, /refreshLiveEntry\(symbol, granularity, next\)/, 'Every live tick must evaluate entry crossings');
@@ -108,16 +112,16 @@ async function verifyViewport(name, viewport, challengeSelector) {
     const sarDots = page.getByTestId('parabolic-sar-dot');
     await sarDots.first().waitFor({ state: 'attached' });
     assert.ok(await sarDots.count() > 0, name + ': Parabolic SAR dots should be rendered');
-    const sarRegime = page.getByTestId('parabolic-sar-bb35-regime');
-    await sarRegime.waitFor({ state: 'attached' });
-    const regimeClip = await sarRegime.getAttribute('clip-path');
-    assert.match(regimeClip || '', /bb35-clip/, name + ': SAR regime background must be clipped to the BB 3.5 envelope');
+    const bbZones = page.getByTestId('bollinger-direction-zones');
+    await bbZones.waitFor({ state: 'attached' });
+    const regimeClip = await bbZones.getAttribute('clip-path');
+    assert.match(regimeClip || '', /bb35-clip/, name + ': Bollinger colour zones must be clipped to the BB 3.5 envelope');
     const sarDotColours = await sarDots.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
     assert.ok(sarDotColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': SAR dots must use red/blue regime colours');
-    const regimePaths = sarRegime.locator('path');
-    assert.ok(await regimePaths.count() > 0, name + ': clipped SAR background segments should be rendered');
+    const regimePaths = bbZones.locator('path');
+    assert.equal(await regimePaths.count(), 2, name + ': BB zones must render separate vivid upper-red and lower-blue fills');
     const regimeColours = await regimePaths.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
-    assert.ok(regimeColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': clipped SAR background must use matching red/blue regime colours');
+    assert.ok(regimeColours.includes('#ff304f') && regimeColours.includes('#1677ff'), name + ': BB zones must use vivid red and blue colours');
 
     const timeframeButtons = page.locator('[aria-label="Select Volatility 25 Index timeframe"] button');
     const contextCases = [
