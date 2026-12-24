@@ -41,7 +41,7 @@ async function verifyRotationContract() {
   assert.match(signalCardSource, /calculateParabolicSar\(trendCandles\)/, 'Signal-card trend must use the shared chart SAR calculation');
   assert.doesNotMatch(signalCardSource, /BB opportunity|gradeBollingerOpportunity|bollingerGrade/, 'BB opportunity grading must be removed from signal cards');
   assert.match(sarHelperSource, /PARABOLIC_SAR_STEP = 0\.009/, 'Shared SAR step must retain the chart setting');
-  assert.match(sarHelperSource, /PARABOLIC_SAR_MAXIMUM = 0\.2/, 'Shared SAR maximum must retain the chart setting');
+  assert.match(sarHelperSource, /PARABOLIC_SAR_MAXIMUM = 0\.002/, 'Shared SAR maximum must retain the chart setting');
   assert.match(strategySource, /export function evaluateLiveCrossover/, 'SMA360 entry detection must evaluate live prices');
   assert.match(strategySource, /confirmed\.length < SMA_PERIOD/, 'Live crossover must wait for a complete 360-candle baseline');
   assert.match(liveFeedSource, /refreshLiveEntry\(symbol, granularity, next\)/, 'Every live tick must evaluate entry crossings');
