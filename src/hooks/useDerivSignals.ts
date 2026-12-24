@@ -135,18 +135,30 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   const refreshOutcomes = useCallback((symbol: string, granularity: number, candles: Candle[]) => {
     setStates((previous) => {
       const current = previous[symbol]?.[granularity];
-      if (!current?.signals.length) return previous;
+      const latestCandle = candles[candles.length - 1];
+      if (!current?.signals.length || !latestCandle) return previous;
       let changed = false;
       const signals = current.signals.map((signal) => {
+        if (signal.outcome.closed) return signal;
         const signalCandleEpoch = Math.floor(signal.signalEpoch / granularity) * granularity;
         // The signal is confirmed by the candle after the interpolated cross;
         // only candles after that confirmation candle may resolve its outcome.
         const firstOutcomeEpoch = signalCandleEpoch + 2 * granularity;
-        const outcome = evaluateOutcome(
-          signal.direction,
-          signal.levels,
-          candles.filter((candle) => candle.epoch >= firstOutcomeEpoch),
-        );
+        if (latestCandle.epoch < firstOutcomeEpoch) return signal;
+        // Historical candles were evaluated when the signal state was built.
+        // For live updates, inspect only the newest changing candle to keep the
+        // tick path lightweight and preserve any earlier hit timestamps.
+        const latestHit = evaluateOutcome(signal.direction, signal.levels, [latestCandle]);
+        const tp1Epoch = signal.outcome.tp1Epoch ?? latestHit.tp1Epoch;
+        const tp2Epoch = signal.outcome.tp2Epoch ?? latestHit.tp2Epoch;
+        const tp3Epoch = signal.outcome.tp3Epoch ?? latestHit.tp3Epoch;
+        const slEpoch = signal.outcome.slEpoch ?? latestHit.slEpoch;
+        const status = tp3Epoch !== null ? 'TP3'
+          : slEpoch !== null ? 'Stopped'
+          : tp2Epoch !== null ? 'TP2'
+          : tp1Epoch !== null ? 'TP1'
+          : 'Open';
+        const outcome = { tp1Epoch, tp2Epoch, tp3Epoch, slEpoch, status, closed: tp3Epoch !== null || slEpoch !== null };
         if (outcome.tp1Epoch !== signal.outcome.tp1Epoch ||
             outcome.tp2Epoch !== signal.outcome.tp2Epoch ||
             outcome.tp3Epoch !== signal.outcome.tp3Epoch ||
