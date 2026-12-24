@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol, type PriceTick } from '@/lib/deriv';
+import { evaluateOutcome } from '@/lib/signals';
 import { BinanceStream, BinanceTradeStream, fetchBinanceCandles, fetchBinanceRecentTrades, loadBinanceAssets } from '@/lib/binance';
 import {
   TIMEFRAMES,
@@ -127,6 +128,46 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         [granularity]: state,
       },
     }));
+  }, []);
+
+  // Refresh only outcome fields on every incoming price update. Signal creation
+  // remains based on confirmed candles, but TP/SL hits are intrabar price events.
+  const refreshOutcomes = useCallback((symbol: string, granularity: number, candles: Candle[]) => {
+    setStates((previous) => {
+      const current = previous[symbol]?.[granularity];
+      if (!current?.signals.length) return previous;
+      let changed = false;
+      const signals = current.signals.map((signal) => {
+        const signalCandleEpoch = Math.floor(signal.signalEpoch / granularity) * granularity;
+        // The signal is confirmed by the candle after the interpolated cross;
+        // only candles after that confirmation candle may resolve its outcome.
+        const firstOutcomeEpoch = signalCandleEpoch + 2 * granularity;
+        const outcome = evaluateOutcome(
+          signal.direction,
+          signal.levels,
+          candles.filter((candle) => candle.epoch >= firstOutcomeEpoch),
+        );
+        if (outcome.tp1Epoch !== signal.outcome.tp1Epoch ||
+            outcome.tp2Epoch !== signal.outcome.tp2Epoch ||
+            outcome.tp3Epoch !== signal.outcome.tp3Epoch ||
+            outcome.slEpoch !== signal.outcome.slEpoch ||
+            outcome.status !== signal.outcome.status ||
+            outcome.closed !== signal.outcome.closed) changed = true;
+        return changed ? { ...signal, outcome } : signal;
+      });
+      if (!changed) return previous;
+      return {
+        ...previous,
+        [symbol]: {
+          ...previous[symbol],
+          [granularity]: {
+            ...current,
+            signals,
+            latestSignal: signals[signals.length - 1] ?? null,
+          },
+        },
+      };
+    });
   }, []);
 
   useEffect(() => {
@@ -353,6 +394,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
           next = [...current, { epoch: bucketEpoch, open: price, high: price, low: price, close: price, symbol }].slice(-1500);
         }
         candlesRef.current[symbol][granularity] = next;
+        refreshOutcomes(symbol, granularity, next);
         const confirmedEpoch = latestConfirmedEpoch(next, granularity, Math.floor(Date.now() / 1000));
         const computeKey = `${symbol}:${granularity}`;
         if (confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
@@ -396,6 +438,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       candlesRef.current[symbol] ??= {};
       const nextCandles = mergeCandle(candlesRef.current[symbol][granularity] ?? [], candle);
       candlesRef.current[symbol][granularity] = nextCandles;
+      refreshOutcomes(symbol, granularity, nextCandles);
       if (granularity === HOURLY_GRANULARITY) hydrateSyntheticFromHourly(symbol, nextCandles);
       if (granularity === DAILY_GRANULARITY) { hydrateWeeklyFromDaily(symbol, nextCandles); hydrateMonthlyFromDaily(symbol, nextCandles); }
       // Keep chart candles live independently from closed-candle signal calculations.
