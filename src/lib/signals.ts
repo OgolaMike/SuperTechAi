@@ -105,9 +105,9 @@ export function evaluateOutcome(
 
   const status: SignalStatus =
     tp3Epoch !== null ? 'TP3'
+    : slEpoch !== null ? 'Stopped'
     : tp2Epoch !== null ? 'TP2'
     : tp1Epoch !== null ? 'TP1'
-    : slEpoch !== null ? 'Stopped'
     : 'Open';
 
   return {
