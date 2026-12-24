@@ -38,7 +38,8 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /data-testid="bollinger-direction-zones"/, 'Bollinger signal must drive the coloured chart zones');
   assert.match(chartExportSource, /data-shading-geometry="psar"/, 'PSAR must continue to define the shading segment geometry');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
-  assert.match(chartExportSource, /const bodyW = Math.max\(0\.8, Math.min\(42, candleSpacing \* 0\.68\)\)/, 'Candle bodies must scale down with dense chart spacing');
+  assert.match(chartExportSource, /const candleGap = Math.min\(4, candleSpacing \* 0\.28\)/, 'Candle slots must preserve a visible gap, scaling only when the chart is extremely dense');
+  assert.match(chartExportSource, /const bodyW = Math.max\(0\.35, Math.min\(42, candleSpacing - candleGap\)\)/, 'Width zoom must resize candle bodies while retaining the inter-candle gap');
   assert.match(dashboardSource, /higherCandleOpenByBucket = useRef\(new Map<string, number>\(\)\)/, 'Extra candle opening price must be pinned per timeframe bucket');
   assert.match(dashboardSource, /open: fixedHigherOpen \?\? latestHigher\.open/, 'Extra candle open must remain fixed as live quotes update');
   assert.match(dashboardSource, /close: liveHigherPrice \?\? latestHigher\.close/, 'Only the extra candle close follows the live quote');
