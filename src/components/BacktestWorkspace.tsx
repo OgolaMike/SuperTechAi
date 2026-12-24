@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-react';
 import { DerivClient, type Candle } from '@/lib/deriv';
-import { computeTfState, type Asset, type Timeframe } from '@/lib/sma';
+import { computeTfState, STRATEGY_PERIOD, type Asset, type Timeframe } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
 import { VirtualTradingPanel } from '@/components/VirtualTradingPanel';
 
@@ -73,7 +73,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [loadedCandles, setLoadedCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadMessage, setLoadMessage] = useState('');
-  const [cursor, setCursor] = useState(19);
+  const [cursor, setCursor] = useState(STRATEGY_PERIOD - 1);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [spread, setSpread] = useState(0);
@@ -128,11 +128,11 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       client.start();
       await waitForConnection(client);
       const candles = await client.loadHistoricalCandles(symbol, granularity, start, end);
-      if (candles.length < 20) {
-        throw new Error('The provider returned fewer than 20 candles. Choose a wider date range or another timeframe.');
+      if (candles.length < STRATEGY_PERIOD) {
+        throw new Error('The provider returned fewer than 360 candles. Choose a wider date range or another timeframe.');
       }
       setLoadedCandles(candles);
-      setCursor(19);
+      setCursor(STRATEGY_PERIOD - 1);
       const actualStart = new Date(candles[0].epoch * 1000).toLocaleString();
       const actualEnd = new Date(candles[candles.length - 1].epoch * 1000).toLocaleString();
       setLoadMessage(`Loaded ${candles.length.toLocaleString()} candles · available data: ${actualStart} – ${actualEnd}. Replay is paused; press Play when ready.`);
@@ -231,11 +231,11 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       <VirtualTradingPanel key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-        <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
-        <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Signals are educational references; open any position manually in the virtual terminal.</p>
-        {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
+        <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA360 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
+        <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA360 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Signals are educational references; open any position manually in the virtual terminal.</p>
+        {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA360 crossover signals have appeared in the revealed candles yet.</p>}
       </section>
     </>}
-    <p className="rounded-xl border border-line/10 bg-surface/[.025] p-3 text-[11px] leading-5 text-ink-3">Data availability varies by instrument, timeframe and provider retention. The displayed date range is the range actually returned. This first replay workspace uses Deriv historical candles and the existing confirmed MA20 crossover signal engine; it does not represent tick-by-tick fills or broker execution.</p>
+    <p className="rounded-xl border border-line/10 bg-surface/[.025] p-3 text-[11px] leading-5 text-ink-3">Data availability varies by instrument, timeframe and provider retention. The displayed date range is the range actually returned. This first replay workspace uses Deriv historical candles and the existing confirmed MA360 crossover signal engine; it does not represent tick-by-tick fills or broker execution.</p>
   </section>;
 }
