@@ -20,7 +20,7 @@ export type MarketStructureSarSignal = {
 
 type Pivot = { index: number; price: number };
 const SAR_STEP = 0.02;
-const SAR_MAX = 0.2;
+const SAR_MAX = 0.002;
 const ATR_PERIOD = 14;
 const PIVOT_SIDE = 2;
 
@@ -70,7 +70,8 @@ function calculateSar(candles: Candle[]): number[] {
   let sar = uptrend
     ? Math.min(candles[0].low ?? candles[0].close, candles[1].low ?? candles[1].close)
     : Math.max(candles[0].high ?? candles[0].close, candles[1].high ?? candles[1].close);
-  let af = SAR_STEP;
+  // Keep the initial AF within the explicitly configured maximum.
+  let af = Math.min(SAR_STEP, SAR_MAX);
   result[1] = sar;
 
   for (let i = 2; i < candles.length; i += 1) {
@@ -83,7 +84,7 @@ function calculateSar(candles: Candle[]): number[] {
         uptrend = false;
         sar = extreme;
         extreme = current.low ?? current.close;
-        af = SAR_STEP;
+        af = Math.min(SAR_STEP, SAR_MAX);
       } else if ((current.high ?? current.close) > extreme) {
         extreme = current.high ?? current.close;
         af = Math.min(SAR_MAX, af + SAR_STEP);
