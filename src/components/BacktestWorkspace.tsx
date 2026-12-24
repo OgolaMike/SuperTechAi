@@ -3,6 +3,7 @@ import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-
 import { DerivClient, type Candle } from '@/lib/deriv';
 import { computeTfState, type Asset, type Timeframe } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
+import { VirtualTradingPanel } from '@/components/VirtualTradingPanel';
 
 const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 60, label: 'M1', role: '1-minute candles', candleCount: 5000 },
@@ -49,7 +50,7 @@ function formatPrice(value: number, digits: number) {
   return value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-function SignalRow({ signal, digits, onCopy }: { signal: Signal; digits: number; onCopy: () => void }) {
+function SignalRow({ signal, digits }: { signal: Signal; digits: number }) {
   const buy = signal.direction === 'BUY';
   return <article className="rounded-xl border border-line/15 bg-canvas/35 p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,7 +62,6 @@ function SignalRow({ signal, digits, onCopy }: { signal: Signal; digits: number;
       <span className="text-ink-3">Stop loss</span><span className="text-right font-mono text-down">{formatPrice(signal.levels.stopLoss, digits)}</span>
       <span className="text-ink-3">TP1 / TP2 / TP3</span><span className="text-right font-mono text-up">{formatPrice(signal.levels.tp1, digits)} / {formatPrice(signal.levels.tp2, digits)} / {formatPrice(signal.levels.tp3, digits)}</span>
     </div>
-    <button type="button" onClick={onCopy} className="mt-3 min-h-9 w-full rounded-lg border border-accent/25 bg-accent/[.07] px-3 text-xs font-bold text-accent hover:bg-accent/[.13]">Copy to simulated order</button>
   </article>;
 }
 
@@ -76,7 +76,8 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [cursor, setCursor] = useState(19);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [simulated, setSimulated] = useState<Array<{ id: string; direction: string; entry: number; stop: number; target: number; epoch: number }>>([]);
+  const [spread, setSpread] = useState(0);
+  const [accountActive, setAccountActive] = useState(false);
   const clientRef = useRef<DerivClient | null>(null);
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
@@ -114,7 +115,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     setLoading(true);
     setLoadMessage('');
     setLoadedCandles([]);
-    setSimulated([]);
+    
     try {
       const start = Math.floor(new Date(startDate + 'T00:00:00').getTime() / 1000);
       const end = Math.floor(new Date(endDate + 'T23:59:59').getTime() / 1000);
@@ -160,17 +161,6 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       up: candle.close >= candle.open,
     })) };
   }, [chartCandles]);
-
-  const copySignal = (signal: Signal) => {
-    setSimulated((current) => [...current, {
-      id: `${signal.signalEpoch}-${signal.direction}-${current.length}`,
-      direction: signal.direction,
-      entry: currentCandle?.close ?? signal.levels.entry,
-      stop: signal.levels.stopLoss,
-      target: signal.levels.tp2,
-      epoch: replayEpoch,
-    }]);
-  };
 
   return <section className="mt-8 space-y-5">
     <header className="rounded-2xl border border-accent/20 bg-surface/[.04] p-5">
@@ -230,25 +220,20 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
                 {[1, 2, 5, 10, 25, 50].map((value) => <option key={value} value={value}>{value}×</option>)}
               </select>
             </label>
-            <button type="button" onClick={() => setCursor((value) => Math.max(19, value - 1))} disabled={playing || cursor <= 19} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
+            <button type="button" onClick={() => setCursor((value) => Math.max(19, value - 1))} disabled={playing || cursor <= 19 || accountActive} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
             <button type="button" onClick={() => setCursor((value) => Math.min(loadedCandles.length - 1, value + 1))} disabled={playing || cursor >= loadedCandles.length - 1} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40"><StepForward className="h-3.5 w-3.5"/> Step</button>
             <button type="button" onClick={() => setPlaying((value) => !value)} disabled={cursor >= loadedCandles.length - 1 && !playing} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-accent px-4 text-xs font-black text-slate-950 disabled:opacity-40">{playing ? <Pause className="h-3.5 w-3.5"/> : <Play className="h-3.5 w-3.5"/>}{playing ? 'Pause' : 'Play'}</button>
-            <button type="button" onClick={() => { setPlaying(false); setCursor(19); setSimulated([]); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
+            <button type="button" onClick={() => { setPlaying(false); setCursor(19); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
           </div>
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-          <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
-          <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Copying a signal creates a local practice entry only.</p>
-          {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4} onCopy={() => copySignal(signal)}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
-        </div>
-        <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
-          <h3 className="font-bold text-ink">Simulated practice entries</h3>
-          <p className="mt-2 text-xs leading-5 text-ink-3">These local entries are isolated from broker accounts and live trading. No real orders are sent.</p>
-          {simulated.length ? <div className="mt-3 space-y-2">{simulated.map((order) => <div key={order.id} className="rounded-xl border border-line/10 bg-canvas/35 p-3 text-xs"><div className="flex justify-between"><strong className={order.direction === 'BUY' ? 'text-up' : 'text-down'}>{order.direction} practice entry</strong><span className="text-ink-3">{new Date(order.epoch * 1000).toLocaleString()}</span></div><p className="mt-2 text-ink-2">Entry {formatPrice(order.entry, asset?.digits ?? 4)} · SL {formatPrice(order.stop, asset?.digits ?? 4)} · TP2 {formatPrice(order.target, asset?.digits ?? 4)}</p></div>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">Copy a revealed signal to create your first practice entry.</p>}
-        </div>
+      <VirtualTradingPanel key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
+
+      <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
+        <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA20 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
+        <p className="mb-3 text-xs leading-5 text-ink-3">Signals are recalculated from candles revealed up to the replay cursor and use the existing confirmed MA20 crossover rule. They do not use later candles. Cross-timeframe Super Signal grading is not yet included. Signals are educational references; open any position manually in the virtual terminal.</p>
+        {signals.length ? <div className="space-y-2">{signals.slice(-8).reverse().map((signal) => <SignalRow key={signal.signalEpoch + signal.direction} signal={signal} digits={asset?.digits ?? 4}/>)}</div> : <p className="rounded-xl border border-dashed border-line/20 p-4 text-sm text-ink-3">No confirmed MA20 crossover signals have appeared in the revealed candles yet.</p>}
       </section>
     </>}
     <p className="rounded-xl border border-line/10 bg-surface/[.025] p-3 text-[11px] leading-5 text-ink-3">Data availability varies by instrument, timeframe and provider retention. The displayed date range is the range actually returned. This first replay workspace uses Deriv historical candles and the existing confirmed MA20 crossover signal engine; it does not represent tick-by-tick fills or broker execution.</p>
