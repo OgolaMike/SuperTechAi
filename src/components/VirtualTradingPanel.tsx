@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyRolloverSwap, closeMarketPosition, createVirtualAccount, evaluateCandleStops,
-  getAccountSnapshot, openMarketPosition, type SymbolSpecification,
+  getAccountSnapshot, modifyPositionStops, openMarketPosition, type SymbolSpecification,
   type VirtualAccountState, type VirtualPosition,
 } from '@/lib/virtualTradingAccount';
 import type { Candle } from '@/lib/deriv';
@@ -174,7 +174,7 @@ export function VirtualTradingPanel({ symbol, digits, candle, spread, onSpreadCh
         </div>
       </div>
       <div className="mt-4"><h4 className="mb-2 text-sm font-bold text-ink">Open positions</h4>
-        {openPositions.length ? <div className="space-y-2">{openPositions.map((position) => <PositionRow key={position.id} position={position} currency={currency} digits={digits} quote={account.lastQuotes[symbol]} spec={spec!} onClose={() => closePosition(position)}/>)}</div> : <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">No open positions. Open a BUY or SELL order to begin.</p>}
+        {openPositions.length ? <div className="space-y-2">{openPositions.map((position) => <PositionRow key={position.id} position={position} currency={currency} digits={digits} quote={account.lastQuotes[symbol]} spec={spec!} onClose={() => closePosition(position)} onModify={(sl, tp) => { try { setAccount((current) => current ? modifyPositionStops({ account: current, positionId: position.id, stopLoss: sl, takeProfit: tp }) : current); setMessage(`Protection levels updated for ${position.id}.`); } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to modify position.'); } }}/>)}</div> : <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">No open positions. Open a BUY or SELL order to begin.</p>}
       </div>
       <div className="mt-4"><h4 className="mb-2 text-sm font-bold text-ink">Trade history</h4>
         {closedPositions.length ? <div className="overflow-x-auto rounded-lg border border-line/10"><table className="w-full text-left text-xs"><thead className="text-ink-3"><tr><th className="p-2">Ticket</th><th className="p-2">Side</th><th className="p-2">Lots</th><th className="p-2">Open</th><th className="p-2">Close</th><th className="p-2">Net P/L</th><th className="p-2">Reason</th></tr></thead><tbody>{closedPositions.map((p) => <tr key={p.id} className="border-t border-line/10"><td className="p-2">{p.id}</td><td className="p-2">{p.side}</td><td className="p-2">{p.lots}</td><td className="p-2">{p.entryPrice.toFixed(digits)}</td><td className="p-2">{p.closePrice?.toFixed(digits) ?? '—'}</td><td className="p-2">{money(p.netProfit, currency)}</td><td className="p-2">{p.closeReason}</td></tr>)}</tbody></table></div> : <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">Closed trades will appear here.</p>}
