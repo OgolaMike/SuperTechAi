@@ -396,3 +396,55 @@ export function applyRolloverSwap(args: {
     ],
   };
 }
+
+
+/** Modify protection levels on an existing position without changing its entry. */
+export function modifyPositionStops(args: {
+  account: VirtualAccountState;
+  positionId: string;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+}): VirtualAccountState {
+  const position = args.account.positions.find((item) => item.id === args.positionId && item.status === 'OPEN');
+  if (!position) throw new AccountTradingError('POSITION_NOT_OPEN', 'The selected position is not open.');
+  const stopLoss = args.stopLoss === undefined ? position.stopLoss : args.stopLoss;
+  const takeProfit = args.takeProfit === undefined ? position.takeProfit : args.takeProfit;
+  if ((stopLoss !== null && !finitePositive(stopLoss)) || (takeProfit !== null && !finitePositive(takeProfit)) ||
+      (position.side === 'BUY' && ((stopLoss !== null && stopLoss >= position.entryPrice) || (takeProfit !== null && takeProfit <= position.entryPrice))) ||
+      (position.side === 'SELL' && ((stopLoss !== null && stopLoss <= position.entryPrice) || (takeProfit !== null && takeProfit >= position.entryPrice)))) {
+    throw new AccountTradingError('INVALID_STOPS', 'Stop Loss and Take Profit must remain on the correct side of the entry price.');
+  }
+  return {
+    ...args.account,
+    positions: args.account.positions.map((item) => item.id === args.positionId ? { ...item, stopLoss, takeProfit } : item),
+  };
+}
+
+/** Enforce stop-out by liquidating the most loss-making open position first. */
+export function enforceStopOut(args: {
+  account: VirtualAccountState;
+  specs: Record<string, SymbolSpecification>;
+}): VirtualAccountState {
+  let next = args.account;
+  let snapshot = getAccountSnapshot(next, args.specs);
+  let guard = next.positions.length + 1;
+  while (snapshot.stopOut && guard-- > 0) {
+    const candidates = next.positions
+      .filter((position) => position.status === 'OPEN')
+      .map((position) => {
+        const spec = args.specs[position.symbol];
+        const quote = next.lastQuotes[position.symbol];
+        if (!spec || !quote) return null;
+        return { position, loss: floatingFor(position, quote, spec) };
+      })
+      .filter((item): item is { position: VirtualPosition; loss: number } => item !== null)
+      .sort((a, b) => a.loss - b.loss);
+    const worst = candidates[0];
+    if (!worst) break;
+    const spec = args.specs[worst.position.symbol];
+    const quote = next.lastQuotes[worst.position.symbol];
+    next = closeMarketPosition({ account: next, positionId: worst.position.id, quote, spec, reason: 'STOP_OUT' });
+    snapshot = getAccountSnapshot(next, args.specs);
+  }
+  return next;
+}
