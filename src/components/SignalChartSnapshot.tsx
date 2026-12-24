@@ -816,7 +816,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </text>
           </g>)}
 
-          {direction && signalIndex >= 0 && <g data-testid="signal-origin-label" pointerEvents="none">
+          {direction && signalIndex >= 0 && signalIndex < data.length && <g data-testid="signal-origin-label" pointerEvents="none">
             {(() => {
               const origin = data[signalIndex];
               const isBuy = direction === 'BUY';
