@@ -546,12 +546,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     ...stats.map((item, index) => item ? [x(index), y(item.lower35)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => 'L ' + px + ' ' + py),
     'Z',
   ].join(' ');
-  const sarRegimeSegments = parabolicSar.slice(0, Math.max(0, data.length - 1)).map((sar, index) => {
-    const current = stats[index]; const next = stats[index + 1];
-    if (sar == null || !current || !next) return null;
-    return { key: data[index].epoch, color: sar > data[index].close ? '#ef4444' : '#2563eb', path: 'M ' + x(index) + ' ' + y(current.upper35) + ' L ' + x(index + 1) + ' ' + y(next.upper35) + ' L ' + x(index + 1) + ' ' + y(next.lower35) + ' L ' + x(index) + ' ' + y(current.lower35) + ' Z' };
-  }).filter((segment): segment is { key: number; color: string; path: string } => segment !== null);
 
+  const bbUpperFillPath = stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item.upper25)}` : '').filter(Boolean).join(' ') + ' ' + stats.map((item, index) => item ? [x(index), y(item.mean)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => `L ${px} ${py}`).join(' ') + ' Z';
+  const bbLowerFillPath = stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item.mean)}` : '').filter(Boolean).join(' ') + ' ' + stats.map((item, index) => item ? [x(index), y(item.lower25)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => `L ${px} ${py}`).join(' ') + ' Z';
   const bandPoints: Array<[number, number, number] | null> = stats.map((item, index) =>
     item ? [x(index), y(item.upper25), y(item.lower25)] : null
   );
@@ -625,7 +622,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   }
 
   return (
-    <section id={anchorId} className="scroll-mt-[50vh] overflow-hidden rounded-2xl border border-white/20 bg-[#080d18] text-white shadow-[0_18px_55px_-28px_rgba(0,0,0,.9)]" aria-label={`Premium ${timeframe} market chart`}>
+    <section id={anchorId} className="market-chart scroll-mt-[50vh] overflow-hidden rounded-2xl border border-white/20 bg-[#080d18] text-white shadow-[0_18px_55px_-28px_rgba(0,0,0,.9)]" aria-label={`Premium ${timeframe} market chart`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
@@ -695,15 +692,15 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {parabolicSarVisible && bb35ClipPath && <g data-testid="parabolic-sar-bb35-regime" clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={segment.color} fillOpacity="0.16" />)}</g>}
+          {bb35ClipPath && <g data-testid="bollinger-direction-zones" clipPath={'url(#' + gradientId + '-bb35-clip)'}><path d={bbUpperFillPath} fill="#ff304f" fillOpacity="0.16" /><path d={bbLowerFillPath} fill="#1677ff" fillOpacity="0.18" /></g>}
           {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
-          {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ff304f" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper35') && <path d={linePath('upper35')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('lower25') && <path d={linePath('lower25')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('lower25') && <path d={linePath('lower25')} fill="none" stroke="#1677ff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('lower3') && <path d={linePath('lower3')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('lower35') && <path d={linePath('lower35')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
-          {linePath('mean') && <path d={linePath('mean')} fill="none" stroke="#facc15" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
+          {linePath('mean') && <path d={linePath('mean')} fill="none" stroke="#f5b700" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
 
           {levelsToDraw.map((level) => <g key={level.label}>
             <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(level.value)} y2={y(level.value)} stroke={level.color} strokeWidth={level.width} strokeDasharray={level.dash} strokeOpacity="0.92" />
@@ -819,6 +816,18 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </text>
           </g>)}
 
+          {direction && signalIndex >= 0 && <g data-testid="signal-origin-label" pointerEvents="none">
+            {(() => {
+              const origin = data[signalIndex];
+              const isBuy = direction === 'BUY';
+              const anchorPrice = isBuy ? origin.low : origin.high;
+              const offset = Math.max((origin.high - origin.low) * 0.42, range * 0.012);
+              const labelY = Math.max(PAD.top + 18, Math.min(HEIGHT - PAD.bottom - 18, y(anchorPrice) + (isBuy ? offset : -offset)));
+              const labelX = Math.max(PAD.left + 40, Math.min(svgWidth - PAD.right - 40, x(signalIndex)));
+              const color = isBuy ? '#00a86b' : '#e11d48';
+              return <g><line x1={labelX} x2={labelX} y1={y(anchorPrice)} y2={labelY + (isBuy ? -13 : 13)} stroke={color} strokeWidth="2.5" strokeDasharray="3 2" /><rect x={labelX - 42} y={labelY - 13} width="84" height="26" rx="7" fill={color} stroke="#ffffff" strokeWidth="1.8" /><text x={labelX} y={labelY + 5} textAnchor="middle" fill="#ffffff" fontSize="13" fontWeight="900" letterSpacing=".6">{direction}</text></g>;
+            })()}
+          </g>}
           {direction && levels && <g data-testid="entry-direction-label" pointerEvents="none">
             <rect
               x={svgWidth - PAD.right + 5}
@@ -843,8 +852,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           {latestStats && <>
             <rect data-testid="bb-upper-price-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.upper25 - 11} width="104" height="22" rx="4" fill="#ef4444" />
             <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.upper25 + 4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.upper25.toFixed(digits)}</text>
-            <rect data-testid="bb-mean-price-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.mean - 11} width="104" height="22" rx="4" fill="#eab308" />
-            <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.mean + 4} textAnchor="middle" fill="#111827" fontSize="12" fontWeight="700">{latestStats.mean.toFixed(digits)}</text>
+            <rect data-testid="bb-mean-price-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.mean - 11} width="104" height="22" rx="4" fill="#f5b700" stroke="#713f12" strokeWidth="1.2" />
+            <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.mean + 4} textAnchor="middle" fill="#1f2937" fontSize="12" fontWeight="900">{latestStats.mean.toFixed(digits)}</text>
             <rect data-testid="bb-lower-price-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.lower25 - 11} width="104" height="22" rx="4" fill="#2563eb" />
             <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.lower25 + 4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower25.toFixed(digits)}</text>
           </>}
@@ -861,7 +870,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               <text x={x(index)} y={HEIGHT - 14} textAnchor="middle" fill="#94a3b8" fontSize="12">{timeLabel(data[index].epoch, granularity)}</text>
             </g>;
           })}
-          <text x={PAD.left + 2} y={HEIGHT - 14} fill="#cbd5e1" fontSize="10" fontWeight="700" letterSpacing="1.4">SUPERTECH AI · MARKET INTELLIGENCE</text>
+          <text x={PAD.left + 2} y={HEIGHT - 14} fill="#94a3b8" fontSize="10" fontWeight="700" letterSpacing="1.4">SUPERTECH AI · MARKET INTELLIGENCE</text>
         </svg>
       </div>
 
