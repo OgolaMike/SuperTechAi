@@ -24,7 +24,7 @@ export function calculateParabolicSar(source: Candle[]): Array<number | null> {
     } else {
       sar = Math.max(sar, source[index - 1].high, source[index - 2].high);
       if (source[index].high > sar) {
-        rising = true; sar = extreme; extreme = source[index].high; acceleration = PARABOLIC_SAR_STEP;
+        rising = true; sar = extreme; extreme = source[index].high; acceleration = Math.min(PARABOLIC_SAR_STEP, PARABOLIC_SAR_MAXIMUM);
       } else if (source[index].low < extreme) {
         extreme = source[index].low; acceleration = Math.min(PARABOLIC_SAR_MAXIMUM, acceleration + PARABOLIC_SAR_STEP);
       }
