@@ -201,16 +201,19 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         // The signal is confirmed by the candle after the interpolated cross;
         // only candles after that confirmation candle may resolve its outcome.
         const firstOutcomeEpoch = signalCandleEpoch + 2 * granularity;
-        if (latestCandle.epoch < firstOutcomeEpoch) return signal;
-        // Historical candles were evaluated when the signal state was built.
-        // For live updates, inspect only the newest changing candle to keep the
-        // tick path lightweight and preserve any earlier hit timestamps.
-        const latestHit = evaluateOutcome(signal.direction, signal.levels, [latestCandle]);
+        if (!signal.live && latestCandle.epoch < firstOutcomeEpoch) return signal;
+        // A live entry starts at the observed crossing tick. Use only the latest
+        // quote (not the candle's earlier high/low) so pre-entry extremes cannot
+        // falsely mark a target or stop as reached.
+        const outcomeCandle = signal.live
+          ? { ...latestCandle, high: latestCandle.close, low: latestCandle.close }
+          : latestCandle;
+        const latestHit = evaluateOutcome(signal.direction, signal.levels, [outcomeCandle]);
         const tp1Epoch = signal.outcome.tp1Epoch ?? latestHit.tp1Epoch;
         const tp2Epoch = signal.outcome.tp2Epoch ?? latestHit.tp2Epoch;
         const tp3Epoch = signal.outcome.tp3Epoch ?? latestHit.tp3Epoch;
         const slEpoch = signal.outcome.slEpoch ?? latestHit.slEpoch;
-        const status = tp3Epoch !== null ? 'TP3'
+        const status: Signal['outcome']['status'] = tp3Epoch !== null ? 'TP3'
           : slEpoch !== null ? 'Stopped'
           : tp2Epoch !== null ? 'TP2'
           : tp1Epoch !== null ? 'TP1'
