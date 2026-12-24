@@ -66,9 +66,8 @@ export function VirtualTradingPanel({ symbol, digits, candle, candles, spread, o
       let next = account;
       let previousEpoch = processedEpoch.current ?? account.lastEpoch;
       for (const item of unseen) {
-        const previousDay = new Date(previousEpoch * 1000).toISOString().slice(0, 10);
-        const currentDay = new Date(item.epoch * 1000).toISOString().slice(0, 10);
-        if (currentDay !== previousDay) next = applyRolloverSwap({ account: next, symbol, epoch: item.epoch, spec });
+        const elapsedDays = Math.max(0, Math.floor(item.epoch / 86400) - Math.floor(previousEpoch / 86400));
+        if (elapsedDays > 0) next = applyRolloverSwap({ account: next, symbol, epoch: item.epoch, spec, multiplier: elapsedDays });
         next = evaluateCandleStops({
           account: next, symbol, epoch: item.epoch, open: item.open, high: item.high,
           low: item.low, close: item.close, spread, spec,
