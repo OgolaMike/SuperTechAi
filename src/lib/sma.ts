@@ -343,7 +343,7 @@ export function evaluateLiveCrossover(
     gap,
     baselineGap,
     baselinePrice,
-    signal: { direction, signalEpoch: nowEpoch, levels, outcome: evaluateOutcome(direction, levels, [forming]) },
+    signal: { direction, signalEpoch: nowEpoch, levels, outcome: { tp1Epoch: null, tp2Epoch: null, tp3Epoch: null, slEpoch: null, status: 'Open', closed: false }, live: true },
   };
 }
 
