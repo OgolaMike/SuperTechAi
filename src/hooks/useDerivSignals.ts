@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DerivClient, type Candle, type ConnectionStatus, type DerivSymbol, type PriceTick } from '@/lib/deriv';
-import { evaluateOutcome } from '@/lib/signals';
+import { evaluateOutcome, type Signal } from '@/lib/signals';
 import { BinanceStream, BinanceTradeStream, fetchBinanceCandles, fetchBinanceRecentTrades, loadBinanceAssets } from '@/lib/binance';
 import {
   TIMEFRAMES,
@@ -11,6 +11,7 @@ import {
   aggregateDailyCandles,
   aggregateCalendarMonthCandles,
   computeTfState,
+  evaluateLiveCrossover,
   emptyTfState,
   mergeCandle,
   type Asset,
@@ -18,6 +19,7 @@ import {
   type Timeframe,
 } from '@/lib/sma';
 
+const LIVE_TIMEFRAMES = [...TIMEFRAMES, ...ULTRA_FAST_CHART_TIMEFRAMES.filter((timeframe) => !TIMEFRAMES.some((item) => item.granularity === timeframe.granularity))];
 const NATIVE_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
 const SYNTHETIC_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => timeframe.granularity >= 7200 && timeframe.granularity < 604800 && !NATIVE_TIMEFRAME_GRANULARITIES.has(timeframe.granularity));
 const M30_GRANULARITY = 1800;
@@ -103,6 +105,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   const [loaded, setLoaded] = useState(false);
   const candlesRef = useRef<Record<string, Record<number, Candle[]>>>({});
   const computedConfirmedRef = useRef<Record<string, number>>({});
+  const liveCrossRef = useRef<Record<string, { gap: number; price: number }>>({});
   const pendingPricesRef = useRef<Record<string, number>>({});
   const pendingLastTickRef = useRef<number | null>(null);
   const priceFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,14 +123,68 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     if (!timeframe) return;
     const nowEpoch = Math.floor(Date.now() / 1000);
     const candles = candlesRef.current[symbol]?.[granularity] ?? [];
-    const state = computeTfState(timeframe, candles, nowEpoch);
-    setStates((previous) => ({
-      ...previous,
-      [symbol]: {
-        ...(previous[symbol] ?? emptyTimeframes()),
-        [granularity]: state,
-      },
-    }));
+    const computed = computeTfState(timeframe, candles, nowEpoch);
+    setStates((previous) => {
+      const existing = previous[symbol]?.[granularity];
+      const byCandleAndDirection = new Map<string, Signal>();
+      // Preserve an already-issued live entry (and its exact tick price/time)
+      // when the forming candle later closes and historical analysis reruns.
+      for (const signal of existing?.signals ?? []) {
+        const key = `${Math.floor(signal.signalEpoch / granularity) * granularity}|${signal.direction}`;
+        byCandleAndDirection.set(key, signal);
+      }
+      for (const signal of computed.signals) {
+        const key = `${Math.floor(signal.signalEpoch / granularity) * granularity}|${signal.direction}`;
+        if (!byCandleAndDirection.has(key)) byCandleAndDirection.set(key, signal);
+      }
+      const signals = [...byCandleAndDirection.values()]
+        .sort((a, b) => a.signalEpoch - b.signalEpoch)
+        .slice(-1000);
+      const state = { ...computed, signals, latestSignal: signals[signals.length - 1] ?? null };
+      return {
+        ...previous,
+        [symbol]: {
+          ...(previous[symbol] ?? emptyTimeframes()),
+          [granularity]: state,
+        },
+      };
+    });
+  }, []);
+
+  // A signal is emitted on the first observed quote that crosses SMA360.
+  // The per-timeframe gap is advanced on every tick, so a pullback cannot erase
+  // an entry that has already been announced.
+  const refreshLiveEntry = useCallback((symbol: string, granularity: number, candles: Candle[]) => {
+    const timeframe = timeframeFor(granularity);
+    if (!timeframe) return;
+    const key = `${symbol}:${granularity}`;
+    const previous = liveCrossRef.current[key];
+    const nowEpoch = Math.floor(Date.now() / 1000);
+    const evaluation = evaluateLiveCrossover(timeframe, candles, nowEpoch, previous?.gap, previous?.price);
+    const latest = candles[candles.length - 1];
+    if (evaluation.gap == null || !latest) return;
+    liveCrossRef.current[key] = { gap: evaluation.gap, price: latest.close };
+    const signal = evaluation.signal;
+    if (!signal) return;
+    setStates((previousStates) => {
+      const current = previousStates[symbol]?.[granularity]
+        ?? computeTfState(timeframe, candles, nowEpoch);
+      const bucket = Math.floor(signal.signalEpoch / granularity) * granularity;
+      const alreadyIssued = current.signals.some((item) =>
+        Math.floor(item.signalEpoch / granularity) * granularity === bucket && item.direction === signal.direction,
+      );
+      if (alreadyIssued) return previousStates;
+      const signals = [...current.signals, signal]
+        .sort((a, b) => a.signalEpoch - b.signalEpoch)
+        .slice(-1000);
+      return {
+        ...previousStates,
+        [symbol]: {
+          ...(previousStates[symbol] ?? emptyTimeframes()),
+          [granularity]: { ...current, signals, latestSignal: signals[signals.length - 1] ?? null },
+        },
+      };
+    });
   }, []);
 
   // Refresh only outcome fields on every incoming price update. Signal creation
@@ -210,6 +267,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     };
     candlesRef.current = {};
     computedConfirmedRef.current = {};
+    liveCrossRef.current = {};
     pendingPricesRef.current = {};
     pendingLastTickRef.current = null;
     if (priceFlushTimerRef.current) clearTimeout(priceFlushTimerRef.current);
@@ -393,7 +451,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       if (!symbol || !watchedRef.current.has(symbol) || !Number.isFinite(epoch) || !Number.isFinite(price)) return;
       queueLatestPrice(symbol, [{ epoch, open: price, high: price, low: price, close: price }]);
       candlesRef.current[symbol] ??= {};
-      for (const timeframe of CHART_ONLY_TIMEFRAMES) {
+      for (const timeframe of LIVE_TIMEFRAMES) {
         const granularity = timeframe.granularity;
         const bucketEpoch = Math.floor(epoch / granularity) * granularity;
         const current = candlesRef.current[symbol][granularity] ?? [];
@@ -408,6 +466,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
         }
         candlesRef.current[symbol][granularity] = next;
         refreshOutcomes(symbol, granularity, next);
+        refreshLiveEntry(symbol, granularity, next);
         const confirmedEpoch = latestConfirmedEpoch(next, granularity, Math.floor(Date.now() / 1000));
         const computeKey = `${symbol}:${granularity}`;
         if (confirmedEpoch !== null && computedConfirmedRef.current[computeKey] !== confirmedEpoch) {
@@ -427,11 +486,12 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             for (const [assetSymbol, timeframeUpdates] of Object.entries(updates)) {
               const current = next[assetSymbol] ?? emptyTimeframes();
               const updated = { ...current };
-              for (const timeframe of CHART_ONLY_TIMEFRAMES) {
+              for (const timeframe of LIVE_TIMEFRAMES) {
                 const candles = timeframeUpdates[timeframe.granularity];
                 if (!candles) continue;
+                const base = updated[timeframe.granularity] ?? computeTfState(timeframe, candles, Math.floor(Date.now() / 1000));
                 updated[timeframe.granularity] = {
-                  ...(updated[timeframe.granularity] ?? emptyTfState(timeframe)),
+                  ...base,
                   // Tick flushes refresh the live chart only. Signal candles and freshness
                   // remain tied to the latest fully closed seconds candle.
                   chartCandles: candles,
@@ -452,6 +512,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       const nextCandles = mergeCandle(candlesRef.current[symbol][granularity] ?? [], candle);
       candlesRef.current[symbol][granularity] = nextCandles;
       refreshOutcomes(symbol, granularity, nextCandles);
+      refreshLiveEntry(symbol, granularity, nextCandles);
       if (granularity === HOURLY_GRANULARITY) hydrateSyntheticFromHourly(symbol, nextCandles);
       if (granularity === DAILY_GRANULARITY) { hydrateWeeklyFromDaily(symbol, nextCandles); hydrateMonthlyFromDaily(symbol, nextCandles); }
       // Keep chart candles live independently from closed-candle signal calculations.
@@ -466,13 +527,13 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
             let changed = false;
             const next = { ...previous };
             for (const [assetSymbol, timeframeUpdates] of Object.entries(updates)) {
-              const existingAsset = next[assetSymbol];
-              if (!existingAsset) continue;
+              const existingAsset = next[assetSymbol] ?? emptyTimeframes();
               let nextAsset = existingAsset;
               for (const [rawGranularity, chartCandles] of Object.entries(timeframeUpdates)) {
                 const granularityKey = Number(rawGranularity);
-                const existingState = nextAsset[granularityKey];
-                if (!existingState) continue;
+                const timeframe = timeframeFor(granularityKey);
+                if (!timeframe) continue;
+                const existingState = nextAsset[granularityKey] ?? computeTfState(timeframe, chartCandles, Math.floor(Date.now() / 1000));
                 if (existingState.chartCandles === chartCandles) continue;
                 if (nextAsset === existingAsset) nextAsset = { ...existingAsset };
                 nextAsset[granularityKey] = { ...existingState, chartCandles };
