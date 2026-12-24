@@ -105,7 +105,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   const [loaded, setLoaded] = useState(false);
   const candlesRef = useRef<Record<string, Record<number, Candle[]>>>({});
   const computedConfirmedRef = useRef<Record<string, number>>({});
-  const liveCrossRef = useRef<Record<string, { gap: number; price: number }>>({});
+  const liveCrossRef = useRef<Record<string, { gap: number; price: number; bucketEpoch: number }>>({});
   const pendingPricesRef = useRef<Record<string, number>>({});
   const pendingLastTickRef = useRef<number | null>(null);
   const priceFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -160,10 +160,17 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     const key = `${symbol}:${granularity}`;
     const previous = liveCrossRef.current[key];
     const nowEpoch = Math.floor(Date.now() / 1000);
-    const evaluation = evaluateLiveCrossover(timeframe, candles, nowEpoch, previous?.gap, previous?.price);
     const latest = candles[candles.length - 1];
-    if (evaluation.gap == null || !latest) return;
-    liveCrossRef.current[key] = { gap: evaluation.gap, price: latest.close };
+    if (!latest) return;
+    const bucketEpoch = Math.floor(latest.epoch / granularity) * granularity;
+    const sameBucket = previous?.bucketEpoch === bucketEpoch;
+    const evaluation = evaluateLiveCrossover(
+      timeframe, candles, nowEpoch,
+      sameBucket ? previous?.gap : undefined,
+      sameBucket ? previous?.price : undefined,
+    );
+    if (evaluation.gap == null) return;
+    liveCrossRef.current[key] = { gap: evaluation.gap, price: latest.close, bucketEpoch };
     const signal = evaluation.signal;
     if (!signal) return;
     setStates((previousStates) => {
