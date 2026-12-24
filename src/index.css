@@ -1299,14 +1299,24 @@ nav[aria-label="Main navigation"] button:not([aria-current="page"]):hover {
   color: #172033 !important;
   border-color: #cbd5e1 !important;
 }
-.light .supertech-workspace [class*="text-white"],
-.light .supertech-workspace [class*="text-slate-100"],
-.light .supertech-workspace [class*="text-slate-200"] {
+.light .supertech-workspace [class*="bg-[#050"] *,
+.light .supertech-workspace [class*="bg-[#060"] *,
+.light .supertech-workspace [class*="bg-[#071"] *,
+.light .supertech-workspace [class*="bg-[#080"] *,
+.light .supertech-workspace [class*="bg-[#0a"] *,
+.light .supertech-workspace [class*="bg-[#0b"] *,
+.light .supertech-workspace [class*="bg-[#0c"] *,
+.light .supertech-workspace [class*="bg-[#111"] * {
   color: #172033 !important;
 }
-.light .supertech-workspace [class*="text-slate-300"],
-.light .supertech-workspace [class*="text-slate-400"],
-.light .supertech-workspace [class*="text-slate-500"] {
+.light .supertech-workspace [class*="bg-[#050"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#060"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#071"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#080"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#0a"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#0b"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#0c"] * [class*="text-slate-300"],
+.light .supertech-workspace [class*="bg-[#111"] * [class*="text-slate-300"] {
   color: #475569 !important;
 }
 .light .supertech-workspace [class*="border-white/"] {
