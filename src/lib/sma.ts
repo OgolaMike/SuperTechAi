@@ -256,7 +256,9 @@ export function computeTfState(timeframe: Timeframe, candles: Candle[], nowEpoch
       direction,
       signalEpoch: Math.floor(confirmed[i - 1].epoch + timeframe.granularity * fraction),
       levels,
-      outcome: evaluateOutcome(direction, levels, confirmed.slice(i + 1)),
+      // Include the forming candle after the signal candle. Its high/low are
+      // refreshed by live ticks, allowing TP/SL hits to register before close.
+      outcome: evaluateOutcome(direction, levels, orderedCandles.filter((candle) => candle.epoch > confirmed[i].epoch)),
     });
   }
 
