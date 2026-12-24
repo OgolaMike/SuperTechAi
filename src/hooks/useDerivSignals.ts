@@ -681,7 +681,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
           recompute(asset.symbol, timeframe.granularity);
           refreshLiveEntry(asset.symbol, timeframe.granularity, candles);
           if (timeframe.granularity === HOURLY_GRANULARITY) hydrateSyntheticFromHourly(asset.symbol, candles);
-          if (timeframe.granularity === DAILY_GRANULARITY) hydrateWeeklyFromDaily(asset.symbol, candles);
+          if (timeframe.granularity === DAILY_GRANULARITY) { hydrateWeeklyFromDaily(asset.symbol, candles); hydrateMonthlyFromDaily(asset.symbol, candles); }
         }),
       );
       const selectedMarkets = allMarkets.filter((asset) => selectedRef.current.includes(asset.symbol));
