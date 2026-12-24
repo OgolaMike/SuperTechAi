@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  closeMarketPosition, createVirtualAccount, evaluateCandleStops,
+  applyRolloverSwap, closeMarketPosition, createVirtualAccount, evaluateCandleStops,
   getAccountSnapshot, modifyPositionStops, openMarketPosition, type SymbolSpecification,
   type VirtualAccountState, type VirtualPosition,
 } from '@/lib/virtualTradingAccount';
@@ -64,11 +64,16 @@ export function VirtualTradingPanel({ symbol, digits, candle, candles, spread, o
     if (unseen.length === 0) return;
     try {
       let next = account;
+      let previousEpoch = processedEpoch.current ?? account.lastEpoch;
       for (const item of unseen) {
+        const previousDay = new Date(previousEpoch * 1000).toISOString().slice(0, 10);
+        const currentDay = new Date(item.epoch * 1000).toISOString().slice(0, 10);
+        if (currentDay !== previousDay) next = applyRolloverSwap({ account: next, symbol, epoch: item.epoch, spec });
         next = evaluateCandleStops({
           account: next, symbol, epoch: item.epoch, open: item.open, high: item.high,
           low: item.low, close: item.close, spread, spec,
         });
+        previousEpoch = item.epoch;
       }
       processedEpoch.current = unseen[unseen.length - 1].epoch;
       setAccount(next);
