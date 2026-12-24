@@ -186,16 +186,26 @@ export function VirtualTradingPanel({ symbol, digits, candle, spread, onSpreadCh
   </section>;
 }
 
-function PositionRow({ position, currency, digits, quote, spec, onClose }: {
+function PositionRow({ position, currency, digits, quote, spec, onClose, onModify }: {
   position: VirtualPosition; currency: string; digits: number;
   quote: { bid: number; ask: number } | undefined;
   spec: SymbolSpecification; onClose: () => void;
+  onModify: (stopLoss: number | null, takeProfit: number | null) => void;
 }) {
+  const [sl, setSl] = useState(position.stopLoss?.toString() ?? '');
+  const [tp, setTp] = useState(position.takeProfit?.toString() ?? '');
   const exit = quote ? (position.side === 'BUY' ? quote.bid : quote.ask) : position.entryPrice;
   const ticks = ((exit - position.entryPrice) * (position.side === 'BUY' ? 1 : -1)) / spec.tickSize;
   const floating = ticks * spec.tickValue * position.lots;
-  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line/10 bg-canvas/30 p-3 text-xs">
-    <div><strong className={position.side === 'BUY' ? 'text-up' : 'text-down'}>{position.side} · {position.id}</strong><p className="mt-1 text-ink-3">{position.lots} lots · Entry {position.entryPrice.toFixed(digits)} · SL {position.stopLoss?.toFixed(digits) ?? '—'} · TP {position.takeProfit?.toFixed(digits) ?? '—'}</p></div>
-    <div className="flex items-center gap-3"><strong className={floating >= 0 ? 'text-up' : 'text-down'}>{money(floating, currency)}</strong><button type="button" onClick={onClose} className="min-h-9 rounded-lg border border-line/15 px-3 font-bold text-ink">Close</button></div>
+  return <div className="rounded-lg border border-line/10 bg-canvas/30 p-3 text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><strong className={position.side === 'BUY' ? 'text-up' : 'text-down'}>{position.side} · {position.id}</strong><p className="mt-1 text-ink-3">{position.lots} lots · Entry {position.entryPrice.toFixed(digits)} · SL {position.stopLoss?.toFixed(digits) ?? '—'} · TP {position.takeProfit?.toFixed(digits) ?? '—'}</p></div>
+      <div className="flex items-center gap-3"><strong className={floating >= 0 ? 'text-up' : 'text-down'}>{money(floating, currency)}</strong><button type="button" onClick={onClose} className="min-h-9 rounded-lg border border-line/15 px-3 font-bold text-ink">Close</button></div>
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <label className="text-[10px] text-ink-3">Stop Loss<input className={fieldClass} value={sl} type="number" step="any" onChange={(event) => setSl(event.target.value)} placeholder="Optional"/></label>
+      <label className="text-[10px] text-ink-3">Take Profit<input className={fieldClass} value={tp} type="number" step="any" onChange={(event) => setTp(event.target.value)} placeholder="Optional"/></label>
+    </div>
+    <button type="button" onClick={() => onModify(sl.trim() ? Number(sl) : null, tp.trim() ? Number(tp) : null)} className="mt-2 min-h-9 rounded-lg border border-line/15 px-3 font-bold text-ink">Modify position</button>
   </div>;
 }
