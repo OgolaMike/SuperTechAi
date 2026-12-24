@@ -121,7 +121,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
               </div>
               <div className="shrink-0 text-right">
                 <span className="text-xl font-black tracking-wide text-white">{psarTrend === 'UP' ? 'UPTREND' : psarTrend === 'DOWN' ? 'DOWNTREND' : '—'}</span>
-                <p className="text-[10px] font-bold text-white">Step 0.009 · Max 0.20</p>
+                <p className="text-[10px] font-bold text-white">Step 0.009 · Max 0.0020</p>
               </div>
             </div>
             <div className="mt-3 border-t border-white/40 pt-2 text-xs font-semibold leading-relaxed text-white">
