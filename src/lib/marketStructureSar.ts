@@ -95,7 +95,7 @@ function calculateSar(candles: Candle[]): number[] {
         uptrend = true;
         sar = extreme;
         extreme = current.high ?? current.close;
-        af = SAR_STEP;
+        af = Math.min(SAR_STEP, SAR_MAX);
       } else if ((current.low ?? current.close) < extreme) {
         extreme = current.low ?? current.close;
         af = Math.min(SAR_MAX, af + SAR_STEP);
