@@ -141,8 +141,9 @@ export function createVirtualAccount(settings: VirtualAccountSettings): VirtualA
 function validateSpec(spec: SymbolSpecification, account: VirtualAccountState) {
   if (!spec.symbol || !finitePositive(spec.contractSize) || !finitePositive(spec.tickSize) ||
       !finitePositive(spec.tickValue) || !finitePositive(spec.marginRate) ||
+      !Number.isFinite(spec.commissionPerLotPerSide) || spec.commissionPerLotPerSide < 0 ||
+      !Number.isFinite(spec.swapLongPerLotPerDay) || !Number.isFinite(spec.swapShortPerLotPerDay) ||
       !Number.isInteger(spec.digits) || spec.digits < 0 || spec.digits > 12 ||
-      !finitePositive(spec.commissionPerLotPerSide) ||
       spec.accountCurrency !== account.settings.currency) {
     throw new AccountTradingError(
       spec.accountCurrency !== account.settings.currency ? 'CURRENCY_MISMATCH' : 'INVALID_SPEC',
