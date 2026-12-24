@@ -550,9 +550,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     'Z',
   ].join(' ');
 
-  const bandPoints: Array<[number, number, number] | null> = stats.map((item, index) =>
-    item ? [x(index), y(item.upper25), y(item.lower25)] : null
-  );
   // Keep PSAR as the shading geometry: each segment follows the SAR regime
   // boundaries, while the active Bollinger signal chooses one colour for the
   // complete area inside the BB 3.5 envelope (BUY blue, SELL red).
