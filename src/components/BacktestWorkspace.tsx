@@ -3,6 +3,7 @@ import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-
 import { DerivClient, type Candle } from '@/lib/deriv';
 import { computeTfState, type Asset, type Timeframe } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
+import { VirtualTradingPanel } from '@/components/VirtualTradingPanel';
 
 const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 60, label: 'M1', role: '1-minute candles', candleCount: 5000 },
@@ -77,6 +78,8 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [simulated, setSimulated] = useState<Array<{ id: string; direction: string; entry: number; stop: number; target: number; epoch: number }>>([]);
+  const [spread, setSpread] = useState(0);
+  const [accountActive, setAccountActive] = useState(false);
   const clientRef = useRef<DerivClient | null>(null);
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
@@ -230,13 +233,15 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
                 {[1, 2, 5, 10, 25, 50].map((value) => <option key={value} value={value}>{value}×</option>)}
               </select>
             </label>
-            <button type="button" onClick={() => setCursor((value) => Math.max(19, value - 1))} disabled={playing || cursor <= 19} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
+            <button type="button" onClick={() => setCursor((value) => Math.max(19, value - 1))} disabled={playing || cursor <= 19 || accountActive} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
             <button type="button" onClick={() => setCursor((value) => Math.min(loadedCandles.length - 1, value + 1))} disabled={playing || cursor >= loadedCandles.length - 1} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40"><StepForward className="h-3.5 w-3.5"/> Step</button>
             <button type="button" onClick={() => setPlaying((value) => !value)} disabled={cursor >= loadedCandles.length - 1 && !playing} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-accent px-4 text-xs font-black text-slate-950 disabled:opacity-40">{playing ? <Pause className="h-3.5 w-3.5"/> : <Play className="h-3.5 w-3.5"/>}{playing ? 'Pause' : 'Play'}</button>
             <button type="button" onClick={() => { setPlaying(false); setCursor(19); setSimulated([]); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
           </div>
         </div>
       </section>
+
+      <VirtualTradingPanel symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
