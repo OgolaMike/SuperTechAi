@@ -28,7 +28,7 @@ async function verifyRotationContract() {
   assert.match(styles, /@media \(orientation: landscape\) and \(max-height: 600px\)/, 'Landscape workspace layout rules must be present');
   assert.match(styles, /\.light \.market-chart__toolbar/, 'Chart toolbar must switch to a light surface in light theme');
   assert.match(styles, /--chart-canvas: #f8fafc/, 'Chart SVG must use a light canvas in light theme');
-  assert.match(styles, /\.light \.supertech-workspace \[class\*=\"bg\[\#050\"/, 'Dark utility surfaces must be normalized throughout light workspace');
+  assert.match(styles, /\.light \[class\*=\"bg\[\#050\"/, 'Dark utility surfaces must be normalized throughout light workspace');
   assert.match(chartExportSource, /if \(card\.hit && index >= 1 && index <= 3\)/, 'Downloaded signal images must mark achieved TP1–TP3 cards');
   assert.match(chartExportSource, /context\.lineWidth = 9/, 'Downloaded hit-target ticks must be large and prominent');
   assert.match(chartExportSource, /context\.shadowBlur = 18/, 'Downloaded hit-target ticks must have a visible glow');
