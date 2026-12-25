@@ -53,7 +53,7 @@ function cacheRows(rows: SignalRecordRow[]): void {
   ));
 }
 
-export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void> {
+export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<boolean> {
   const eligibleRows = rows.filter(isSimpleSignalRecordRow);
   const existingRows = readRows().filter(isSimpleSignalRecordRow);
   const byKey = new Map(existingRows.map(row => [row.signal_key, row]));
@@ -66,7 +66,9 @@ export async function upsertSignalRecords(rows: SignalRecordRow[]): Promise<void
   cacheRows(merged);
   // Keep the local cache available offline, and only send changed rows to avoid
   // repeatedly rewriting unchanged history on each market update.
-  if (changedRows.length) await syncRowsInBatches(changedRows);
+  if (!changedRows.length) return false;
+  await syncRowsInBatches(changedRows);
+  return true;
 }
 
 export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
