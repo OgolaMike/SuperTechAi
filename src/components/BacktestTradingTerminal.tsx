@@ -51,7 +51,11 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
     if (!account || !candle || !candles.length) return;
     const epoch = candles[candles.length - 1].epoch;
     if (processedEpoch.current !== null && epoch < processedEpoch.current) {
-      setMessage('Replay moved backwards. Reset the replay to start a fresh practice session without future information.');
+      const fresh = createVirtualAccount({ initialBalance: DEFAULT_BALANCE, currency: 'USD', leverage: 100, marginCallLevelPercent: 100, stopOutLevelPercent: 50, maxLots: 100 });
+      const resetQuote = { symbol, epoch, bid: candle.close, ask: candle.close + spread };
+      processedEpoch.current = epoch;
+      setAccount({ ...fresh, lastQuotes: { [symbol]: resetQuote }, lastEpoch: epoch });
+      setMessage('Replay moved backwards. A fresh $10,000 practice account was started to prevent future information leaking into earlier candles.');
       return;
     }
     const unseen = candles.filter((item) => item.epoch > (processedEpoch.current ?? account.lastEpoch));
@@ -141,7 +145,7 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
       </div>
     </div>
     <div className="mt-4"><h4 className="mb-2 text-sm font-bold text-ink">Open positions ({open.length})</h4>
-      {open.length ? <div className="space-y-2">{open.map(p => <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line/10 bg-canvas/30 p-3 text-xs"><div><strong className={p.side === 'BUY' ? 'text-up' : 'text-down'}>{p.side} · {p.id}</strong><p className="mt-1 text-ink-3">{p.lots} lots · Entry {p.entryPrice.toFixed(digits)} · SL {p.stopLoss?.toFixed(digits) ?? '—'} · TP {p.takeProfit?.toFixed(digits) ?? '—'}</p></div><button type="button" onClick={() => close(p)} className="min-h-9 rounded-lg border border-line/15 px-3 font-bold text-ink">Close position</button></div>)}</div> : <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">No open positions yet.</p>}
+undefined <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">No open positions yet.</p>}
     </div>
     <div className="mt-4">
       <button type="button" onClick={() => setHistoryVisible(v => !v)} aria-expanded={historyVisible} className="flex min-h-10 w-full items-center justify-between rounded-lg border border-line/15 px-3 text-sm font-bold text-ink"><span>Trade history ({closed.length})</span><span>{historyVisible ? 'Hide history −' : 'Show history +'}</span></button>
@@ -150,4 +154,14 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
     {message && <p role="status" className="mt-3 rounded-lg border border-line/10 bg-canvas/45 p-3 text-xs text-ink-2">{message}</p>}
     <p className="mt-3 text-[10px] leading-5 text-ink-3">All fills, P/L, margin, stop-loss and take-profit checks are simulated from the replay candles. The model uses a synthetic practice contract (100 USD per 1.00 price-unit move per lot), 1% margin and a configurable spread; these are training assumptions, not Deriv contract specifications.</p>
   </section>;
+}
+
+function OpenPracticePosition({ position, digits, onClose, onModify }: { position: VirtualPosition; digits: number; onClose: () => void; onModify: (sl: number | null, tp: number | null) => void }) {
+  const [sl, setSl] = useState(position.stopLoss?.toString() ?? '');
+  const [tp, setTp] = useState(position.takeProfit?.toString() ?? '');
+  return <div className="rounded-lg border border-line/10 bg-canvas/30 p-3 text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><strong className={position.side === 'BUY' ? 'text-up' : 'text-down'}>{position.side} · {position.id}</strong><p className="mt-1 text-ink-3">{position.lots} lots · Entry {position.entryPrice.toFixed(digits)}</p></div><button type="button" onClick={onClose} className="min-h-9 rounded-lg border border-line/15 px-3 font-bold text-ink">Close position</button></div>
+    <div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[10px] text-ink-3">Stop loss<input className={field} type="number" step="any" value={sl} onChange={e => setSl(e.target.value)} placeholder="Optional"/></label><label className="text-[10px] text-ink-3">Take profit<input className={field} type="number" step="any" value={tp} onChange={e => setTp(e.target.value)} placeholder="Optional"/></label></div>
+    <button type="button" onClick={() => onModify(sl.trim() ? Number(sl) : null, tp.trim() ? Number(tp) : null)} className="mt-2 min-h-9 rounded-lg border border-line/15 px-3 font-bold text-ink">Modify protection</button>
+  </div>;
 }
