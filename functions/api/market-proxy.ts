@@ -1,8 +1,8 @@
 const ALLOWED_HOSTS = new Set([
   "www.okx.com", "api.bybit.com", "api.kucoin.com", "api.gateio.ws",
   "api.bitget.com", "api.mexc.com", "api.coinex.com", "open-api.bingx.com",
-  "api-cloud.bitmart.com", "api.binance.com", "api1.binance.com",
-  "api2.binance.com", "api3.binance.com", "data-api.binance.vision",
+  "api-cloud.bitmart.com", "api.binance.com", "api-gcp.binance.com", "api1.binance.com",
+  "api2.binance.com", "api3.binance.com", "api4.binance.com", "data-api.binance.vision",
 ]);
 
 const json = (body: unknown, status: number, extraHeaders: Record<string, string> = {}) => new Response(JSON.stringify(body), {
