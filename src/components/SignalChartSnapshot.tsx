@@ -788,13 +788,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </text>
           </g>)}
 
-          {direction && signalIndex >= 0 && signalIndex < data.length && <g data-testid="signal-origin-label" pointerEvents="none">
+          {direction && signalIndex >= 0 && signalIndex < data.length && <g data-testid="signal-origin-label" data-candle-gap-px="12" pointerEvents="none">
             {(() => {
               const origin = data[signalIndex];
               const isBuy = direction === 'BUY';
               const anchorPrice = isBuy ? origin.low : origin.high;
-              const offset = Math.max((origin.high - origin.low) * 0.42, range * 0.012);
-              const labelY = Math.max(PAD.top + 18, Math.min(HEIGHT - PAD.bottom - 18, y(anchorPrice) + (isBuy ? offset : -offset)));
+              const labelGap = 12;
+              const labelHalfHeight = 13;
+              const labelY = Math.max(PAD.top + 18, Math.min(HEIGHT - PAD.bottom - 18, y(anchorPrice) + (isBuy ? 1 : -1) * (labelGap + labelHalfHeight)));
               const labelX = Math.max(PAD.left + 40, Math.min(svgWidth - PAD.right - 40, x(signalIndex)));
               const color = isBuy ? '#00a86b' : '#e11d48';
               return <g><line x1={labelX} x2={labelX} y1={y(anchorPrice)} y2={labelY + (isBuy ? -13 : 13)} stroke={color} strokeWidth="2.5" strokeDasharray="3 2" /><rect x={labelX - 42} y={labelY - 13} width="84" height="26" rx="7" fill={color} stroke="#ffffff" strokeWidth="1.8" /><text x={labelX} y={labelY + 5} textAnchor="middle" fill="#ffffff" fontSize="13" fontWeight="900" letterSpacing=".6">{direction}</text></g>;
