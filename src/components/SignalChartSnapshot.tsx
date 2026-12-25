@@ -673,7 +673,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {parabolicSarVisible && bb35ClipPath && <g data-testid="bollinger-direction-zones" data-shading-geometry="psar" data-bollinger-direction={direction ?? 'NONE'} clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={bollingerRegimeColor} fillOpacity="0.17" />)}</g>}
+          {direction && bb35ClipPath && <g data-testid="bollinger-direction-zones" data-shading-geometry="psar" data-bollinger-direction={direction} data-psar-dots-visible={parabolicSarVisible ? 'true' : 'false'} clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.length > 0 ? sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={bollingerRegimeColor} fillOpacity="0.32" />) : <path data-testid="bollinger-direction-fallback" d={bb35ClipPath} fill={bollingerRegimeColor} fillOpacity="0.32" />}</g>}
           {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ff304f" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper35') && <path d={linePath('upper35')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
