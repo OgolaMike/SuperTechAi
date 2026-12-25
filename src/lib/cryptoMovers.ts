@@ -58,7 +58,14 @@ async function loadSevenDayHistory():Promise<CryptoMover[]>{
  for(let offset=0;offset<symbols.length;offset+=concurrency){
   const batch=symbols.slice(offset,offset+concurrency);
   const results=await Promise.allSettled(batch.map(async ticker=>{
-   const candles=await proxyJson<BinanceKline[]>(`${host}/api/v3/klines?symbol=${ticker.symbol}&interval=1d&limit=8`);
+   let candles:BinanceKline[]|null=null;
+   let candleError:unknown=null;
+   const candleHosts=[host,...hosts.filter(candidate=>candidate!==host)];
+   for(const candidate of candleHosts){
+    try{candles=await proxyJson<BinanceKline[]>(`${candidate}/api/v3/klines?symbol=${ticker.symbol}&interval=1d&limit=8`);break}
+    catch(error){candleError=error}
+   }
+   if(!candles)throw candleError instanceof Error?candleError:new Error('Binance daily candles unavailable');
    if(!Array.isArray(candles))return [];
    return candles.map(candle=>{
     const open=Number(candle[1]),close=Number(candle[4]),quoteVolume=Number(candle[7]);
