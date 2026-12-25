@@ -100,6 +100,20 @@ function App() {
   const [aiModel, setAiModel] = useState<SignalLearningModel>(() => trainSignalLearningModel([]));
   const { theme, toggle: toggleTheme } = useTheme();
   const { assets, states, status, lastTick, prices, loaded, binanceError, retryBinance } = useDerivSignals(selectedSymbols);
+
+  // Recover stale saved symbols automatically once the Binance catalogue arrives.
+  // Binance assets are already sorted by 24-hour quote volume, so the first
+  // available market is the most liquid eligible USDT spot pair in the feed.
+  useEffect(() => {
+    if (selectedSymbols.length === 0) return;
+    const selected = selectedSymbols[0];
+    if (assets.some((asset) => asset.symbol === selected)) return;
+    const liveBinanceMarket = assets.find((asset) => asset.exchange === 'BINANCE');
+    if (!liveBinanceMarket) return;
+    const next = [liveBinanceMarket.symbol];
+    setSelectedSymbols(next);
+    localStorage.setItem(ASSET_STORAGE_KEY, JSON.stringify(next));
+  }, [assets, selectedSymbols]);
   const pendingOrderIdeas = useMemo(
     () => buildStopOrderIdeas(assets, states, prices, aiModel, now),
     [assets, states, prices, aiModel, now],
