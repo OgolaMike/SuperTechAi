@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-react';
-import { DerivClient, type Candle } from '@/lib/deriv';
+import { DerivClient, type Candle, type HistoricalLoadProgress } from '@/lib/deriv';
 import { STRATEGY_PERIOD, type Asset, type Timeframe } from '@/lib/sma';
 import { computeBacktestSignals } from '@/lib/backtestAnalysis';
 import type { Signal } from '@/lib/signals';
@@ -68,6 +68,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [loadedCandles, setLoadedCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadMessage, setLoadMessage] = useState('');
+  const [loadProgress, setLoadProgress] = useState<HistoricalLoadProgress | null>(null);
   const [cursor, setCursor] = useState(STRATEGY_PERIOD - 1);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -108,6 +109,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     setPlaying(false);
     setLoading(true);
     setLoadMessage('');
+    setLoadProgress(null);
     setLoadedCandles([]);
     
     try {
@@ -121,11 +123,18 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       clientRef.current = client;
       client.start();
       await waitForConnection(client);
-      const candles = await client.loadHistoricalCandles(symbol, granularity, start, end);
+      const candles = await client.loadHistoricalCandles(symbol, granularity, start, end, 5000, (progress) => {
+        setLoadProgress(progress);
+        const oldest = progress.oldestLoaded
+          ? new Date(progress.oldestLoaded * 1000).toLocaleDateString()
+          : '—';
+        setLoadMessage(`Downloading history · ${progress.candlesLoaded.toLocaleString()} candles · page ${progress.pagesLoaded} · earliest loaded ${oldest}`);
+      });
       if (candles.length < STRATEGY_PERIOD) {
         throw new Error('The provider returned fewer than 360 candles. Choose a wider date range or another timeframe.');
       }
       setLoadedCandles(candles);
+      setLoadProgress(null);
       setCursor(STRATEGY_PERIOD - 1);
       const actualStart = new Date(candles[0].epoch * 1000).toLocaleString();
       const actualEnd = new Date(candles[candles.length - 1].epoch * 1000).toLocaleString();
