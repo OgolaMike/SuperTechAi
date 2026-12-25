@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">
+  <image x="0" y="0" width="512" height="512" xlink:href="/supertechai-logo.png?v=32bbfde1"/>
+  <g transform="translate(72 8) rotate(-12 112 96)" filter="url(#shadow)">
+    <path d="M24 142 C54 88 92 38 160 10 C154 60 176 105 216 142 Z" fill="#c9182b" stroke="#7f1020" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M160 10 C177 0 199 10 207 28 C214 46 201 60 184 58 C166 55 155 36 160 10Z" fill="#fff" stroke="#e8e8e8" stroke-width="4"/>
+    <path d="M18 137 C64 116 151 112 222 140 C238 147 240 166 226 177 C208 193 178 179 150 177 C105 173 60 190 29 176 C8 167 2 148 18 137Z" fill="#fff" stroke="#d7dce4" stroke-width="5"/>
+    <path d="M30 147 C88 131 160 132 211 150" fill="none" stroke="#f5f7fb" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  </g>
+  <defs><filter id="shadow" x="-20%" y="-20%" width="150%" height="160%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".55"/></filter></defs>
+</svg>
