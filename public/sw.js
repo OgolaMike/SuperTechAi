@@ -4,8 +4,8 @@ const CACHE_PREFIX = 'supertech-ai-shell-';
 const HOLIDAY_START = new Date('2026-12-24T00:00:00+03:00').getTime();
 const HOLIDAY_END = new Date('2026-12-31T00:00:00+03:00').getTime();
 const isHolidayBrandingActive = () => Date.now() >= HOLIDAY_START && Date.now() < HOLIDAY_END;
-const BRAND_LOGO = isHolidayBrandingActive() ? '/supertechai-christmas.svg?v=20261225' : '/supertechai-icon.png?v=5752d4b0';
-const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/manifest-holidays.webmanifest', BRAND_LOGO, '/supertechai-christmas.svg?v=20261225', '/supertechai-logo.png?v=32bbfde1'];
+const BRAND_LOGO = '/supertechai-icon.png?v=5752d4b0';
+const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/manifest-holidays.webmanifest', BRAND_LOGO, '/supertechai-logo.png?v=32bbfde1'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()));
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; }
   catch { payload = { body: event.data ? event.data.text() : '' }; }
-  const notificationLogo = isHolidayBrandingActive() ? '/supertechai-christmas.svg?v=20261225' : '/supertechai-icon.png?v=5752d4b0';
+  const notificationLogo = '/supertechai-icon.png?v=5752d4b0';
   event.waitUntil(self.registration.showNotification(payload.title || 'SuperTech AI', {
     body: payload.body || '', tag: payload.tag, icon: notificationLogo, badge: notificationLogo,
     silent: false, data: { url: payload.url || '/' },
