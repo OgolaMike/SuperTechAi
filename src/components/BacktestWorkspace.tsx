@@ -213,6 +213,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
             symbol={symbol}
             anchorId={`backtest-${symbol}-${granularity}`}
             livePrice={currentCandle?.close}
+            tradeMarkers={tradeMarkers}
           />
         </div>
         <div className="mt-3 space-y-2">
