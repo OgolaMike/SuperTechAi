@@ -16,8 +16,8 @@ const TYPES = [
 type FormState = { title:string; campaign_type:string; headline:string; details:string; event_date:string; event_time:string; venue:string; call_to_action:string };
 const EMPTY: FormState = { title:'', campaign_type:'product', headline:'', details:'', event_date:'', event_time:'', venue:'', call_to_action:'' };
 const MEMBERSHIP_PRICE_LINE = 'Membership: $300 promotional offer for the next 60 days. Standard price: $500.';
-const HOLIDAY_START = new Date('2026-12-24T00:00:00+03:00').getTime();
-const HOLIDAY_END = new Date('2026-12-31T00:00:00+03:00').getTime();
+const HOLIDAY_START = new Date('2026-12-25T00:00:00+03:00').getTime();
+const HOLIDAY_END = new Date('2027-01-01T00:00:00+03:00').getTime();
 function currentBrandGreeting() {
   return Date.now() >= HOLIDAY_START && Date.now() < HOLIDAY_END
     ? 'Happy Holidays from SuperTech AI.'

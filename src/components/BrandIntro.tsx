@@ -3,8 +3,8 @@ import { BrandAssembly } from '@/components/BrandAssembly';
 
 type Props = { onComplete: () => void };
 
-const HOLIDAY_START = new Date('2026-12-24T00:00:00+03:00').getTime();
-const HOLIDAY_END = new Date('2026-12-31T00:00:00+03:00').getTime();
+const HOLIDAY_START = new Date('2026-12-25T00:00:00+03:00').getTime();
+const HOLIDAY_END = new Date('2027-01-01T00:00:00+03:00').getTime();
 
 export function BrandIntro({ onComplete }: Props) {
   const speechStarted = useRef(false);
