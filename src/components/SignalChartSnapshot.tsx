@@ -553,17 +553,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     'Z',
   ].join(' ');
 
-  // Keep PSAR as the shading geometry: each segment follows the SAR regime
-  // boundaries, while the active Bollinger signal chooses one colour for the
-  // complete area inside the BB 3.5 envelope (BUY blue, SELL red).
-  const signalIndex = signalEpoch == null ? -1 : data.reduce((nearest, candle, index) =>
-    Math.abs(candle.epoch - signalEpoch) < Math.abs(data[nearest].epoch - signalEpoch) ? index : nearest, 0);
+  // Bollinger Bands define both the shaded geometry and its direction.
+  // BUY fills the complete BB 3.5 envelope blue; SELL fills it red.
   const bollingerRegimeColor = direction === 'BUY' ? '#1677ff' : direction === 'SELL' ? '#ff304f' : '#64748b';
-  const sarRegimeSegments = parabolicSar.slice(0, Math.max(0, data.length - 1)).map((sar, index) => {
-    const current = stats[index]; const next = stats[index + 1];
-    if (sar == null || !current || !next) return null;
-    return { key: data[index].epoch, path: 'M ' + x(index) + ' ' + y(current.upper35) + ' L ' + x(index + 1) + ' ' + y(next.upper35) + ' L ' + x(index + 1) + ' ' + y(next.lower35) + ' L ' + x(index) + ' ' + y(current.lower35) + ' Z' };
-  }).filter((segment): segment is { key: number; path: string } => segment !== null);
   const latest = data[data.length - 1];
   const currentPrice = chartLivePrice;
   const candleProgressPercent = granularity > 0
@@ -673,7 +665,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {direction && bb35ClipPath && <g data-testid="bollinger-direction-zones" data-shading-geometry="psar" data-bollinger-direction={direction} data-psar-dots-visible={parabolicSarVisible ? 'true' : 'false'} clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.length > 0 ? sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={bollingerRegimeColor} fillOpacity="0.32" />) : <path data-testid="bollinger-direction-fallback" d={bb35ClipPath} fill={bollingerRegimeColor} fillOpacity="0.32" />}</g>}
+          {direction && bb35ClipPath && <g data-testid="bollinger-direction-zones" data-shading-geometry="bollinger" data-bollinger-direction={direction}><path d={bb35ClipPath} fill={bollingerRegimeColor} fillOpacity="0.32" /></g>}
           {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ff304f" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper35') && <path d={linePath('upper35')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
