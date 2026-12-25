@@ -32,16 +32,9 @@
         var holidayStart = new Date('2026-12-24T00:00:00+03:00').getTime();
         var holidayEnd = new Date('2026-12-31T00:00:00+03:00').getTime();
         if (now >= holidayStart && now < holidayEnd) {
-          var holidayLogo = '/supertechai-christmas.svg?v=20261225';
-          document.getElementById('app-favicon').href = holidayLogo;
-          document.getElementById('app-favicon').type = 'image/svg+xml';
-          document.getElementById('app-touch-icon').href = holidayLogo;
-          document.getElementById('app-manifest').href = '/manifest-holidays.webmanifest';
           document.title = 'Happy Holidays · SuperTech AI';
           document.querySelector('meta[property="og:title"]').content = 'Happy Holidays · SuperTech AI';
           document.querySelector('meta[property="og:description"]').content = 'Happy Holidays from SuperTech AI.';
-          document.querySelector('meta[property="og:image"]').content = holidayLogo;
-          document.querySelector('meta[name="twitter:image"]').content = holidayLogo;
         }
       })();
     </script>
