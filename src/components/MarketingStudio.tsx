@@ -16,6 +16,13 @@ const TYPES = [
 type FormState = { title:string; campaign_type:string; headline:string; details:string; event_date:string; event_time:string; venue:string; call_to_action:string };
 const EMPTY: FormState = { title:'', campaign_type:'product', headline:'', details:'', event_date:'', event_time:'', venue:'', call_to_action:'' };
 const MEMBERSHIP_PRICE_LINE = 'Membership: $300 promotional offer for the next 60 days. Standard price: $500.';
+const HOLIDAY_START = new Date('2026-12-24T00:00:00+03:00').getTime();
+const HOLIDAY_END = new Date('2026-12-31T00:00:00+03:00').getTime();
+function currentBrandGreeting() {
+  return Date.now() >= HOLIDAY_START && Date.now() < HOLIDAY_END
+    ? 'Happy Holidays from SuperTech AI.'
+    : 'Be part of the AI revolution with SuperTech AI.';
+}
 function campaignDetails(f: FormState) {
   if (f.campaign_type !== 'offer') return f.details;
   return f.details.includes('$300') ? f.details : [f.details, MEMBERSHIP_PRICE_LINE].filter(Boolean).join(' ');
@@ -40,7 +47,7 @@ function makeCopy(f: FormState) {
     event ? [f.event_date, f.event_time, f.venue].filter(Boolean).join(' • ') : '',
     f.call_to_action.trim() || 'Discover SuperTech AI', '',
     'Hide the complexity. Deliver the intelligence.',
-    'Be part of the AI revolution with SuperTech AI.',
+    currentBrandGreeting(),
     '', 'Trading involves risk. No profits are guaranteed.'].filter(Boolean).join('\n');
 }
 function xml(value: string) { return value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c] || c)); }
@@ -99,7 +106,7 @@ export function MarketingStudio() {
           'If this is a membership offer, use only the supplied offer details: $300 package and $500 automation package.',
           'Campaign type: ' + base.campaign_type,
           'User brief: ' + JSON.stringify(base),
-          'Brand: SUPERTECH AI. Slogan: Be part of the AI revolution.',
+          'Brand: SUPERTECH AI. Seasonal brand greeting: ' + currentBrandGreeting(),
         ].join('\n'),
         goal: 'Create accurate, compliant SuperTech AI marketing material. Never promise trading profits.',
         assets: [], signalsCount: 0, signalContext: [], history: [],

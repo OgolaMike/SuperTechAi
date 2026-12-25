@@ -3,8 +3,14 @@ import { BrandAssembly } from '@/components/BrandAssembly';
 
 type Props = { onComplete: () => void };
 
+const HOLIDAY_START = new Date('2026-12-24T00:00:00+03:00').getTime();
+const HOLIDAY_END = new Date('2026-12-31T00:00:00+03:00').getTime();
+
 export function BrandIntro({ onComplete }: Props) {
   const speechStarted = useRef(false);
+  const greeting = Date.now() >= HOLIDAY_START && Date.now() < HOLIDAY_END
+    ? 'Happy Holidays'
+    : 'Be part of the AI revolution';
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,7 +34,7 @@ export function BrandIntro({ onComplete }: Props) {
       if (queued && !retry) return;
       if (retry) synthesis.cancel();
       queued = true;
-      const utterance = new SpeechSynthesisUtterance('SuperTech A I. Be part of the A I revolution.');
+      const utterance = new SpeechSynthesisUtterance(`SuperTech A I. ${greeting}.`);
       const voice = voices.find(item => item.lang.toLowerCase() === 'en-ke')
         ?? voices.find(item => item.lang.toLowerCase().startsWith('en-gb'))
         ?? voices.find(item => item.lang.toLowerCase().startsWith('en-us'))
@@ -72,7 +78,7 @@ export function BrandIntro({ onComplete }: Props) {
       window.speechSynthesis?.removeEventListener?.('voiceschanged', voicesChanged);
       window.speechSynthesis?.cancel();
     };
-  }, [onComplete]);
+  }, [onComplete, greeting]);
 
   const handleAnimationEnd = (event: React.AnimationEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
@@ -86,7 +92,7 @@ export function BrandIntro({ onComplete }: Props) {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(34,230,255,.10),transparent_48%),radial-gradient(ellipse_at_70%_70%,rgba(212,175,55,.09),transparent_42%)]" />
       <div className="relative z-10 flex flex-col items-center">
         <BrandAssembly size="large" label="SuperTech AI opening animation" />
-        <p className="mt-8 text-center text-xs font-semibold uppercase tracking-[.28em] text-accent">Be part of the AI revolution</p>
+        <p className="mt-8 text-center text-xs font-semibold uppercase tracking-[.28em] text-accent">{greeting}</p>
         <p className="mt-3 text-sm text-ink-2">Welcome to SuperTech Ai</p>
       </div>
     </main>
