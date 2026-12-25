@@ -233,9 +233,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           context.fillText(value, x + 13, y + height - 13);
         };
 
+        const holidayStart = new Date('2026-12-24T00:00:00+03:00').getTime();
+        const holidayEnd = new Date('2026-12-31T00:00:00+03:00').getTime();
+        const holidayBranding = Date.now() >= holidayStart && Date.now() < holidayEnd;
         const logo = new Image();
         logo.decoding = 'async';
-        logo.src = new URL('/supertechai-logo.png', window.location.origin).toString();
+        logo.src = new URL(holidayBranding ? '/supertechai-christmas.svg?v=20261225' : '/supertechai-logo.png', window.location.origin).toString();
         await new Promise<void>((resolve, reject) => { logo.onload = () => resolve(); logo.onerror = () => reject(new Error('Official SuperTech AI logo could not be loaded.')); });
         const logoScale = Math.min(78 / logo.naturalWidth, 78 / logo.naturalHeight);
         context.drawImage(logo, 28, 17, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
@@ -244,7 +247,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         context.fillText('SUPERTECH AI', 122, 48);
         context.fillStyle = '#93c5fd';
         context.font = '14px Arial, sans-serif';
-        context.fillText('Be part of the AI revolution.', 124, 74);
+        context.fillText(holidayBranding ? 'Happy Holidays' : 'Be part of the AI revolution.', 124, 74);
 
         const signalDate = signalEpoch == null ? '—' : new Date(signalEpoch * 1000);
         const signalTimeText = signalEpoch == null ? '—' : `${formatLocalDate(signalDate)} · ${formatLocalTime(signalDate)}`;
@@ -345,6 +348,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     signalCandleIndex >= 0 ? signalCandleIndex : history.length,
   );
   const data = history.slice(visibleStart);
+  // Convert the history-wide signal index into the visible chart's local index.
+  const signalIndex = signalCandleIndex - visibleStart;
   if (hasLivePrice && !usesStatefulTransform) {
     const lastIndex = data.length - 1;
     const last = data[lastIndex];
