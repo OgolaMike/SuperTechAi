@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "SuperTechAi",
+  "short_name": "SuperTechAi",
+  "description": "Happy Holidays from SuperTech AI.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "categories": ["finance", "utilities"],
+  "icons": [
+    { "src": "/supertechai-christmas.svg?v=20261225", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
