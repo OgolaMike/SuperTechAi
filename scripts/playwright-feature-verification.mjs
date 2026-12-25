@@ -33,6 +33,7 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /context\.lineWidth = 9/, 'Downloaded hit-target ticks must be large and prominent');
   assert.match(chartExportSource, /context\.shadowBlur = 18/, 'Downloaded hit-target ticks must have a visible glow');
   assert.match(chartExportSource, /data-testid="signal-origin-label"/, 'BUY/SELL label must return at the signal-origin candle');
+  assert.match(chartExportSource, /const signalIndex = signalCandleIndex >= 0 \? signalCandleIndex - visibleStart : -1/, 'Signal-origin index must be translated from full history into the visible chart window');
   assert.match(chartExportSource, /anchorPrice = isBuy \? origin\.low : origin\.high/, 'BUY labels must sit below their candle and SELL labels above');
   assert.match(chartExportSource, /const labelGap = 12/, 'Signal labels must leave a 12px gap from the candle wick');
   assert.match(chartExportSource, /labelHalfHeight = 13/, 'Signal label spacing must account for the full label height');
