@@ -5,6 +5,7 @@ import { ChartStylePicker, type ChartStyle } from '@/components/ChartStylePicker
 import { transformChartCandles } from '@/lib/chartTransforms';
 import type { Candle } from '@/lib/deriv';
 import type { SignalLevels } from '@/lib/signals';
+import type { BacktestTradeMarker } from '@/components/BacktestTradingTerminal';
 import { getLatestBreakRetestZones } from '@/lib/breakRetest';
 import { calculateParabolicSar } from '@/lib/parabolicSar';
 import { STRATEGY_PERIOD } from '@/lib/sma';
@@ -26,6 +27,7 @@ type Props = {
   targetHitEpochs?: { tp1?: number | null; tp2?: number | null; tp3?: number | null };
   higherTimeframeCandle?: Candle;
   higherTimeframeLabel?: string;
+  tradeMarkers?: BacktestTradeMarker[];
 };
 
 const WIDTH = 1440;
@@ -841,7 +843,26 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.lower25 + 4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{latestStats.lower25.toFixed(digits)}</text>
           </>}
 
-          <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(currentPrice)} y2={y(currentPrice)} stroke="#22d3ee" strokeWidth="2.2" strokeDasharray="8 5" strokeOpacity="0.98" />
+
+          {tradeMarkers.filter(marker => marker.openedAt <= (data[data.length - 1]?.epoch ?? 0)).map(marker => {
+            const entryIndex = data.findIndex((item, index) => item.epoch <= marker.openedAt && (data[index + 1]?.epoch ?? Infinity) > marker.openedAt);
+            const entryY = y(marker.entryPrice);
+            if (entryIndex < 0 || entryY < PAD.top || entryY > HEIGHT - PAD.bottom) return null;
+            const color = marker.side === 'BUY' ? '#38bdf8' : '#fb7185';
+            const exitIndex = marker.closedAt == null ? -1 : data.findIndex((item, index) => item.epoch <= marker.closedAt! && (data[index + 1]?.epoch ?? Infinity) > marker.closedAt!);
+            const exitY = marker.closePrice == null ? null : y(marker.closePrice);
+            return <g key={marker.id} data-testid={`backtest-trade-${marker.id}`}>
+              <line x1={x(entryIndex)} x2={svgWidth - PAD.right} y1={entryY} y2={entryY} stroke={color} strokeWidth="1.8" strokeDasharray="5 4" opacity=".9"/>
+              <circle cx={x(entryIndex)} cy={entryY} r="6" fill={color} stroke="#fff" strokeWidth="1.5"/>
+              <text x={x(entryIndex) + 9} y={entryY - 9} fill={color} fontSize="11" fontWeight="900">{marker.side} {marker.id} ENTRY</text>
+              {exitIndex >= 0 && exitY != null && exitY >= PAD.top && exitY <= HEIGHT - PAD.bottom && <g>
+                <line x1={x(exitIndex)} x2={svgWidth - PAD.right} y1={exitY} y2={exitY} stroke="#fbbf24" strokeWidth="1.5" strokeDasharray="3 5" opacity=".85"/>
+                <path d={`M ${x(exitIndex)-6} ${exitY-6} L ${x(exitIndex)+6} ${exitY+6} M ${x(exitIndex)+6} ${exitY-6} L ${x(exitIndex)-6} ${exitY+6}`} stroke="#fbbf24" strokeWidth="2.5"/>
+                <text x={x(exitIndex) + 9} y={exitY + 16} fill="#fbbf24" fontSize="10" fontWeight="900">EXIT {marker.id}</text>
+              </g>}
+            </g>;
+          })}
+\n          <line x1={PAD.left} x2={svgWidth - PAD.right} y1={y(currentPrice)} y2={y(currentPrice)} stroke="#22d3ee" strokeWidth="2.2" strokeDasharray="8 5" strokeOpacity="0.98" />
           <circle cx={x(data.length - 1)} cy={y(currentPrice)} r="4.5" fill="#22d3ee" stroke="#ecfeff" strokeWidth="1.5" />
           <rect data-testid="live-price-axis-label" x={svgWidth - PAD.right + 5} y={rightAxisLabelY.currentPrice - 12} width="104" height="24" rx="4" fill="#0891b2" stroke="#67e8f9" strokeWidth="1" />
           <text x={svgWidth - PAD.right + 57} y={rightAxisLabelY.currentPrice + 5} textAnchor="middle" fill="#ecfeff" fontSize="12" fontWeight="800">{currentPrice.toFixed(digits)}</text>
