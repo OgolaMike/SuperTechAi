@@ -41,7 +41,7 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /data-testid="entry-direction-label"/, 'Entry price must retain its separate right-axis direction tag');
   assert.match(chartExportSource, /data-testid="bollinger-direction-zones"/, 'Bollinger signal must drive the coloured chart zones');
   assert.match(chartExportSource, /data-shading-geometry="bollinger"/, 'Bollinger Bands themselves must define the shading geometry');
-  assert.match(chartExportSource, /<path d=\{bb35ClipPath\} fill=\{bollingerRegimeColor\} fillOpacity="0\\.32" \/>/, 'The complete BB 3.5 envelope must be filled using the active BB direction');
+  assert.ok(chartExportSource.includes('<path d={bb35ClipPath} fill={bollingerRegimeColor} fillOpacity="0.32" />'), 'The complete BB 3.5 envelope must be filled using the active BB direction');
   assert.doesNotMatch(chartExportSource, /sarRegimeSegments|data-shading-geometry="psar"/, 'PSAR must not define or segment the BB background shading');
   assert.doesNotMatch(chartExportSource, /parabolicSarVisible.*bollinger-direction-zones/, 'PSAR visibility must not control Bollinger background shading');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
