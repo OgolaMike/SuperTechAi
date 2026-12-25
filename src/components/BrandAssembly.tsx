@@ -1,11 +1,20 @@
 type Props = { size?: 'small' | 'large'; label?: string };
 
+const HOLIDAY_START = new Date('2026-12-24T00:00:00+03:00').getTime();
+const HOLIDAY_END = new Date('2026-12-31T00:00:00+03:00').getTime();
+
+function isHolidayBrandingActive() {
+  const now = Date.now();
+  return now >= HOLIDAY_START && now < HOLIDAY_END;
+}
+
 export function BrandAssembly({ size = 'small', label = 'SuperTech Ai' }: Props) {
+  const holiday = isHolidayBrandingActive();
   return (
-    <div className={`brand-assembly brand-assembly--${size}`} role="img" aria-label={label}>
+    <div className={`brand-assembly brand-assembly--${size}`} role="img" aria-label={holiday ? 'SuperTech Ai — Happy Holidays' : label}>
       <img
         className="brand-assembly__artwork"
-        src="/supertechai-logo.png?v=single-image-intro-20261209"
+        src={holiday ? '/supertechai-christmas.svg?v=20261225' : '/supertechai-logo.png?v=single-image-intro-20261209'}
         alt=""
         aria-hidden="true"
         draggable={false}
