@@ -37,7 +37,8 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
 // Keep a small projection area after the newest live candle, like TradingView.
-const RIGHT_CANDLE_SPACE = 5.5;
+// Reserve a wider projection lane around the extra higher-timeframe candle.
+const RIGHT_CANDLE_SPACE = 24;
 
 function calendarBucketEpoch(epoch: number, months: number): number {
   const date = new Date(epoch * 1000);
@@ -469,7 +470,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
-  const higherCandleX = x(data.length - 1) + candleSpacing * 3.5;
+  // Keep 12 candle slots between the latest selected-timeframe candle and the context candle;
+  // the 24-slot projection reserve leaves 12 slots of clear space on its right.
+  const higherCandleX = x(data.length - 1) + candleSpacing * 12;
   // Anchor the higher-timeframe open only to a selected-timeframe candle
   // whose opening epoch exactly matches the parent candle's opening epoch.
   // Never substitute a containing, nearest, first, or last candle: that would
@@ -733,7 +736,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             />
             <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3" fill="#f5b700" fillOpacity="0.62" />
           </g>}
-          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
+          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} data-left-spacing-slots="12" data-right-spacing-slots="12" aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
             <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} strokeWidth="4" strokeLinecap="round" />
             <rect x={higherCandleX - 9} y={y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)) - y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)))} rx="2" fill={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} stroke="#f8df91" strokeWidth="1.2" />
             <rect x={higherCandleX - 62} y={HEIGHT - PAD.bottom + 10} width="124" height="22" rx="6" fill="var(--chart-tag)" stroke="#b7791f" strokeOpacity=".7" />
@@ -788,13 +791,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </text>
           </g>)}
 
-          {direction && signalIndex >= 0 && signalIndex < data.length && <g data-testid="signal-origin-label" pointerEvents="none">
+          {direction && signalIndex >= 0 && signalIndex < data.length && <g data-testid="signal-origin-label" data-candle-gap-px="12" pointerEvents="none">
             {(() => {
               const origin = data[signalIndex];
               const isBuy = direction === 'BUY';
               const anchorPrice = isBuy ? origin.low : origin.high;
-              const offset = Math.max((origin.high - origin.low) * 0.42, range * 0.012);
-              const labelY = Math.max(PAD.top + 18, Math.min(HEIGHT - PAD.bottom - 18, y(anchorPrice) + (isBuy ? offset : -offset)));
+              const labelGap = 12;
+              const labelHalfHeight = 13;
+              const labelY = Math.max(PAD.top + 18, Math.min(HEIGHT - PAD.bottom - 18, y(anchorPrice) + (isBuy ? 1 : -1) * (labelGap + labelHalfHeight)));
               const labelX = Math.max(PAD.left + 40, Math.min(svgWidth - PAD.right - 40, x(signalIndex)));
               const color = isBuy ? '#00a86b' : '#e11d48';
               return <g><line x1={labelX} x2={labelX} y1={y(anchorPrice)} y2={labelY + (isBuy ? -13 : 13)} stroke={color} strokeWidth="2.5" strokeDasharray="3 2" /><rect x={labelX - 42} y={labelY - 13} width="84" height="26" rx="7" fill={color} stroke="#ffffff" strokeWidth="1.8" /><text x={labelX} y={labelY + 5} textAnchor="middle" fill="#ffffff" fontSize="13" fontWeight="900" letterSpacing=".6">{direction}</text></g>;
