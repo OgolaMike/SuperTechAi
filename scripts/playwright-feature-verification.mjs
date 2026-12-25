@@ -34,6 +34,9 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /context\.shadowBlur = 18/, 'Downloaded hit-target ticks must have a visible glow');
   assert.match(chartExportSource, /data-testid="signal-origin-label"/, 'BUY/SELL label must return at the signal-origin candle');
   assert.match(chartExportSource, /anchorPrice = isBuy \? origin\.low : origin\.high/, 'BUY labels must sit below their candle and SELL labels above');
+  assert.match(chartExportSource, /const labelGap = 12/, 'Signal labels must leave a 12px gap from the candle wick');
+  assert.match(chartExportSource, /labelHalfHeight = 13/, 'Signal label spacing must account for the full label height');
+  assert.match(chartExportSource, /y\(anchorPrice\) \+ \(isBuy \? 1 : -1\) \* \(labelGap \+ labelHalfHeight\)/, 'BUY and SELL labels must be offset outward from their respective candle extremes');
   assert.match(chartExportSource, /data-testid="entry-direction-label"/, 'Entry price must retain its separate right-axis direction tag');
   assert.match(chartExportSource, /data-testid="bollinger-direction-zones"/, 'Bollinger signal must drive the coloured chart zones');
   assert.match(chartExportSource, /data-shading-geometry="bollinger"/, 'Bollinger Bands themselves must define the shading geometry');
