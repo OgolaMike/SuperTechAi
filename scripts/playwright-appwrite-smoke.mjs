@@ -22,7 +22,11 @@ async function checkViewport(name, viewport) {
     }
   });
   page.on('response', response => {
-    if (response.url().startsWith(baseUrl) && response.status() >= 400) {
+    const isExpectedUnauthenticatedAccountCheck = response.status() === 401
+      && new URL(response.url()).pathname === '/appwrite/account';
+    // A signed-out visitor is expected to receive 401 from the account probe;
+    // this is not a failed Pages deployment or broken static asset.
+    if (response.url().startsWith(baseUrl) && response.status() >= 400 && !isExpectedUnauthenticatedAccountCheck) {
       badResponses.push(response.status() + ' ' + response.url());
     }
   });
