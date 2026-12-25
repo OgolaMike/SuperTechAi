@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const baseUrl = 'http://127.0.0.1:4173';
 
 async function verifyRotationContract() {
-  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource, liveFeedSource, strategySource, binanceSource, binanceProxySource, cryptoMoversSource, appSource] = await Promise.all([
+  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource, liveFeedSource, strategySource, binanceSource, binanceProxySource, cryptoMoversSource, appSource, backtestSource] = await Promise.all([
     readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
     readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
@@ -22,6 +22,7 @@ async function verifyRotationContract() {
     readFile(new URL('../functions/api/market-proxy.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/CryptoMovers.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/BacktestWorkspace.tsx', import.meta.url), 'utf8'),
   ]);
   const webManifest = JSON.parse(webManifestText);
   assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
@@ -46,6 +47,14 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /data-shading-geometry="bollinger"/, 'Bollinger Bands themselves must define the shading geometry');
   assert.match(chartExportSource, /<path d=\{bb35ClipPath\} fill=\{bollingerRegimeColor\} fillOpacity="0\.32" \/>/, 'The complete BB 3.5 envelope must be filled using the active BB direction');
   assert.doesNotMatch(chartExportSource, /sarRegimeSegments|data-shading-geometry="psar"/, 'PSAR must not define or segment the BB background shading');
+  assert.match(backtestSource, /import \{ SignalChartSnapshot \} from '@\/components\/SignalChartSnapshot'/, 'Backtest must reuse the production dashboard chart component');
+  assert.match(backtestSource, /candles=\{visibleCandles\}/, 'Backtest chart must receive only candles revealed by the replay cursor');
+  assert.match(backtestSource, /const visibleCandles = useMemo\(\(\) => loadedCandles\.slice\(0, cursor \+ 1\)/, 'Backtest must keep future candles outside the replay view');
+  assert.match(backtestSource, /const start = end - AUTOMATIC_HISTORY_DAYS \* 86400/, 'Backtest must request its historical range automatically');
+  assert.doesNotMatch(backtestSource, /type="date"/, 'Backtest must not require manual date selection');
+  assert.match(backtestSource, /setCursor\(STRATEGY_PERIOD - 1\)/, 'Replay reset must return to the complete strategy warm-up boundary');
+  assert.match(backtestSource, /disabled=\{playing \|\| accountActive\}/, 'Replay scrubbing must be disabled while trades are active');
+
   assert.doesNotMatch(chartExportSource, /parabolicSarVisible.*bollinger-direction-zones/, 'PSAR visibility must not control Bollinger background shading');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
   assert.match(chartExportSource, /const \[zoom, setZoom\] = useState\(MAX_ZOOM\)/, 'Signal chart must open at the full 4x width zoom by default');
