@@ -38,6 +38,9 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /data-testid="bollinger-direction-zones"/, 'Bollinger signal must drive the coloured chart zones');
   assert.match(chartExportSource, /data-shading-geometry="psar"/, 'PSAR must continue to define the shading segment geometry');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
+  assert.match(chartExportSource, /direction && bb35ClipPath && <g/, 'Active BUY/SELL BB shading must render independently of PSAR dot visibility');
+  assert.doesNotMatch(chartExportSource, /parabolicSarVisible && bb35ClipPath/, 'Turning PSAR dots off must not hide BB direction shading');
+  assert.match(chartExportSource, /sarRegimeSegments\.length > 0 \? sarRegimeSegments\.map/, 'BB shading must retain a fallback when PSAR segments are temporarily unavailable');
   assert.match(chartExportSource, /const \[zoom, setZoom\] = useState\(MAX_ZOOM\)/, 'Signal chart must open at the full 4x width zoom by default');
   assert.match(chartExportSource, /const candleGap = Math.min\(4, candleSpacing \* 0\.28\)/, 'Candle slots must preserve a visible gap, scaling only when the chart is extremely dense');
   assert.match(chartExportSource, /const bodyW = Math.max\(0\.35, Math.min\(42, candleSpacing - candleGap\)\)/, 'Width zoom must resize candle bodies while retaining the inter-candle gap');
