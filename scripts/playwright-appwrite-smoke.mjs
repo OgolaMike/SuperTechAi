@@ -17,7 +17,13 @@ async function checkViewport(name, viewport) {
     if (message.type() === 'error') consoleErrors.push(message.text());
   });
   page.on('requestfailed', request => {
-    if (request.url().startsWith(baseUrl)) {
+    const url = new URL(request.url());
+    const isAbortedAccountProbe = url.origin === baseUrl
+      && url.pathname === '/appwrite/account'
+      && request.failure()?.errorText === 'net::ERR_ABORTED';
+    // React may cancel the optional signed-out account probe during startup;
+    // it is not a failed static asset or a broken public dashboard request.
+    if (request.url().startsWith(baseUrl) && !isAbortedAccountProbe) {
       failedRequests.push(request.url() + ' — ' + (request.failure()?.errorText || 'request failed'));
     }
   });
