@@ -45,6 +45,9 @@ async function verifyRotationContract() {
   assert.doesNotMatch(chartExportSource, /parabolicSarVisible.*bollinger-direction-zones/, 'PSAR visibility must not control Bollinger background shading');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
   assert.match(chartExportSource, /const \[zoom, setZoom\] = useState\(MAX_ZOOM\)/, 'Signal chart must open at the full 4x width zoom by default');
+  assert.match(chartExportSource, /const RIGHT_CANDLE_SPACE = 7\.5/, 'Extra candle must have a wider reserved projection lane');
+  assert.match(chartExportSource, /higherCandleX = x\(data\.length - 1\) \+ candleSpacing \* 4\.5/, 'Extra candle must have 4.5 slots of space from the latest regular candle');
+  assert.match(chartExportSource, /data-left-spacing-slots="4\.5" data-right-spacing-slots="3"/, 'Extra candle must retain clear space on both sides');
   assert.match(chartExportSource, /const candleGap = Math.min\(4, candleSpacing \* 0\.28\)/, 'Candle slots must preserve a visible gap, scaling only when the chart is extremely dense');
   assert.match(chartExportSource, /const bodyW = Math.max\(0\.35, Math.min\(42, candleSpacing - candleGap\)\)/, 'Width zoom must resize candle bodies while retaining the inter-candle gap');
   assert.match(dashboardSource, /higherCandleOpenByBucket = useRef\(new Map<string, number>\(\)\)/, 'Extra candle opening price must be pinned per timeframe bucket');
