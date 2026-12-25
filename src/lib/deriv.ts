@@ -346,7 +346,7 @@ export class DerivClient {
     pageSize = 5000,
     onProgress?: (progress: HistoricalLoadProgress) => void,
   ): Promise<Candle[]> {
-    if (!/^[\\w]{2,30}$/.test(symbol)) throw new Error('Invalid Deriv market symbol');
+    if (!/^[\w]{2,30}$/.test(symbol)) throw new Error('Invalid Deriv market symbol');
     if (!Number.isInteger(granularity) || granularity <= 0) {
       throw new Error('Invalid candle granularity');
     }
