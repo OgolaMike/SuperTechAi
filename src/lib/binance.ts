@@ -37,50 +37,79 @@ async function fetchMarketProxyJson<T>(url: string): Promise<T> {
 }
 
 export async function loadBinanceAssets(): Promise<BinanceAsset[]> {
-  let tickers: BinanceTicker[] | null = null;
-  let symbols: BinanceExchangeSymbol[] | null = null;
   const failures: string[] = [];
   for (const host of REST_HOSTS) {
+    let tickers: BinanceTicker[];
     try {
-      const [tickerData, exchangeInfo] = await Promise.all([
-        fetchMarketProxyJson<BinanceTicker[]>(`${host}/api/v3/ticker/24hr`),
-        fetchMarketProxyJson<{ symbols: BinanceExchangeSymbol[] }>(`${host}/api/v3/exchangeInfo`),
-      ]);
-      if (!Array.isArray(tickerData) || !Array.isArray(exchangeInfo?.symbols)) {
-        throw new Error('Binance returned an invalid market catalogue');
+      const tickerData = await fetchMarketProxyJson<BinanceTicker[]>(`${host}/api/v3/ticker/24hr`);
+      if (!Array.isArray(tickerData) || tickerData.length === 0) {
+        throw new Error('Binance returned an empty or invalid 24-hour ticker list');
       }
       tickers = tickerData;
-      symbols = exchangeInfo.symbols;
-      break;
     } catch (error) {
-      failures.push(`${new URL(host).hostname}: ${error instanceof Error ? error.message : 'request failed'}`);
+      failures.push(`${new URL(host).hostname} ticker: ${error instanceof Error ? error.message : 'request failed'}`);
+      continue;
     }
-  }
-  if (!tickers || !symbols) {
-    throw new Error(`Binance market catalogue unavailable through the Cloudflare proxy. ${failures.join(' | ')}`);
-  }
-  const tradable = new Map<string, BinanceExchangeSymbol>();
-  for (const item of symbols) {
-    if (item.status === 'TRADING' && item.quoteAsset === 'USDT' && item.isSpotTradingAllowed !== false &&
-        item.baseAsset.length >= 2 && !EXCLUDED_BASES.has(item.baseAsset) && !LEVERAGED_SUFFIX.test(item.baseAsset)) {
-      tradable.set(item.symbol, item);
+
+    // exchangeInfo is a large catalogue and can fail independently of the
+    // lightweight 24-hour ticker endpoint. Never discard usable live tickers
+    // solely because this secondary metadata request is unavailable.
+    let exchangeSymbols: BinanceExchangeSymbol[] | null = null;
+    try {
+      const exchangeInfo = await fetchMarketProxyJson<{ symbols: BinanceExchangeSymbol[] }>(`${host}/api/v3/exchangeInfo`);
+      if (Array.isArray(exchangeInfo?.symbols) && exchangeInfo.symbols.length > 0) {
+        exchangeSymbols = exchangeInfo.symbols;
+      } else {
+        failures.push(`${new URL(host).hostname} exchangeInfo: empty or invalid symbol catalogue`);
+      }
+    } catch (error) {
+      failures.push(`${new URL(host).hostname} exchangeInfo: ${error instanceof Error ? error.message : 'request failed'}`);
     }
+
+    const tradable = new Map<string, BinanceExchangeSymbol>();
+    if (exchangeSymbols) {
+      for (const item of exchangeSymbols) {
+        if (item.status === 'TRADING' && item.quoteAsset === 'USDT' && item.isSpotTradingAllowed !== false &&
+            item.baseAsset.length >= 2 && !EXCLUDED_BASES.has(item.baseAsset) && !LEVERAGED_SUFFIX.test(item.baseAsset)) {
+          tradable.set(item.symbol, item);
+        }
+      }
+    }
+
+    const assets = tickers
+      .filter((ticker) => {
+        const item = tradable.get(ticker.symbol);
+        const base = item?.baseAsset ?? (ticker.symbol.endsWith('USDT') ? ticker.symbol.slice(0, -4) : '');
+        return (!exchangeSymbols || Boolean(item)) &&
+          ticker.symbol.endsWith('USDT') &&
+          base.length >= 2 &&
+          !EXCLUDED_BASES.has(base) &&
+          !LEVERAGED_SUFFIX.test(base) &&
+          Number.isFinite(Number(ticker.lastPrice)) && Number(ticker.lastPrice) > 0 &&
+          Number.isFinite(Number(ticker.quoteVolume)) && Number(ticker.quoteVolume) > 0;
+      })
+      .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
+      .slice(0, 100)
+      .map((ticker) => {
+        const item = tradable.get(ticker.symbol);
+        const base = item?.baseAsset ?? ticker.symbol.slice(0, -4);
+        const priceFilter = item?.filters?.find((filter) => filter.filterType === 'PRICE_FILTER');
+        return {
+          symbol: ticker.symbol,
+          name: base,
+          displayName: `${base}/USDT`,
+          market: 'Binance Spot',
+          // Eight decimals is a safe display fallback when exchangeInfo is
+          // unavailable; a later successful metadata refresh can refine it.
+          digits: digitsFromTickSize(priceFilter?.tickSize),
+        };
+      });
+
+    if (assets.length > 0) return assets;
+    failures.push(`${new URL(host).hostname}: no valid active USDT spot tickers`);
   }
-  return (tickers as BinanceTicker[])
-    .filter((ticker) => tradable.has(ticker.symbol) && Number.isFinite(Number(ticker.quoteVolume)))
-    .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
-    .slice(0, 100)
-    .map((ticker) => {
-      const item = tradable.get(ticker.symbol)!;
-      const priceFilter = item.filters?.find((filter) => filter.filterType === 'PRICE_FILTER');
-      return {
-        symbol: item.symbol,
-        name: item.baseAsset,
-        displayName: `${item.baseAsset}/USDT`,
-        market: 'Binance Spot',
-        digits: digitsFromTickSize(priceFilter?.tickSize),
-      };
-    });
+
+  throw new Error(`Binance market catalogue unavailable through the Cloudflare proxy. ${failures.join(' | ')}`);
 }
 
 export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, count: number): Promise<Candle[]> {
