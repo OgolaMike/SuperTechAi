@@ -5,6 +5,27 @@ const apiBase = (
   'https://supertechai-independent-api.mikedavid45.workers.dev'
 ).replace(/\/$/, '');
 
+type CachedAppwriteJwt = { token: string; expiresAt: number };
+let cachedAppwriteJwt: CachedAppwriteJwt | null = null;
+let appwriteJwtRequest: Promise<string> | null = null;
+
+// Independent API requests share one short-lived Appwrite JWT instead of
+// creating a new JWT for every signal batch, refresh, and background sync.
+// Keep the token in memory only and refresh before its ten-minute lifetime ends.
+async function getIndependentApiJwt(): Promise<string> {
+  if (cachedAppwriteJwt && cachedAppwriteJwt.expiresAt > Date.now()) return cachedAppwriteJwt.token;
+  if (appwriteJwtRequest) return appwriteJwtRequest;
+  appwriteJwtRequest = appwriteRequest<{ jwt: string }>('/account/jwts', {
+    method: 'POST',
+    body: { duration: 600 },
+  }).then(({ jwt }) => {
+    if (!jwt) throw new Error('Appwrite did not return an API token.');
+    cachedAppwriteJwt = { token: jwt, expiresAt: Date.now() + 8 * 60 * 1000 };
+    return jwt;
+  }).finally(() => { appwriteJwtRequest = null; });
+  return appwriteJwtRequest;
+}
+
 type ApiIdentity = {
   id: string;
   email: string;
@@ -22,17 +43,14 @@ export type IndependentProfile = {
 async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!apiBase) throw new Error('The independent API has not been configured for this deployment.');
 
-  const jwt = await appwriteRequest<{ jwt: string }>('/account/jwts', {
-    method: 'POST',
-    body: {},
-  });
+  const jwt = await getIndependentApiJwt();
 
   let response: Response;
   try {
     response = await fetch(`${apiBase}${path}`, {
       ...init,
       headers: {
-        Authorization: `Bearer ${jwt.jwt}`,
+        Authorization: `Bearer ${jwt}`,
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...init.headers,
       },
@@ -357,13 +375,10 @@ export function reviewAdminPaymentOrder(orderId: string, action: "verify" | "rej
  * forwards only the short-lived Appwrite JWT to the independent Worker.
  */
 export async function fetchNewsIntelligence<T>(topic = "all"): Promise<T> {
-  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", {
-    method: "POST",
-    body: {},
-  });
+  const jwt = await getIndependentApiJwt();
   const response = await fetch("/api/news-intelligence?topic=" + encodeURIComponent(topic), {
     method: "GET",
-    headers: { Accept: "application/json", Authorization: "Bearer " + jwt.jwt },
+    headers: { Accept: "application/json", Authorization: "Bearer " + jwt },
     cache: "no-store",
   });
   const payload = await response.json().catch(() => ({}));
@@ -425,15 +440,15 @@ export function saveAcademyProgress(completedIds: string[]): Promise<AcademyProg
 
 export type AcademyVideo = { id: string; lessonId: string; title: string; description: string; category: string; status?: string; durationSeconds: number | null; streamUrl: string };
 export async function academyVideoStreamUrl(path: string): Promise<string> {
-  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", { method: "POST", body: { duration: 3600 } });
-  return apiBase + path + (path.includes("?") ? "&" : "?") + "jwt=" + encodeURIComponent(jwt.jwt);
+  const jwt = await getIndependentApiJwt();
+  return apiBase + path + (path.includes("?") ? "&" : "?") + "jwt=" + encodeURIComponent(jwt);
 }
 export async function fetchAcademyVideos(includeDrafts = false): Promise<{ videos: AcademyVideo[] }> { return authenticatedRequest("/api/academy/videos" + (includeDrafts ? "?includeDrafts=1" : "")); }
 export function publishAcademyVideo(videoId: string): Promise<{ video: AcademyVideo }> { return authenticatedRequest("/api/academy/videos/publish", { method: "POST", body: JSON.stringify({ videoId }) }); }
 export async function uploadAcademyVideo(input: { lessonId: string; title: string; description: string; category: string; file: File }): Promise<{ video: AcademyVideo }> {
-  const jwt = await appwriteRequest<{ jwt: string }>("/account/jwts", { method: "POST", body: {} });
+  const jwt = await getIndependentApiJwt();
   const form = new FormData(); form.append("lessonId", input.lessonId); form.append("title", input.title); form.append("description", input.description); form.append("category", input.category); form.append("file", input.file, input.file.name);
-  const response = await fetch(apiBase + "/api/academy/videos/upload", { method: "POST", headers: { Authorization: "Bearer " + jwt.jwt }, body: form, cache: "no-store" });
+  const response = await fetch(apiBase + "/api/academy/videos/upload", { method: "POST", headers: { Authorization: "Bearer " + jwt }, body: form, cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.detail || payload.message || payload.error || "Academy video upload failed.");
   return payload;
