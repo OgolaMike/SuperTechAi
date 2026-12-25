@@ -23,7 +23,7 @@ function rank(rows:CryptoMover[]):CryptoMover[]{
  return sorted;
 }
 async function loadBinance():Promise<CryptoMover[]>{
- const hosts=['https://data-api.binance.vision','https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com'];
+ const hosts=['https://data-api.binance.vision','https://api-gcp.binance.com','https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com','https://api4.binance.com'];
  let lastError:unknown=null;
  for(const host of hosts){
   try{
