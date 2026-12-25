@@ -71,8 +71,8 @@ async function verifyRotationContract() {
   assert.match(liveFeedSource, /binanceTradePollTimer = setInterval/, 'Selected Binance assets must have a REST live-feed fallback');
   assert.match(binanceSource, /targetCount = Math\.min\(12000/, 'Binance candle history must support paginated warm-up requests');
   assert.match(binanceSource, /exchangeInfo is a large catalogue and can fail independently/, 'Binance ticker data must remain usable when exchangeInfo is unavailable');
-  assert.match(binanceSource, /if \(!exchangeSymbols \|\| Boolean\(item\)\)/, 'Ticker-only fallback must apply when the Binance exchange metadata request fails');
-  assert.match(binanceSource, /ticker\.symbol\.endsWith\('USDT'\)/, 'Ticker-only fallback must restrict the catalogue to USDT spot symbols');
+  assert.ok(binanceSource.includes('return (!exchangeSymbols || Boolean(item))'), 'Ticker-only fallback must apply when the Binance exchange metadata request fails');
+  assert.ok(binanceSource.includes("ticker.symbol.endsWith('USDT')"), 'Ticker-only fallback must restrict the catalogue to USDT spot symbols');
   assert.match(binanceSource, /fetch\(\`\/api\/market-proxy\?url=\$\{encodeURIComponent\(url\)\}/, 'Binance REST requests must use the same-origin Cloudflare market proxy');
   assert.match(binanceProxySource, /data-api\.binance\.vision/, 'Cloudflare market proxy must allow the official Binance market-data host');
   assert.match(binanceProxySource, /setTimeout\(\(\) => controller\.abort\(\), 20_000\)/, 'Market proxy must allow a bounded window for large Binance catalogue responses');
