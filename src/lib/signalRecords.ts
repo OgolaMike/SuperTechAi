@@ -78,10 +78,15 @@ export async function fetchSignalRecords(): Promise<SignalRecordRow[]> {
   try {
     const response = await fetchIndependentSignalRecords();
     const remote = response.records.filter(isSimpleSignalRecordRow);
-    const byKey = new Map(remote.map(row => [row.signal_key, row]));
+    const remoteByKey = new Map(remote.map(row => [row.signal_key, row]));
+    const byKey = new Map(remoteByKey);
     local.forEach(row => byKey.set(row.signal_key, row));
     const merged = [...byKey.values()].sort((a, b) => b.signal_epoch - a.signal_epoch).slice(0, RECORD_LIMIT);
-    if (local.length) await syncRowsInBatches(local);
+    const missingOrChanged = local.filter(row => {
+      const saved = remoteByKey.get(row.signal_key);
+      return !saved || JSON.stringify(saved) !== JSON.stringify(row);
+    });
+    if (missingOrChanged.length) await syncRowsInBatches(missingOrChanged);
     cacheRows(merged);
     return merged;
   } catch {
