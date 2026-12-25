@@ -33,6 +33,7 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /context\.lineWidth = 9/, 'Downloaded hit-target ticks must be large and prominent');
   assert.match(chartExportSource, /context\.shadowBlur = 18/, 'Downloaded hit-target ticks must have a visible glow');
   assert.match(chartExportSource, /data-testid="signal-origin-label"/, 'BUY/SELL label must return at the signal-origin candle');
+  assert.match(chartExportSource, /const signalIndex = signalCandleIndex - visibleStart/, 'Signal-origin index must be translated into the visible chart window');
   assert.match(chartExportSource, /anchorPrice = isBuy \? origin\.low : origin\.high/, 'BUY labels must sit below their candle and SELL labels above');
   assert.match(chartExportSource, /const labelGap = 12/, 'Signal labels must leave a 12px gap from the candle wick');
   assert.match(chartExportSource, /labelHalfHeight = 13/, 'Signal label spacing must account for the full label height');
@@ -127,12 +128,11 @@ async function verifyViewport(name, viewport, challengeSelector) {
     assert.ok(await sarDots.count() > 0, name + ': Parabolic SAR dots should be rendered');
     const bbZones = page.getByTestId('bollinger-direction-zones');
     await bbZones.waitFor({ state: 'attached' });
-    const regimeClip = await bbZones.getAttribute('clip-path');
-    assert.match(regimeClip || '', /bb35-clip/, name + ': Bollinger colour zones must be clipped to the BB 3.5 envelope');
+    assert.equal(await bbZones.getAttribute('data-shading-geometry'), 'bollinger', name + ': Bollinger Bands themselves must define the shading geometry');
     const sarDotColours = await sarDots.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
     assert.ok(sarDotColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': SAR dots must use red/blue regime colours');
     const regimePaths = bbZones.locator('path');
-    assert.ok(await regimePaths.count() > 0, name + ': PSAR-shaped BB shading segments should be rendered');
+    assert.ok(await regimePaths.count() > 0, name + ': BB 3.5 envelope shading path should be rendered');
     const shadingDirection = await bbZones.getAttribute('data-bollinger-direction');
     const regimeColours = await regimePaths.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
     if (shadingDirection === 'BUY') assert.ok(regimeColours.every(colour => colour === '#1677ff'), name + ': BUY must shade the entire BB envelope blue');
