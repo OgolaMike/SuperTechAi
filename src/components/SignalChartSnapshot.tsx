@@ -38,7 +38,7 @@ const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
 // Keep a small projection area after the newest live candle, like TradingView.
 // Reserve a wider projection lane around the extra higher-timeframe candle.
-const RIGHT_CANDLE_SPACE = 7.5;
+const RIGHT_CANDLE_SPACE = 24;
 
 function calendarBucketEpoch(epoch: number, months: number): number {
   const date = new Date(epoch * 1000);
@@ -470,9 +470,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
   const y = (price: number) => PAD.top + ((max - price) / range) * plotH;
   const candleSpacing = plotW / candleSlots;
-  // Keep 4.5 candle slots between the latest selected-timeframe candle and the context candle;
-  // the 7.5-slot projection reserve leaves 3 slots of clear space on its right.
-  const higherCandleX = x(data.length - 1) + candleSpacing * 4.5;
+  // Keep 12 candle slots between the latest selected-timeframe candle and the context candle;
+  // the 24-slot projection reserve leaves 12 slots of clear space on its right.
+  const higherCandleX = x(data.length - 1) + candleSpacing * 12;
   // Anchor the higher-timeframe open only to a selected-timeframe candle
   // whose opening epoch exactly matches the parent candle's opening epoch.
   // Never substitute a containing, nearest, first, or last candle: that would
@@ -736,7 +736,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             />
             <circle cx={x(contextOpenAnchorIndex)} cy={y(resolvedHigherTimeframeCandle.open)} r="3" fill="#f5b700" fillOpacity="0.62" />
           </g>}
-          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} data-left-spacing-slots="4.5" data-right-spacing-slots="3" aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
+          {resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <g data-testid="higher-timeframe-context-candle" data-context-timeframe={resolvedHigherTimeframeLabel} data-left-spacing-slots="12" data-right-spacing-slots="12" aria-label={`Current ${resolvedHigherTimeframeLabel} candle`}>
             <line x1={higherCandleX} x2={higherCandleX} y1={y(resolvedHigherTimeframeCandle.high)} y2={y(resolvedHigherTimeframeCandle.low)} stroke={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} strokeWidth="4" strokeLinecap="round" />
             <rect x={higherCandleX - 9} y={y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close))} width="18" height={Math.max(3, y(Math.min(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)) - y(Math.max(resolvedHigherTimeframeCandle.open, resolvedHigherTimeframeCandle.close)))} rx="2" fill={resolvedHigherTimeframeCandle.close >= resolvedHigherTimeframeCandle.open ? '#2563eb' : '#ef4444'} stroke="#f8df91" strokeWidth="1.2" />
             <rect x={higherCandleX - 62} y={HEIGHT - PAD.bottom + 10} width="124" height="22" rx="6" fill="var(--chart-tag)" stroke="#b7791f" strokeOpacity=".7" />
