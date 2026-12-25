@@ -37,10 +37,20 @@ function stateFor(label: string, candles: Candle[]) {
   return { ...emptyTfState(definition), candles, chartCandles: candles };
 }
 
+const h4State = stateFor('H4', h4Candles);
+const fixtureEntry = h4Candles[h4Candles.length - 1].close;
+h4State.latestSignal = {
+  direction: 'BUY',
+  signalEpoch: h4Candles[h4Candles.length - 1].epoch,
+  levels: { mean: fixtureEntry - 1, deviation: 1, entry: fixtureEntry, stopLoss: fixtureEntry - 1.5, tp1: fixtureEntry + 1.5, tp2: fixtureEntry + 2.5, tp3: fixtureEntry + 3 },
+  outcome: { tp1Epoch: null, tp2Epoch: null, tp3Epoch: null, slEpoch: null, status: 'Open', closed: false },
+};
+h4State.signals = [h4State.latestSignal];
+
 const statesForAsset = {
   3600: stateFor('H1', h1Candles),
   900: stateFor('M15', []),
-  14400: stateFor('H4', h4Candles),
+  14400: h4State,
   86400: stateFor('D1', d1Candles),
 } as unknown as TimeframeStates;
 
