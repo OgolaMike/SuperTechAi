@@ -151,6 +151,9 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   }, [cursor, loadedCandles.length]);
 
   const latestSignal = signals[signals.length - 1] ?? null;
+  const historyProgressPercent = loadProgress
+    ? Math.min(100, Math.max(0, ((loadProgress.requestedEnd - (loadProgress.oldestLoaded ?? loadProgress.requestedEnd)) / (loadProgress.requestedEnd - loadProgress.requestedStart)) * 100))
+    : 0;
 
 
   return <section className="mt-8 space-y-5">
@@ -178,7 +181,11 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       <button type="button" disabled={loading || !symbol} onClick={() => void loadHistory()} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
         {loading ? 'Loading historical candles…' : 'Load historical data'} <ArrowRight className="h-4 w-4"/>
       </button>
-      {loadMessage && <p role="status" className="mt-3 rounded-xl border border-line/15 bg-canvas/45 p-3 text-xs leading-5 text-ink-2">{loadMessage}</p>}
+      {loadMessage && <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-line/15 bg-canvas/45 p-3 text-xs leading-5 text-ink-2">{loadMessage}</p>}
+      {loading && loadProgress && <div className="mt-3 space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] text-ink-3"><span>Historical coverage fetched</span><span>{historyProgressPercent.toFixed(1)}%</span></div>
+        <div className="h-2 overflow-hidden rounded-full bg-line/15"><div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${historyProgressPercent}%` }}/></div>
+      </div>}
     </section>
 
     {loadedCandles.length > 0 && <>
