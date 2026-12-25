@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-react';
 import { DerivClient, type Candle, type HistoricalLoadProgress } from '@/lib/deriv';
 import { STRATEGY_PERIOD, type Asset, type Timeframe } from '@/lib/sma';
-import { computeBacktestSignals } from '@/lib/backtestAnalysis';
+import { computeBacktestSignalCandidates, evaluateBacktestSignalsAtCursor } from '@/lib/backtestAnalysis';
 import type { Signal } from '@/lib/signals';
 import { VirtualTradingPanel } from '@/components/VirtualTradingPanel';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
@@ -78,10 +78,16 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
   const visibleCandles = useMemo(() => loadedCandles.slice(0, cursor + 1), [loadedCandles, cursor]);
-  const replayEpoch = visibleCandles.length ? visibleCandles[visibleCandles.length - 1].epoch + granularity : 0;
+  const replayEpoch = visibleCandles.length
+    ? Math.min(visibleCandles[visibleCandles.length - 1].epoch + granularity, Math.floor(Date.now() / 1000))
+    : 0;
+  const signalCandidates = useMemo(
+    () => computeBacktestSignalCandidates(timeframe, loadedCandles),
+    [timeframe, loadedCandles],
+  );
   const signals = useMemo(
-    () => computeBacktestSignals(timeframe, visibleCandles, replayEpoch),
-    [timeframe, visibleCandles, replayEpoch],
+    () => evaluateBacktestSignalsAtCursor(signalCandidates, visibleCandles, replayEpoch),
+    [signalCandidates, visibleCandles, replayEpoch],
   );
   const currentCandle = visibleCandles[visibleCandles.length - 1] ?? null;
 
