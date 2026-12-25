@@ -14,8 +14,11 @@ export function useSignalRecordSync(views: SignalView[], loaded: boolean): SyncS
     if (!loaded) return;
     let cancelled = false;
     void upsertSignalRecords(views.map(toRecordRow))
-      .then(() => {
-        if (!cancelled) setState(previous => ({ error: null, version: previous.version + 1 }));
+      .then((changed) => {
+        if (!cancelled) setState(previous => ({
+          error: null,
+          version: previous.version + (changed ? 1 : 0),
+        }));
       })
       .catch((cause: unknown) => {
         if (!cancelled) setState(previous => ({
