@@ -35,8 +35,12 @@ async function verifyRotationContract() {
   assert.match(chartExportSource, /data-testid="signal-origin-label"/, 'BUY/SELL label must return at the signal-origin candle');
   assert.match(chartExportSource, /anchorPrice = isBuy \? origin\.low : origin\.high/, 'BUY labels must sit below their candle and SELL labels above');
   assert.match(chartExportSource, /data-testid="entry-direction-label"/, 'Entry price must retain its separate right-axis direction tag');
-  assert.match(chartExportSource, /data-testid="bollinger-direction-zones"/, 'Bollinger Bands, not PSAR, must drive the coloured chart zones');
-  assert.doesNotMatch(chartExportSource, /data-testid="parabolic-sar-bb35-regime"/, 'PSAR must not drive chart regime background colours');
+  assert.match(chartExportSource, /data-testid="bollinger-direction-zones"/, 'Bollinger signal must drive the coloured chart zones');
+  assert.match(chartExportSource, /data-shading-geometry="psar"/, 'PSAR must continue to define the shading segment geometry');
+  assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
+  assert.match(chartExportSource, /const \[zoom, setZoom\] = useState\(MAX_ZOOM\)/, 'Signal chart must open at the full 4x width zoom by default');
+  assert.match(chartExportSource, /const candleGap = Math.min\(4, candleSpacing \* 0\.28\)/, 'Candle slots must preserve a visible gap, scaling only when the chart is extremely dense');
+  assert.match(chartExportSource, /const bodyW = Math.max\(0\.35, Math.min\(42, candleSpacing - candleGap\)\)/, 'Width zoom must resize candle bodies while retaining the inter-candle gap');
   assert.match(dashboardSource, /higherCandleOpenByBucket = useRef\(new Map<string, number>\(\)\)/, 'Extra candle opening price must be pinned per timeframe bucket');
   assert.match(dashboardSource, /open: fixedHigherOpen \?\? latestHigher\.open/, 'Extra candle open must remain fixed as live quotes update');
   assert.match(dashboardSource, /close: liveHigherPrice \?\? latestHigher\.close/, 'Only the extra candle close follows the live quote');
@@ -119,9 +123,11 @@ async function verifyViewport(name, viewport, challengeSelector) {
     const sarDotColours = await sarDots.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
     assert.ok(sarDotColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': SAR dots must use red/blue regime colours');
     const regimePaths = bbZones.locator('path');
-    assert.equal(await regimePaths.count(), 2, name + ': BB zones must render separate vivid upper-red and lower-blue fills');
+    assert.ok(await regimePaths.count() > 0, name + ': PSAR-shaped BB shading segments should be rendered');
+    const shadingDirection = await bbZones.getAttribute('data-bollinger-direction');
     const regimeColours = await regimePaths.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
-    assert.ok(regimeColours.includes('#ff304f') && regimeColours.includes('#1677ff'), name + ': BB zones must use vivid red and blue colours');
+    if (shadingDirection === 'BUY') assert.ok(regimeColours.every(colour => colour === '#1677ff'), name + ': BUY must shade the entire BB envelope blue');
+    if (shadingDirection === 'SELL') assert.ok(regimeColours.every(colour => colour === '#ff304f'), name + ': SELL must shade the entire BB envelope red');
 
     const timeframeButtons = page.locator('[aria-label="Select Volatility 25 Index timeframe"] button');
     const contextCases = [

@@ -139,7 +139,8 @@ function packRightAxisLabels(labels: Array<{ key: string; y: number }>, minY: nu
 
 export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
-  const [zoom, setZoom] = useState(MIN_ZOOM);
+  // Start at the largest chart-width zoom so candles are comfortably readable on first load.
+  const [zoom, setZoom] = useState(MAX_ZOOM);
   const [parabolicSarVisible, setParabolicSarVisible] = useState(true);
   const verticalScaleKey = `supertechai-chart-vertical-scale-v1:${granularity}`;
   const [verticalScale, setVerticalScale] = useState(() => {
@@ -520,7 +521,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     );
   }
 
-  const bodyW = Math.max(5, Math.min(42, candleSpacing * 0.68));
+  // Width zoom changes candle bodies, not the gap between neighbouring candles.
+  // Keep a 4px visual gap at normal zoom; in very dense views, scale that gap
+  // proportionally so every candle still has its own slot without overlap.
+  const candleGap = Math.min(4, candleSpacing * 0.28);
+  const bodyW = Math.max(0.35, Math.min(42, candleSpacing - candleGap));
+  const wickWidth = Math.max(0.35, Math.min(2.2, bodyW * 0.3));
   const zoneRects = breakRetestZones.map((zone) => {
     const breakIndex = data.findIndex((candle) => candle.epoch >= zone.breakEpoch);
     const startX = breakIndex < 0 ? PAD.left : x(breakIndex);
@@ -547,29 +553,17 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     'Z',
   ].join(' ');
 
-  const bbUpperFillPath = stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item.upper25)}` : '').filter(Boolean).join(' ') + ' ' + stats.map((item, index) => item ? [x(index), y(item.mean)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => `L ${px} ${py}`).join(' ') + ' Z';
-  const bbLowerFillPath = stats.map((item, index) => item ? `${index === 0 || !stats[index - 1] ? 'M' : 'L'} ${x(index)} ${y(item.mean)}` : '').filter(Boolean).join(' ') + ' ' + stats.map((item, index) => item ? [x(index), y(item.lower25)] as const : null).filter((point): point is readonly [number, number] => point !== null).reverse().map(([px, py]) => `L ${px} ${py}`).join(' ') + ' Z';
-  const bandPoints: Array<[number, number, number] | null> = stats.map((item, index) =>
-    item ? [x(index), y(item.upper25), y(item.lower25)] : null
-  );
-  const upperPath = bandPoints
-    .map((item, index) => item ? `${index === 0 || !bandPoints[index - 1] ? 'M' : 'L'} ${item[0]} ${item[1]}` : '')
-    .filter(Boolean)
-    .join(' ');
-  const lowerPath = bandPoints.slice().reverse().map((item, reverseIndex) => {
-    if (!item) return '';
-    const index = bandPoints.length - 1 - reverseIndex;
-    return `${reverseIndex === 0 || !bandPoints[index + 1] ? 'M' : 'L'} ${item[0]} ${item[2]}`;
-  }).filter(Boolean).join(' ');
-
-  // Anchor the two-colour regime boundary to the actual signal candle. Candle feeds can
-  // differ by a few seconds, so use the nearest timestamp instead of an arbitrary offset.
+  // Keep PSAR as the shading geometry: each segment follows the SAR regime
+  // boundaries, while the active Bollinger signal chooses one colour for the
+  // complete area inside the BB 3.5 envelope (BUY blue, SELL red).
   const signalIndex = signalEpoch == null ? -1 : data.reduce((nearest, candle, index) =>
     Math.abs(candle.epoch - signalEpoch) < Math.abs(data[nearest].epoch - signalEpoch) ? index : nearest, 0);
-  const transitionIndex = signalIndex >= 0 ? signalIndex : 0;
-  const transitionX = x(transitionIndex);
-  const leftRegime = direction === 'BUY' ? '#ef4444' : '#2563eb';
-  const rightRegime = direction === 'BUY' ? '#2563eb' : '#ef4444';
+  const bollingerRegimeColor = direction === 'BUY' ? '#1677ff' : direction === 'SELL' ? '#ff304f' : '#64748b';
+  const sarRegimeSegments = parabolicSar.slice(0, Math.max(0, data.length - 1)).map((sar, index) => {
+    const current = stats[index]; const next = stats[index + 1];
+    if (sar == null || !current || !next) return null;
+    return { key: data[index].epoch, path: 'M ' + x(index) + ' ' + y(current.upper35) + ' L ' + x(index + 1) + ' ' + y(next.upper35) + ' L ' + x(index + 1) + ' ' + y(next.lower35) + ' L ' + x(index) + ' ' + y(current.lower35) + ' Z' };
+  }).filter((segment): segment is { key: number; path: string } => segment !== null);
   const latest = data[data.length - 1];
   const currentPrice = chartLivePrice;
   const candleProgressPercent = granularity > 0
@@ -662,19 +656,6 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       <div ref={chartViewportRef} data-testid="chart-viewport" className="w-full overflow-x-auto overscroll-x-contain touch-auto">
         <svg ref={chartSvgRef} data-context-candle={resolvedHigherTimeframeCandle ? "ready" : "missing"} data-context-timeframe={resolvedHigherTimeframeLabel ?? ""} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: 'auto', display: 'block' }}>
           <defs>
-            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.24" />
-              <stop offset="50%" stopColor="#bfdbfe" stopOpacity="0.10" />
-              <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.20" />
-            </linearGradient>
-            <linearGradient id={`${gradientId}-left`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stopColor={leftRegime} stopOpacity="0.16" />
-              <stop offset="100%" stopColor={leftRegime} stopOpacity="0.07" />
-            </linearGradient>
-            <linearGradient id={`${gradientId}-right`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stopColor={rightRegime} stopOpacity="0.07" />
-              <stop offset="100%" stopColor={rightRegime} stopOpacity="0.16" />
-            </linearGradient>
             <clipPath id={gradientId + '-bb35-clip'}><path d={bb35ClipPath} /></clipPath>
             <filter id={`${gradientId}-context-progress-glow`} x="-250%" y="-250%" width="600%" height="600%">
               <feGaussianBlur stdDeviation="2.8" result="blur" />
@@ -682,7 +663,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </filter>
           </defs>
 
-          {direction ? <><rect x={PAD.left} y={PAD.top} width={Math.max(0, transitionX - PAD.left)} height={plotH} fill={`url(#${gradientId}-left)`} opacity="0.28" /><rect x={transitionX} y={PAD.top} width={Math.max(0, svgWidth - PAD.right - transitionX)} height={plotH} fill={`url(#${gradientId}-right)`} opacity="0.28" /></> : null}
+          
 
           {gridPrices.map((price, index) => {
             const gy = y(price);
@@ -692,8 +673,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             </g>;
           })}
 
-          {bb35ClipPath && <g data-testid="bollinger-direction-zones" clipPath={'url(#' + gradientId + '-bb35-clip)'}><path d={bbUpperFillPath} fill="#ff304f" fillOpacity="0.16" /><path d={bbLowerFillPath} fill="#1677ff" fillOpacity="0.18" /></g>}
-          {upperPath && lowerPath && <path d={`${upperPath} ${lowerPath.replace(/^M/, 'L')} Z`} fill={`url(#${gradientId})`} />}
+          {parabolicSarVisible && bb35ClipPath && <g data-testid="bollinger-direction-zones" data-shading-geometry="psar" data-bollinger-direction={direction ?? 'NONE'} clipPath={'url(#' + gradientId + '-bb35-clip)'}>{sarRegimeSegments.map((segment) => <path key={segment.key} d={segment.path} fill={bollingerRegimeColor} fillOpacity="0.17" />)}</g>}
           {linePath('upper25') && <path d={linePath('upper25')} fill="none" stroke="#ff304f" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper3') && <path d={linePath('upper3')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="8 5" strokeLinecap="round" strokeLinejoin="round" />}
           {linePath('upper35') && <path d={linePath('upper35')} fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" strokeLinejoin="round" />}
@@ -733,13 +713,13 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
             const bottom = y(Math.min(candle.open, candle.close));
             const bodyHeight = Math.max(2, bottom - top);
             if (chartStyle === 'bars' || chartStyle === 'hlc-bars' || chartStyle === 'high-low') return <g key={candle.epoch}>
-              <line x1={x(index)} x2={x(index)} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth="2.2" />
-              {chartStyle === 'bars' && <line x1={x(index)-bodyW*.42} x2={x(index)} y1={y(candle.open)} y2={y(candle.open)} stroke={color} strokeWidth="2" />}{chartStyle !== 'high-low' && <line x1={x(index)} x2={x(index)+bodyW*.42} y1={y(candle.close)} y2={y(candle.close)} stroke={color} strokeWidth="2" />}
+              <line x1={x(index)} x2={x(index)} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth={wickWidth} />
+              {chartStyle === 'bars' && <line x1={x(index)-bodyW*.42} x2={x(index)} y1={y(candle.open)} y2={y(candle.open)} stroke={color} strokeWidth={wickWidth} />}{chartStyle !== 'high-low' && <line x1={x(index)} x2={x(index)+bodyW*.42} y1={y(candle.close)} y2={y(candle.close)} stroke={color} strokeWidth={wickWidth} />}
             </g>;
             const hollow = chartStyle === 'hollow' && up;
             return <g key={candle.epoch}>
               <line x1={x(index)} x2={x(index)} y1={y(candle.high)} y2={y(candle.low)} stroke={color} strokeWidth="2" />
-              <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={hollow ? '#080d18' : color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth={hollow ? '2' : '0.8'} />
+              <rect x={x(index) - bodyW / 2} y={top} width={bodyW} height={bodyHeight} rx="1.2" fill={hollow ? '#080d18' : color} stroke={up ? '#93c5fd' : '#fda4af'} strokeWidth={hollow ? Math.max(1, wickWidth) : Math.max(0.55, wickWidth * 0.45)} />
             </g>;
           })}
 
