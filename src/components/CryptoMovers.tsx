@@ -11,11 +11,12 @@ type Props = {
   selectedSymbols: string[];
   onSelectAsset: (symbol: string) => void;
   onOpenDashboard: (symbol: string, granularity?: number) => void;
+  catalogueError?: string;
 };
 
 const ANALYSIS_TIMEFRAMES = TIMEFRAMES.filter((timeframe) => timeframe.granularity >= 300);
 
-export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelectAsset, onOpenDashboard }: Props) {
+export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelectAsset, onOpenDashboard, catalogueError }: Props) {
   const cryptoAssets = useMemo(() => assets.filter((asset) => asset.exchange === 'BINANCE'), [assets]);
   const [symbol, setSymbol] = useState('');
   const [timeframe, setTimeframe] = useState('H4');
@@ -178,8 +179,8 @@ export function CryptoMovers({ assets, states, prices, selectedSymbols, onSelect
       </section>
 
       {cryptoAssets.length === 0 && (
-        <section className="rounded-2xl border border-line/15 bg-surface/[.04] p-5 text-sm text-ink-2">
-          <Loader2 className="mr-2 inline h-4 w-4 animate-spin text-accent" /> Connecting to the shared Binance market catalogue…
+        <section role={catalogueError ? "alert" : "status"} className={catalogueError ? "rounded-2xl border border-down/25 bg-down/[.06] p-5 text-sm text-ink-2" : "rounded-2xl border border-line/15 bg-surface/[.04] p-5 text-sm text-ink-2"}>
+          {catalogueError ? <><p className="font-semibold text-down">Binance market catalogue unavailable</p><p className="mt-2 break-words text-xs">{catalogueError}</p><button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-lg border border-line/20 px-3 py-2 text-xs font-semibold text-ink hover:border-accent">Retry connection</button></> : <><Loader2 className="mr-2 inline h-4 w-4 animate-spin text-accent" /> Connecting to the shared Binance market catalogue…</>}
         </section>
       )}
 
