@@ -140,7 +140,7 @@ function packRightAxisLabels(labels: Array<{ key: string; y: number }>, minY: nu
   return Object.fromEntries(ordered.map((item, index) => [item.key, positions[index]]));
 }
 
-export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel }: Props) {
+export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel, tradeMarkers = [] }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   // Start at the largest chart-width zoom so candles are comfortably readable on first load.
   const [zoom, setZoom] = useState(MAX_ZOOM);
