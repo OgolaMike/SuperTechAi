@@ -2,6 +2,22 @@ import type { Candle } from '@/lib/deriv';
 import { STRATEGY_PERIOD, type Timeframe } from '@/lib/sma';
 import { buildLevels, type Direction, type Signal, type SignalLevels, type SignalOutcome } from '@/lib/signals';
 
+export type BacktestSignalCandidate = {
+  signal: Signal;
+  /** Candle close time: the signal must remain hidden until this replay time. */
+  confirmedAt: number;
+  /** Index in the original sorted history; used to evaluate only revealed candles. */
+  outcomeStartIndex: number;
+};
+
+const OPEN_OUTCOME: SignalOutcome = {
+  tp1Epoch: null,
+  tp2Epoch: null,
+  tp3Epoch: null,
+  slEpoch: null,
+  status: 'Open',
+  closed: false,
+};
 
 function evaluateOrderedOutcome(
   direction: Direction,
@@ -59,26 +75,18 @@ function evaluateOrderedOutcome(
 }
 
 /**
- * Replay-only signal analysis.
- *
- * The live dashboard keeps its established computeTfState implementation.
- * Historical replay can reveal hundreds of thousands of candles, so this
- * equivalent SMA360 crossover pass uses rolling sums instead of rebuilding
- * and reducing 360-value arrays for every candle. Outcomes are evaluated only
- * against candles already revealed by the replay cursor.
+ * Precompute the SMA360 crossover candidates once when a history snapshot is
+ * loaded. Replay steps only reveal candidates whose confirmation candle has
+ * closed; no later candle is consulted during candidate generation.
  */
-export function computeBacktestSignals(
+export function computeBacktestSignalCandidates(
   timeframe: Timeframe,
   candles: Candle[],
-  nowEpoch: number,
-): Signal[] {
+): BacktestSignalCandidate[] {
   const ordered = [...candles].sort((a, b) => a.epoch - b.epoch);
-  const confirmed = ordered.filter(
-    (candle) => candle.epoch + timeframe.granularity <= nowEpoch,
-  );
-  if (confirmed.length <= STRATEGY_PERIOD) return [];
+  if (ordered.length <= STRATEGY_PERIOD) return [];
 
-  const closes = confirmed.map((candle) => candle.close);
+  const closes = ordered.map((candle) => candle.close);
   const origin = closes[0];
   const shifted = closes.map((value) => value - origin);
   const stats: Array<{ mean: number; deviation: number } | null> =
@@ -94,8 +102,6 @@ export function computeBacktestSignals(
 
   const recordStats = (index: number) => {
     const shiftedMean = sum / STRATEGY_PERIOD;
-    // Shifting by the first close keeps the variance calculation well-scaled
-    // for markets whose absolute price is much larger than candle movement.
     const variance = Math.max(0, sumSquares / STRATEGY_PERIOD - shiftedMean * shiftedMean);
     stats[index] = {
       mean: origin + shiftedMean,
@@ -112,14 +118,14 @@ export function computeBacktestSignals(
     recordStats(index);
   }
 
-  const signals: Signal[] = [];
-  for (let index = STRATEGY_PERIOD; index < confirmed.length; index += 1) {
+  const candidates: BacktestSignalCandidate[] = [];
+  for (let index = STRATEGY_PERIOD; index < ordered.length; index += 1) {
     const previous = stats[index - 1];
     const current = stats[index];
     if (!previous || !current) continue;
 
-    const previousGap = confirmed[index - 1].close - previous.mean;
-    const currentGap = confirmed[index].close - current.mean;
+    const previousGap = ordered[index - 1].close - previous.mean;
+    const currentGap = ordered[index].close - current.mean;
     const direction: Direction | null = previousGap <= 0 && currentGap > 0
       ? 'BUY'
       : previousGap >= 0 && currentGap < 0
@@ -130,27 +136,54 @@ export function computeBacktestSignals(
     const denominator = previousGap - currentGap;
     if (denominator === 0) continue;
     const fraction = Math.max(0, Math.min(1, previousGap / denominator));
-    const entry = confirmed[index - 1].close
-      + (confirmed[index].close - confirmed[index - 1].close) * fraction;
+    const entry = ordered[index - 1].close
+      + (ordered[index].close - ordered[index - 1].close) * fraction;
     const meanAtCross = previous.mean + (current.mean - previous.mean) * fraction;
     const deviationAtCross = previous.deviation
       + (current.deviation - previous.deviation) * fraction;
     const levels = buildLevels(direction, meanAtCross, deviationAtCross, entry);
     if (!levels) continue;
 
-    signals.push({
-      direction,
-      signalEpoch: Math.floor(
-        confirmed[index - 1].epoch
-          + timeframe.granularity
-          + timeframe.granularity * fraction,
-      ),
-      levels,
-      // confirmed is an ordered prefix of ordered; slice avoids a full-array
-      // filter and sort for every signal while preserving the no-future rule.
-      outcome: evaluateOrderedOutcome(direction, levels, ordered, index + 1),
+    candidates.push({
+      signal: {
+        direction,
+        signalEpoch: Math.floor(
+          ordered[index - 1].epoch
+            + timeframe.granularity
+            + timeframe.granularity * fraction,
+        ),
+        levels,
+        outcome: OPEN_OUTCOME,
+      },
+      confirmedAt: ordered[index].epoch + timeframe.granularity,
+      outcomeStartIndex: index + 1,
     });
   }
+  return candidates;
+}
 
-  return signals;
+/**
+ * Reveal signals only after their confirmation candle closes. Outcomes are
+ * updated for the eight rows currently rendered; older rows retain their
+ * signal details without repeatedly rescanning years of subsequent candles.
+ */
+export function evaluateBacktestSignalsAtCursor(
+  candidates: BacktestSignalCandidate[],
+  visibleCandles: Candle[],
+  replayEpoch: number,
+): Signal[] {
+  const revealed = candidates.filter((candidate) => candidate.confirmedAt <= replayEpoch);
+  const firstDetailed = Math.max(0, revealed.length - 8);
+  return revealed.map((candidate, index) => {
+    if (index < firstDetailed) return candidate.signal;
+    return {
+      ...candidate.signal,
+      outcome: evaluateOrderedOutcome(
+        candidate.signal.direction,
+        candidate.signal.levels,
+        visibleCandles,
+        candidate.outcomeStartIndex,
+      ),
+    };
+  });
 }
