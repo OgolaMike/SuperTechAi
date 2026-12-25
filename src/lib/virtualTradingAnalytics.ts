@@ -28,6 +28,15 @@ export type VirtualPerformanceReport = {
   maxDrawdownPercent: number;
   longestWinStreak: number;
   longestLossStreak: number;
+  returnPercent: number;
+  recoveryFactor: number | null;
+  totalCommission: number;
+  totalSwap: number;
+  averageHoldingMinutes: number;
+  longTrades: number;
+  longWinRate: number;
+  shortTrades: number;
+  shortWinRate: number;
   daily: PerformancePeriod[];
   monthly: PerformancePeriod[];
   equity: Array<{ epoch: number; balance: number }>;
@@ -118,6 +127,21 @@ export function buildVirtualPerformanceReport(
     maxDrawdownPercent,
     longestWinStreak,
     longestLossStreak,
+    returnPercent: initialBalance > 0 ? (netProfit / initialBalance) * 100 : 0,
+    recoveryFactor: maxDrawdown > 0 ? netProfit / maxDrawdown : null,
+    totalCommission: closedTrades.reduce((sum, trade) => sum + trade.commission, 0),
+    totalSwap: closedTrades.reduce((sum, trade) => sum + trade.swap, 0),
+    averageHoldingMinutes: closedTrades.length
+      ? closedTrades.reduce((sum, trade) => sum + Math.max(0, ((trade.closedAt ?? trade.openedAt) - trade.openedAt) / 60), 0) / closedTrades.length
+      : 0,
+    longTrades: closedTrades.filter((trade) => trade.side === 'BUY').length,
+    longWinRate: closedTrades.some((trade) => trade.side === 'BUY')
+      ? (closedTrades.filter((trade) => trade.side === 'BUY' && trade.netProfit > 0).length / closedTrades.filter((trade) => trade.side === 'BUY').length) * 100
+      : 0,
+    shortTrades: closedTrades.filter((trade) => trade.side === 'SELL').length,
+    shortWinRate: closedTrades.some((trade) => trade.side === 'SELL')
+      ? (closedTrades.filter((trade) => trade.side === 'SELL' && trade.netProfit > 0).length / closedTrades.filter((trade) => trade.side === 'SELL').length) * 100
+      : 0,
     daily: aggregatePeriod(closedTrades, (epoch) => new Date(epoch * 1000).toISOString().slice(0, 10)),
     monthly: aggregatePeriod(closedTrades, (epoch) => new Date(epoch * 1000).toISOString().slice(0, 7)),
     equity,
