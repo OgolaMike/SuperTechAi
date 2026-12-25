@@ -238,10 +238,37 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         const holidayBranding = Date.now() >= holidayStart && Date.now() < holidayEnd;
         const logo = new Image();
         logo.decoding = 'async';
-        logo.src = new URL(holidayBranding ? '/supertechai-christmas.svg?v=20261225' : '/supertechai-logo.png', window.location.origin).toString();
+        logo.src = new URL('/supertechai-logo.png', window.location.origin).toString();
         await new Promise<void>((resolve, reject) => { logo.onload = () => resolve(); logo.onerror = () => reject(new Error('Official SuperTech AI logo could not be loaded.')); });
         const logoScale = Math.min(78 / logo.naturalWidth, 78 / logo.naturalHeight);
-        context.drawImage(logo, 28, 17, logo.naturalWidth * logoScale, logo.naturalHeight * logoScale);
+        const logoWidth = logo.naturalWidth * logoScale;
+        const logoHeight = logo.naturalHeight * logoScale;
+        context.drawImage(logo, 28, 17, logoWidth, logoHeight);
+        if (holidayBranding) {
+          // Draw the Santa hat as an overlay on the complete official logo.
+          context.save();
+          context.translate(28 + logoWidth * 0.13, 17 + logoHeight * 0.01);
+          context.scale(logoWidth / 512, logoHeight / 512);
+          context.rotate(-0.21);
+          context.beginPath();
+          context.moveTo(24, 142); context.bezierCurveTo(54, 88, 92, 38, 160, 10);
+          context.bezierCurveTo(154, 60, 176, 105, 216, 142); context.closePath();
+          context.fillStyle = '#c9182b'; context.fill();
+          context.strokeStyle = '#7f1020'; context.lineWidth = 5; context.stroke();
+          context.beginPath(); context.moveTo(160, 10);
+          context.bezierCurveTo(177, 0, 199, 10, 207, 28);
+          context.bezierCurveTo(214, 46, 201, 60, 184, 58);
+          context.bezierCurveTo(166, 55, 155, 36, 160, 10); context.closePath();
+          context.fillStyle = '#fff'; context.fill(); context.strokeStyle = '#e8e8e8'; context.lineWidth = 4; context.stroke();
+          context.beginPath(); context.moveTo(18, 137);
+          context.bezierCurveTo(64, 116, 151, 112, 222, 140);
+          context.bezierCurveTo(238, 147, 240, 166, 226, 177);
+          context.bezierCurveTo(208, 193, 178, 179, 150, 177);
+          context.bezierCurveTo(105, 173, 60, 190, 29, 176);
+          context.bezierCurveTo(8, 167, 2, 148, 18, 137); context.closePath();
+          context.fillStyle = '#fff'; context.fill(); context.strokeStyle = '#d7dce4'; context.lineWidth = 5; context.stroke();
+          context.restore();
+        }
         context.fillStyle = '#f8fafc';
         context.font = '800 27px Arial, sans-serif';
         context.fillText('SUPERTECH AI', 122, 48);
