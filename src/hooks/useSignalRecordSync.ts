@@ -9,18 +9,22 @@ export function useSignalRecordSync(views: SignalView[], loaded: boolean): SyncS
   const [state, setState] = useState<SyncState>({ error: null, version: 0 });
   const tracked = useRef(new Set<string>());
   const retryAfter = useRef(new Map<string, number>());
+  const historyRetryAfter = useRef(0);
 
   useEffect(() => {
     if (!loaded) return;
+    if (Date.now() < historyRetryAfter.current) return;
     let cancelled = false;
     void upsertSignalRecords(views.map(toRecordRow))
       .then((changed) => {
+        historyRetryAfter.current = 0;
         if (!cancelled) setState(previous => ({
           error: null,
           version: previous.version + (changed ? 1 : 0),
         }));
       })
       .catch((cause: unknown) => {
+        historyRetryAfter.current = Date.now() + 30_000;
         if (!cancelled) setState(previous => ({
           error: cause instanceof Error ? cause.message : 'Could not save signal history',
           version: previous.version + 1,
