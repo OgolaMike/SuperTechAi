@@ -1,6 +1,62 @@
 import type { Candle } from '@/lib/deriv';
 import { STRATEGY_PERIOD, type Timeframe } from '@/lib/sma';
-import { buildLevels, evaluateOutcome, type Direction, type Signal } from '@/lib/signals';
+import { buildLevels, type Direction, type Signal, type SignalLevels, type SignalOutcome } from '@/lib/signals';
+
+
+function evaluateOrderedOutcome(
+  direction: Direction,
+  levels: SignalLevels,
+  candles: Candle[],
+  startIndex: number,
+): SignalOutcome {
+  let tp1Epoch: number | null = null;
+  let tp2Epoch: number | null = null;
+  let tp3Epoch: number | null = null;
+  let slEpoch: number | null = null;
+
+  for (let index = startIndex; index < candles.length; index += 1) {
+    const candle = candles[index];
+    const stopTouched = direction === 'BUY'
+      ? candle.low <= levels.stopLoss
+      : candle.high >= levels.stopLoss;
+    const target1Touched = tp1Epoch === null && (direction === 'BUY'
+      ? candle.high >= levels.tp1
+      : candle.low <= levels.tp1);
+    const target2Touched = tp2Epoch === null && (direction === 'BUY'
+      ? candle.high >= levels.tp2
+      : candle.low <= levels.tp2);
+    const target3Touched = tp3Epoch === null && (direction === 'BUY'
+      ? candle.high >= levels.tp3
+      : candle.low <= levels.tp3);
+
+    // If SL and a target occur in one OHLC candle, preserve conservative
+    // stop-first handling because their intrabar order is unknowable.
+    if (stopTouched) {
+      slEpoch = candle.epoch;
+      break;
+    }
+    if (target1Touched) tp1Epoch = candle.epoch;
+    if (target2Touched) tp2Epoch = candle.epoch;
+    if (target3Touched) {
+      tp3Epoch = candle.epoch;
+      break;
+    }
+  }
+
+  const status = tp3Epoch !== null ? 'TP3'
+    : slEpoch !== null ? 'Stopped'
+      : tp2Epoch !== null ? 'TP2'
+        : tp1Epoch !== null ? 'TP1'
+          : 'Open';
+  return {
+    tp1Epoch,
+    tp2Epoch,
+    tp3Epoch,
+    slEpoch,
+    status,
+    closed: tp3Epoch !== null || slEpoch !== null,
+  };
+}
 
 /**
  * Replay-only signal analysis.
@@ -92,7 +148,7 @@ export function computeBacktestSignals(
       levels,
       // confirmed is an ordered prefix of ordered; slice avoids a full-array
       // filter and sort for every signal while preserving the no-future rule.
-      outcome: evaluateOutcome(direction, levels, ordered.slice(index + 1)),
+      outcome: evaluateOrderedOutcome(direction, levels, ordered, index + 1),
     });
   }
 
