@@ -139,7 +139,8 @@ function packRightAxisLabels(labels: Array<{ key: string; y: number }>, minY: nu
 
 export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
-  const [zoom, setZoom] = useState(MIN_ZOOM);
+  // Start at the largest chart-width zoom so candles are comfortably readable on first load.
+  const [zoom, setZoom] = useState(MAX_ZOOM);
   const [parabolicSarVisible, setParabolicSarVisible] = useState(true);
   const verticalScaleKey = `supertechai-chart-vertical-scale-v1:${granularity}`;
   const [verticalScale, setVerticalScale] = useState(() => {
