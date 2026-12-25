@@ -349,7 +349,10 @@ export function evaluateCandleStops(args: {
   };
   next = markAccountToMarket(next, bidQuote);
   for (const position of [...next.positions]) {
-    if (position.symbol !== symbol || position.status !== 'OPEN') continue;
+    // OHLC data describes the entire candle. A position opened at this candle's
+    // timestamp did not exist for the earlier high/low, so never test it against
+    // that candle's range.
+    if (position.symbol !== symbol || position.status !== 'OPEN' || position.openedAt >= epoch) continue;
     const stopHit = position.stopLoss !== null && (position.side === 'BUY'
       ? args.low <= position.stopLoss
       : args.high + args.spread >= position.stopLoss);
@@ -371,6 +374,10 @@ export function evaluateCandleStops(args: {
       : { symbol, epoch, bid: execution - args.spread, ask: execution };
     next = closeMarketPosition({ account: next, positionId: position.id, quote, spec, reason });
   }
+  // Closing a triggered position writes its execution quote into lastQuotes.
+  // Restore the candle-close mark before computing floating P/L and stop-out,
+  // otherwise remaining positions would be valued at another trade's SL/TP.
+  next = markAccountToMarket(next, bidQuote);
   return enforceStopOut({ account: next, specs: { [symbol]: spec } });
 }
 
