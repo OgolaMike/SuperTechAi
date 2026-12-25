@@ -345,6 +345,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     signalCandleIndex >= 0 ? signalCandleIndex : history.length,
   );
   const data = history.slice(visibleStart);
+  // signalCandleIndex is relative to the full history; chart labels use the
+  // visible data window, so translate it after the window's left edge is set.
+  const signalIndex = signalCandleIndex >= 0 ? signalCandleIndex - visibleStart : -1;
   if (hasLivePrice && !usesStatefulTransform) {
     const lastIndex = data.length - 1;
     const last = data[lastIndex];
