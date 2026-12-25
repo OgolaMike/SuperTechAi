@@ -15,6 +15,8 @@ type Props = {
   states: Record<string, TimeframeStates>;
   prices: Record<string, number>;
   loaded: boolean;
+  binanceError?: string | null;
+  onRetryBinance?: () => void;
   soundsEnabled: boolean;
   aiModel?: SignalLearningModel;
   unifiedSignals: SuperSignal[];
@@ -22,7 +24,7 @@ type Props = {
   onNavigate: (view: View) => void;
 };
 
-export function DashboardView({ selectedSymbols, assetMap, states, prices, loaded, soundsEnabled, unifiedSignals, initialTimeframe = 'H4', onNavigate }: Props) {
+export function DashboardView({ selectedSymbols, assetMap, states, prices, loaded, binanceError, onRetryBinance, soundsEnabled, unifiedSignals, initialTimeframe = 'H4', onNavigate }: Props) {
   const [selectedTimeframe, setSelectedTimeframe] = useState(initialTimeframe);
   // Keep the forming higher-timeframe candle's opening price fixed for the
   // lifetime of its bucket, even if a rolling broker feed drops older candles.
@@ -45,6 +47,8 @@ export function DashboardView({ selectedSymbols, assetMap, states, prices, loade
   return (
     <>
       <style>{`@keyframes timeframe-slide-in { from { opacity: 0; transform: translateX(18px); filter: blur(3px); } to { opacity: 1; transform: translateX(0); filter: blur(0); } }`}</style>
+      {binanceError && <section role="alert" className="mt-6 flex flex-col gap-3 rounded-2xl border border-down/30 bg-down/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="text-sm font-semibold text-down">Binance market feed unavailable</p><p className="mt-1 break-words text-xs leading-relaxed text-ink-2">{binanceError}</p></div><button type="button" onClick={onRetryBinance} className="shrink-0 rounded-xl border border-down/35 px-4 py-2 text-xs font-bold text-down transition-colors hover:bg-down/10">Retry Binance feed</button></section>}
+
       <section className="mt-7 overflow-hidden rounded-3xl border border-line/15 bg-gradient-to-br from-accent/[0.13] via-surface/[0.055] to-surface/[0.015] p-5 shadow-lg sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
