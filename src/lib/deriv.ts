@@ -358,6 +358,7 @@ export class DerivClient {
     const byEpoch = new Map<number, Candle>();
     let cursor = endEpoch;
     let pages = 0;
+    let newestLoadedEpoch: number | null = null;
     // Estimate the required pages from the requested range instead of silently
     // truncating a full year of M1 data at the old 100-page ceiling.
     const expectedCandles = Math.ceil((endEpoch - startEpoch) / granularity) + 1;
@@ -399,13 +400,14 @@ export class DerivClient {
       for (const candle of page) byEpoch.set(candle.epoch, candle);
 
       const oldestEpoch = page[0].epoch;
+      newestLoadedEpoch ??= page[page.length - 1].epoch;
       onProgress?.({
         pagesLoaded: pages + 1,
         candlesLoaded: byEpoch.size,
         requestedStart: startEpoch,
         requestedEnd: endEpoch,
-        oldestLoaded: Math.min(...byEpoch.keys()),
-        newestLoaded: Math.max(...byEpoch.keys()),
+        oldestLoaded: oldestEpoch,
+        newestLoaded: newestLoadedEpoch,
       });
       if (oldestEpoch <= startEpoch || oldestEpoch >= cursor) break;
       cursor = oldestEpoch - 1;
