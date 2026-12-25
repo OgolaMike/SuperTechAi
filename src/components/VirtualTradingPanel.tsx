@@ -249,6 +249,8 @@ function VirtualPerformancePanel({ positions, initialBalance, currency }: {
     <p className="mt-2 text-[10px] leading-4 text-ink-3">Calculated from closed virtual positions only. Open-position floating profit is excluded; figures reflect the configured candle-based simulation costs.</p>
     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {metric('Net profit', moneyValue(report.netProfit), report.netProfit >= 0)}
+      {metric('Return on deposit', `${report.returnPercent.toFixed(2)}%`, report.returnPercent >= 0)}
+      {metric('Recovery factor', report.recoveryFactor === null ? '—' : report.recoveryFactor.toFixed(2), report.recoveryFactor === null ? undefined : report.recoveryFactor >= 1)}
       {metric('Win rate', `${report.winRate.toFixed(1)}%`)}
       {metric('Profit factor', report.profitFactor === null ? '∞*' : report.profitFactor.toFixed(2))}
       {metric('Expectancy / trade', moneyValue(report.expectancy), report.expectancy >= 0)}
@@ -263,6 +265,9 @@ function VirtualPerformancePanel({ positions, initialBalance, currency }: {
       {metric('Win / loss / flat', `${report.wins} / ${report.losses} / ${report.breakeven}`)}
       {metric('Longest win streak', String(report.longestWinStreak))}
       {metric('Longest loss streak', String(report.longestLossStreak))}
+      {metric('Trading commissions', moneyValue(-report.totalCommission), false)}
+      {metric('Net swaps', moneyValue(report.totalSwap), report.totalSwap >= 0)}
+      {metric('Avg. holding time', `${(report.averageHoldingMinutes / 60).toFixed(1)} h`)}
       {metric('Ending realized balance', moneyValue(initialBalance + report.netProfit), initialBalance + report.netProfit >= initialBalance)}
     </div>
     <div className="mt-4 rounded-lg border border-line/10 bg-canvas/35 p-3">
@@ -271,6 +276,10 @@ function VirtualPerformancePanel({ positions, initialBalance, currency }: {
         <line x1="0" x2="100" y1={40 - ((initialBalance - minBalance) / span) * 36} y2={40 - ((initialBalance - minBalance) / span) * 36} stroke="currentColor" opacity=".22" strokeDasharray="2 2"/>
         <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" className="text-accent"/>
       </svg> : <p className="py-8 text-center text-xs text-ink-3">Close your first virtual trade to begin the equity curve.</p>}
+    </div>
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      {metric('BUY trades · win rate', `${report.longTrades} · ${report.longWinRate.toFixed(1)}%`)}
+      {metric('SELL trades · win rate', `${report.shortTrades} · ${report.shortWinRate.toFixed(1)}%`)}
     </div>
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       {periodTable('Daily performance · latest 8', report.daily)}
