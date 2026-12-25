@@ -5,6 +5,7 @@ import {
   type VirtualAccountState, type VirtualPosition,
 } from '@/lib/virtualTradingAccount';
 import type { Candle } from '@/lib/deriv';
+import { buildVirtualPerformanceReport, type PerformancePeriod } from '@/lib/virtualTradingAnalytics';
 
 type Props = { symbol: string; digits: number; candle: Candle | null; candles: Candle[]; spread: number; onSpreadChange: (value: number) => void; onAccountActiveChange: (active: boolean) => void };
 
@@ -190,10 +191,101 @@ export function VirtualTradingPanel({ symbol, digits, candle, candles, spread, o
       <div className="mt-4"><h4 className="mb-2 text-sm font-bold text-ink">Trade history</h4>
         {closedPositions.length ? <div className="overflow-x-auto rounded-lg border border-line/10"><table className="w-full text-left text-xs"><thead className="text-ink-3"><tr><th className="p-2">Ticket</th><th className="p-2">Side</th><th className="p-2">Lots</th><th className="p-2">Open</th><th className="p-2">Close</th><th className="p-2">Net P/L</th><th className="p-2">Reason</th></tr></thead><tbody>{closedPositions.map((p) => <tr key={p.id} className="border-t border-line/10"><td className="p-2">{p.id}</td><td className="p-2">{p.side}</td><td className="p-2">{p.lots}</td><td className="p-2">{p.entryPrice.toFixed(digits)}</td><td className="p-2">{p.closePrice?.toFixed(digits) ?? '—'}</td><td className="p-2">{money(p.netProfit, currency)}</td><td className="p-2">{p.closeReason}</td></tr>)}</tbody></table></div> : <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">Closed trades will appear here.</p>}
       </div>
+      <VirtualPerformancePanel positions={account.positions} initialBalance={account.settings.initialBalance} currency={currency}/>
       <button type="button" onClick={reset} className="mt-4 min-h-10 rounded-lg border border-line/15 px-3 text-xs font-bold text-ink-2">Reset virtual account</button>
     </>}
     {message && <p role="status" className="mt-3 rounded-lg border border-line/10 bg-canvas/45 p-3 text-xs text-ink-2">{message}</p>}
     <p className="mt-3 text-[10px] leading-5 text-ink-3">Execution is candle-based, not tick-based. The configured contract, tick value, spread, commission, swap and margin rate determine simulated results. Currency conversion, broker-specific execution rules, partial fills and tick-level slippage are not modelled by this first terminal build.</p>
+  </section>;
+}
+
+
+function VirtualPerformancePanel({ positions, initialBalance, currency }: {
+  positions: VirtualPosition[];
+  initialBalance: number;
+  currency: string;
+}) {
+  const report = useMemo(
+    () => buildVirtualPerformanceReport(positions, initialBalance),
+    [positions, initialBalance],
+  );
+  const moneyValue = (value: number) => money(value, currency);
+  const balances = report.equity.map((point) => point.balance);
+  const minBalance = balances.reduce((min, value) => Math.min(min, value), initialBalance);
+  const maxBalance = balances.reduce((max, value) => Math.max(max, value), initialBalance);
+  const span = Math.max(1, maxBalance - minBalance);
+  const points = report.equity.map((point, index) => {
+    const x = report.equity.length <= 1 ? 0 : (index / (report.equity.length - 1)) * 100;
+    const y = 40 - ((point.balance - minBalance) / span) * 36;
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  }).join(' ');
+  const metric = (label: string, value: string, positive?: boolean) => (
+    <div className={cardClass}>
+      <p className="text-[10px] text-ink-3">{label}</p>
+      <p className={`mt-1 font-mono text-sm font-bold ${positive === undefined ? 'text-ink' : positive ? 'text-up' : 'text-down'}`}>{value}</p>
+    </div>
+  );
+  const periodTable = (title: string, rows: PerformancePeriod[]) => (
+    <div className="min-w-0">
+      <h5 className="mb-2 text-xs font-bold text-ink">{title}</h5>
+      {rows.length ? <div className="overflow-x-auto rounded-lg border border-line/10">
+        <table className="w-full text-left text-[11px]">
+          <thead className="text-ink-3"><tr><th className="p-2">Period</th><th className="p-2">Trades</th><th className="p-2">Win %</th><th className="p-2">Net P/L</th></tr></thead>
+          <tbody>{rows.slice(-8).reverse().map((row) => <tr key={row.key} className="border-t border-line/10">
+            <td className="p-2 text-ink">{row.key}</td><td className="p-2">{row.trades}</td>
+            <td className="p-2">{row.trades ? ((row.wins / row.trades) * 100).toFixed(1) : '0.0'}%</td>
+            <td className={`p-2 font-mono ${row.netProfit >= 0 ? 'text-up' : 'text-down'}`}>{moneyValue(row.netProfit)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <p className="rounded-lg border border-dashed border-line/15 p-3 text-[11px] text-ink-3">No closed trades in this period yet.</p>}
+    </div>
+  );
+
+  return <section className="mt-5 rounded-xl border border-accent/15 bg-canvas/25 p-3 sm:p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div><p className="text-[10px] font-black uppercase tracking-[.18em] text-accent">Performance laboratory</p><h4 className="mt-1 text-base font-black text-ink">Realized trading analytics</h4></div>
+      <span className="rounded-full border border-line/15 px-2 py-1 text-[10px] text-ink-3">{report.totalTrades} closed trades</span>
+    </div>
+    <p className="mt-2 text-[10px] leading-4 text-ink-3">Calculated from closed virtual positions only. Open-position floating profit is excluded; figures reflect the configured candle-based simulation costs.</p>
+    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {metric('Net profit', moneyValue(report.netProfit), report.netProfit >= 0)}
+      {metric('Return on deposit', `${report.returnPercent.toFixed(2)}%`, report.returnPercent >= 0)}
+      {metric('Recovery factor', report.recoveryFactor === null ? '—' : report.recoveryFactor.toFixed(2), report.recoveryFactor === null ? undefined : report.recoveryFactor >= 1)}
+      {metric('Win rate', `${report.winRate.toFixed(1)}%`)}
+      {metric('Profit factor', report.profitFactor === null ? '∞*' : report.profitFactor.toFixed(2))}
+      {metric('Expectancy / trade', moneyValue(report.expectancy), report.expectancy >= 0)}
+      {metric('Gross profit', moneyValue(report.grossProfit), true)}
+      {metric('Gross loss', moneyValue(-report.grossLoss), false)}
+      {metric('Max drawdown', moneyValue(-report.maxDrawdown), false)}
+      {metric('Max drawdown %', `${report.maxDrawdownPercent.toFixed(2)}%`, false)}
+      {metric('Average win', moneyValue(report.averageWin), true)}
+      {metric('Average loss', moneyValue(report.averageLoss), false)}
+      {metric('Best trade', report.bestTrade === null ? '—' : moneyValue(report.bestTrade), report.bestTrade === null ? undefined : report.bestTrade >= 0)}
+      {metric('Worst trade', report.worstTrade === null ? '—' : moneyValue(report.worstTrade), report.worstTrade === null ? undefined : report.worstTrade >= 0)}
+      {metric('Win / loss / flat', `${report.wins} / ${report.losses} / ${report.breakeven}`)}
+      {metric('Longest win streak', String(report.longestWinStreak))}
+      {metric('Longest loss streak', String(report.longestLossStreak))}
+      {metric('Trading commissions', moneyValue(-report.totalCommission), false)}
+      {metric('Net swaps', moneyValue(report.totalSwap), report.totalSwap >= 0)}
+      {metric('Avg. holding time', `${(report.averageHoldingMinutes / 60).toFixed(1)} h`)}
+      {metric('Ending realized balance', moneyValue(initialBalance + report.netProfit), initialBalance + report.netProfit >= initialBalance)}
+    </div>
+    <div className="mt-4 rounded-lg border border-line/10 bg-canvas/35 p-3">
+      <div className="mb-2 flex items-center justify-between"><h5 className="text-xs font-bold text-ink">Realized equity curve</h5><span className="text-[10px] text-ink-3">Starting balance {moneyValue(initialBalance)}</span></div>
+      {report.totalTrades ? <svg role="img" aria-label="Realized balance after each closed trade" viewBox="0 0 100 44" preserveAspectRatio="none" className="h-36 w-full overflow-visible">
+        <line x1="0" x2="100" y1={40 - ((initialBalance - minBalance) / span) * 36} y2={40 - ((initialBalance - minBalance) / span) * 36} stroke="currentColor" opacity=".22" strokeDasharray="2 2"/>
+        <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" className="text-accent"/>
+      </svg> : <p className="py-8 text-center text-xs text-ink-3">Close your first virtual trade to begin the equity curve.</p>}
+    </div>
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      {metric('BUY trades · win rate', `${report.longTrades} · ${report.longWinRate.toFixed(1)}%`)}
+      {metric('SELL trades · win rate', `${report.shortTrades} · ${report.shortWinRate.toFixed(1)}%`)}
+    </div>
+    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {periodTable('Daily performance · latest 8', report.daily)}
+      {periodTable('Monthly performance · latest 8', report.monthly)}
+    </div>
+    {report.profitFactor === null && report.grossProfit > 0 && <p className="mt-2 text-[10px] text-ink-3">*No realized losing trades yet, so profit factor is mathematically undefined.</p>}
   </section>;
 }
 

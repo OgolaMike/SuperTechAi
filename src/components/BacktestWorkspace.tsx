@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Pause, Play, RotateCcw, StepForward, Upload } from 'lucide-react';
-import { DerivClient, type Candle } from '@/lib/deriv';
-import { computeTfState, STRATEGY_PERIOD, type Asset, type Timeframe } from '@/lib/sma';
+import { DerivClient, type Candle, type HistoricalLoadProgress } from '@/lib/deriv';
+import { STRATEGY_PERIOD, type Asset, type Timeframe } from '@/lib/sma';
+import { computeBacktestSignalCandidates, evaluateBacktestSignalsAtCursor } from '@/lib/backtestAnalysis';
 import type { Signal } from '@/lib/signals';
 import { VirtualTradingPanel } from '@/components/VirtualTradingPanel';
+import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
 
 const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 60, label: 'M1', role: '1-minute candles', candleCount: 5000 },
@@ -17,12 +19,7 @@ const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 86400, label: 'D1', role: 'Daily candles', candleCount: 5000 },
 ];
 
-function localDate(daysAgo = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() - daysAgo);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
-}
+const AUTOMATIC_HISTORY_DAYS = 365;
 
 function waitForConnection(client: DerivClient): Promise<void> {
   if (client.getStatus() === 'open') return Promise.resolve();
@@ -68,11 +65,10 @@ function SignalRow({ signal, digits }: { signal: Signal; digits: number }) {
 export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [symbol, setSymbol] = useState(assets[0]?.symbol ?? 'R_25');
   const [granularity, setGranularity] = useState(900);
-  const [startDate, setStartDate] = useState(localDate(30));
-  const [endDate, setEndDate] = useState(localDate());
   const [loadedCandles, setLoadedCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadMessage, setLoadMessage] = useState('');
+  const [loadProgress, setLoadProgress] = useState<HistoricalLoadProgress | null>(null);
   const [cursor, setCursor] = useState(STRATEGY_PERIOD - 1);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -82,12 +78,17 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
   const visibleCandles = useMemo(() => loadedCandles.slice(0, cursor + 1), [loadedCandles, cursor]);
-  const replayEpoch = visibleCandles.length ? visibleCandles[visibleCandles.length - 1].epoch + granularity : 0;
-  const historicalState = useMemo(
-    () => computeTfState(timeframe, visibleCandles, replayEpoch),
-    [timeframe, visibleCandles, replayEpoch],
+  const replayEpoch = visibleCandles.length
+    ? Math.min(visibleCandles[visibleCandles.length - 1].epoch + granularity, Math.floor(Date.now() / 1000))
+    : 0;
+  const signalCandidates = useMemo(
+    () => computeBacktestSignalCandidates(timeframe, loadedCandles),
+    [timeframe, loadedCandles],
   );
-  const signals = historicalState.signals;
+  const signals = useMemo(
+    () => evaluateBacktestSignalsAtCursor(signalCandidates, visibleCandles, replayEpoch),
+    [signalCandidates, visibleCandles, replayEpoch],
+  );
   const currentCandle = visibleCandles[visibleCandles.length - 1] ?? null;
 
   useEffect(() => {
@@ -114,11 +115,12 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     setPlaying(false);
     setLoading(true);
     setLoadMessage('');
+    setLoadProgress(null);
     setLoadedCandles([]);
     
     try {
-      const start = Math.floor(new Date(startDate + 'T00:00:00').getTime() / 1000);
-      const end = Math.floor(new Date(endDate + 'T23:59:59').getTime() / 1000);
+      const end = Math.floor(Date.now() / 1000);
+      const start = end - AUTOMATIC_HISTORY_DAYS * 86400;
       if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
         throw new Error('The end date must be after the start date.');
       }
@@ -127,15 +129,22 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
       clientRef.current = client;
       client.start();
       await waitForConnection(client);
-      const candles = await client.loadHistoricalCandles(symbol, granularity, start, end);
+      const candles = await client.loadHistoricalCandles(symbol, granularity, start, end, 5000, (progress) => {
+        setLoadProgress(progress);
+        const oldest = progress.oldestLoaded
+          ? new Date(progress.oldestLoaded * 1000).toLocaleDateString()
+          : '—';
+        setLoadMessage(`Downloading history · ${progress.candlesLoaded.toLocaleString()} candles · page ${progress.pagesLoaded} · earliest loaded ${oldest}`);
+      });
       if (candles.length < STRATEGY_PERIOD) {
         throw new Error('The provider returned fewer than 360 candles. Choose a wider date range or another timeframe.');
       }
       setLoadedCandles(candles);
+      setLoadProgress(null);
       setCursor(STRATEGY_PERIOD - 1);
       const actualStart = new Date(candles[0].epoch * 1000).toLocaleString();
       const actualEnd = new Date(candles[candles.length - 1].epoch * 1000).toLocaleString();
-      setLoadMessage(`Loaded ${candles.length.toLocaleString()} candles · available data: ${actualStart} – ${actualEnd}. Replay is paused; press Play when ready.`);
+      setLoadMessage(`Loaded ${candles.length.toLocaleString()} candles · requested up to ${AUTOMATIC_HISTORY_DAYS} days · available data: ${actualStart} – ${actualEnd}. Replay is paused; press Play when ready.`);
     } catch (error) {
       setLoadMessage(error instanceof Error ? error.message : 'Historical data could not be loaded.');
     } finally {
@@ -147,20 +156,11 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     if (loadedCandles.length > 0 && cursor >= loadedCandles.length - 1) setPlaying(false);
   }, [cursor, loadedCandles.length]);
 
-  const chartCandles = visibleCandles.slice(-80);
-  const chart = useMemo(() => {
-    if (!chartCandles.length) return null;
-    const high = Math.max(...chartCandles.map((candle) => candle.high));
-    const low = Math.min(...chartCandles.map((candle) => candle.low));
-    const span = Math.max(high - low, Math.abs(high) * 0.00001, 0.0000001);
-    const y = (price: number) => 18 + ((high - price) / span) * 224;
-    const step = 760 / chartCandles.length;
-    return { high, low, y, step, bars: chartCandles.map((candle, index) => ({
-      x: 20 + index * step + step / 2,
-      openY: y(candle.open), closeY: y(candle.close), highY: y(candle.high), lowY: y(candle.low),
-      up: candle.close >= candle.open,
-    })) };
-  }, [chartCandles]);
+  const latestSignal = signals[signals.length - 1] ?? null;
+  const historyProgressPercent = loadProgress
+    ? Math.min(100, Math.max(0, ((loadProgress.requestedEnd - (loadProgress.oldestLoaded ?? loadProgress.requestedEnd)) / (loadProgress.requestedEnd - loadProgress.requestedStart)) * 100))
+    : 0;
+
 
   return <section className="mt-8 space-y-5">
     <header className="rounded-2xl border border-accent/20 bg-surface/[.04] p-5">
@@ -171,7 +171,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
 
     <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4 sm:p-5">
       <div className="mb-4 flex items-center gap-2"><Upload className="h-4 w-4 text-accent"/><h3 className="font-bold text-ink">1. Load historical data</h3></div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-xs text-ink-2">Market
           <select value={symbol} onChange={(event) => setSymbol(event.target.value)} className="min-h-11 w-full rounded-xl border border-line/15 bg-canvas px-3 text-sm text-ink">
             {assets.filter((item) => item.exchange === 'DERIV' || !item.exchange).map((item) => <option key={item.symbol} value={item.symbol}>{item.name} · {item.symbol}</option>)}
@@ -182,17 +182,16 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
             {HISTORICAL_TIMEFRAMES.map((item) => <option key={item.granularity} value={item.granularity}>{item.label}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-xs text-ink-2">Start date
-          <input type="date" value={startDate} max={endDate} onChange={(event) => setStartDate(event.target.value)} className="min-h-11 w-full rounded-xl border border-line/15 bg-canvas px-3 text-sm text-ink"/>
-        </label>
-        <label className="space-y-1 text-xs text-ink-2">End date
-          <input type="date" value={endDate} min={startDate} max={localDate()} onChange={(event) => setEndDate(event.target.value)} className="min-h-11 w-full rounded-xl border border-line/15 bg-canvas px-3 text-sm text-ink"/>
-        </label>
       </div>
+      <p className="mt-3 text-xs leading-5 text-ink-3">SuperTech AI automatically requests up to the latest 12 months ({AUTOMATIC_HISTORY_DAYS} days) of available history. Actual coverage depends on the selected instrument and provider.</p>
       <button type="button" disabled={loading || !symbol} onClick={() => void loadHistory()} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
         {loading ? 'Loading historical candles…' : 'Load historical data'} <ArrowRight className="h-4 w-4"/>
       </button>
-      {loadMessage && <p role="status" className="mt-3 rounded-xl border border-line/15 bg-canvas/45 p-3 text-xs leading-5 text-ink-2">{loadMessage}</p>}
+      {loadMessage && <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-line/15 bg-canvas/45 p-3 text-xs leading-5 text-ink-2">{loadMessage}</p>}
+      {loading && loadProgress && <div className="mt-3 space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] text-ink-3"><span>Historical coverage fetched</span><span>{historyProgressPercent.toFixed(1)}%</span></div>
+        <div className="h-2 overflow-hidden rounded-full bg-line/15"><div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${historyProgressPercent}%` }}/></div>
+      </div>}
     </section>
 
     {loadedCandles.length > 0 && <>
@@ -201,16 +200,24 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
           <div><p className="text-xs font-bold uppercase tracking-wider text-accent">2. Replay workspace</p><h3 className="mt-1 text-lg font-bold text-ink">{asset?.name ?? symbol} · {timeframe.label}</h3></div>
           <span className="rounded-full border border-line/15 px-3 py-1 text-xs text-ink-2">{cursor + 1} / {loadedCandles.length} candles revealed</span>
         </div>
-        <div className="mt-4 overflow-hidden rounded-xl border border-line/10 bg-canvas/70 p-2">
-          {chart && <svg viewBox="0 0 800 270" role="img" aria-label={`Historical ${timeframe.label} candlestick chart with ${chartCandles.length} revealed candles`} className="h-auto w-full">
-            <line x1="12" x2="788" y1="18" y2="18" stroke="currentColor" opacity=".12"/><line x1="12" x2="788" y1="130" y2="130" stroke="currentColor" opacity=".12"/><line x1="12" x2="788" y1="242" y2="242" stroke="currentColor" opacity=".12"/>
-            {chart.bars.map((bar, index) => <g key={chartCandles[index].epoch} stroke={bar.up ? '#22c55e' : '#ef4444'} fill={bar.up ? '#22c55e' : '#ef4444'}>
-              <line x1={bar.x} x2={bar.x} y1={bar.highY} y2={bar.lowY} strokeWidth="1.5"/>
-              <rect x={bar.x - Math.max(1.5, chart.step * .28)} y={Math.min(bar.openY, bar.closeY)} width={Math.max(3, chart.step * .56)} height={Math.max(1.5, Math.abs(bar.closeY - bar.openY))}/>
-            </g>)}
-            <text x="16" y="263" fill="currentColor" opacity=".55" fontSize="10">{new Date(chartCandles[0].epoch * 1000).toLocaleString()}</text>
-            <text x="784" y="263" textAnchor="end" fill="currentColor" opacity=".55" fontSize="10">{new Date(chartCandles[chartCandles.length - 1].epoch * 1000).toLocaleString()}</text>
-          </svg>}
+        <div className="mt-4 overflow-hidden rounded-xl border border-line/10 bg-canvas/70 p-2 sm:p-3">
+          <SignalChartSnapshot
+            candles={visibleCandles}
+            levels={latestSignal?.levels}
+            signalEpoch={latestSignal?.signalEpoch}
+            direction={latestSignal?.direction}
+            timeframe={timeframe.label}
+            granularity={granularity}
+            digits={asset?.digits ?? 4}
+            assetName={asset?.name ?? symbol}
+            symbol={symbol}
+            anchorId={`backtest-${symbol}-${granularity}`}
+            livePrice={currentCandle?.close}
+          />
+        </div>
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center justify-between text-[11px] text-ink-3"><span>Replay position</span><span>{Math.max(0, cursor - (STRATEGY_PERIOD - 1)).toLocaleString()} candles into session</span></div>
+          <input aria-label="Replay position" type="range" min={STRATEGY_PERIOD - 1} max={Math.max(STRATEGY_PERIOD - 1, loadedCandles.length - 1)} value={cursor} onChange={(event) => setCursor(Number(event.target.value))} disabled={playing || accountActive} className="w-full accent-[var(--color-accent)] disabled:opacity-40"/>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-ink-2">{currentCandle ? new Date(currentCandle.epoch * 1000).toLocaleString() : 'Waiting'} · Close <strong className="font-mono text-ink">{currentCandle ? formatPrice(currentCandle.close, asset?.digits ?? 4) : '—'}</strong></div>
@@ -220,10 +227,10 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
                 {[1, 2, 5, 10, 25, 50].map((value) => <option key={value} value={value}>{value}×</option>)}
               </select>
             </label>
-            <button type="button" onClick={() => setCursor((value) => Math.max(19, value - 1))} disabled={playing || cursor <= 19 || accountActive} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
+            <button type="button" onClick={() => setCursor((value) => Math.max(STRATEGY_PERIOD - 1, value - 1))} disabled={playing || cursor <= STRATEGY_PERIOD - 1 || accountActive} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
             <button type="button" onClick={() => setCursor((value) => Math.min(loadedCandles.length - 1, value + 1))} disabled={playing || cursor >= loadedCandles.length - 1} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40"><StepForward className="h-3.5 w-3.5"/> Step</button>
             <button type="button" onClick={() => setPlaying((value) => !value)} disabled={cursor >= loadedCandles.length - 1 && !playing} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-accent px-4 text-xs font-black text-slate-950 disabled:opacity-40">{playing ? <Pause className="h-3.5 w-3.5"/> : <Play className="h-3.5 w-3.5"/>}{playing ? 'Pause' : 'Play'}</button>
-            <button type="button" onClick={() => { setPlaying(false); setCursor(19); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
+            <button type="button" onClick={() => { setPlaying(false); setCursor(STRATEGY_PERIOD - 1); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
           </div>
         </div>
       </section>

@@ -1,6 +1,15 @@
 // Deriv public market-data WebSocket client.
 // Read-only: retrieves live prices and historical candles. No trading, no auth.
 
+export type HistoricalLoadProgress = {
+  pagesLoaded: number;
+  candlesLoaded: number;
+  requestedStart: number;
+  requestedEnd: number;
+  oldestLoaded: number | null;
+  newestLoaded: number | null;
+};
+
 export type Candle = {
   epoch: number;
   open: number;
@@ -335,6 +344,7 @@ export class DerivClient {
     startEpoch: number,
     endEpoch: number,
     pageSize = 5000,
+    onProgress?: (progress: HistoricalLoadProgress) => void,
   ): Promise<Candle[]> {
     if (!/^[\\w]{2,30}$/.test(symbol)) throw new Error('Invalid Deriv market symbol');
     if (!Number.isInteger(granularity) || granularity <= 0) {
@@ -348,7 +358,11 @@ export class DerivClient {
     const byEpoch = new Map<number, Candle>();
     let cursor = endEpoch;
     let pages = 0;
-    const maxPages = 100;
+    let newestLoadedEpoch: number | null = null;
+    // Estimate the required pages from the requested range instead of silently
+    // truncating a full year of M1 data at the old 100-page ceiling.
+    const expectedCandles = Math.ceil((endEpoch - startEpoch) / granularity) + 1;
+    const maxPages = Math.min(120, Math.max(1, Math.ceil(expectedCandles / safePageSize) + 2));
     const olderThanRetentionWindow = startEpoch < Math.floor(Date.now() / 1000) - 60 * 86400
       || endEpoch < Math.floor(Date.now() / 1000) - 60 * 86400;
 
@@ -386,6 +400,15 @@ export class DerivClient {
       for (const candle of page) byEpoch.set(candle.epoch, candle);
 
       const oldestEpoch = page[0].epoch;
+      newestLoadedEpoch ??= page[page.length - 1].epoch;
+      onProgress?.({
+        pagesLoaded: pages + 1,
+        candlesLoaded: byEpoch.size,
+        requestedStart: startEpoch,
+        requestedEnd: endEpoch,
+        oldestLoaded: oldestEpoch,
+        newestLoaded: newestLoadedEpoch,
+      });
       if (oldestEpoch <= startEpoch || oldestEpoch >= cursor) break;
       cursor = oldestEpoch - 1;
       pages += 1;

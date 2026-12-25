@@ -124,6 +124,7 @@ export function createVirtualAccount(settings: VirtualAccountSettings): VirtualA
       !finitePositive(settings.marginCallLevelPercent) ||
       !finitePositive(settings.stopOutLevelPercent) ||
       settings.stopOutLevelPercent >= settings.marginCallLevelPercent ||
+      (settings.maxLots !== undefined && !finitePositive(settings.maxLots)) ||
       !settings.currency.trim()) {
     throw new AccountTradingError('INVALID_SPEC', 'Account settings are invalid.');
   }
@@ -223,6 +224,9 @@ export function openMarketPosition(args: {
   const { account, spec, quote, side, lots } = args;
   validateSpec(spec, account);
   validateQuote(quote, spec.symbol);
+  if (quote.epoch < account.lastEpoch) {
+    throw new AccountTradingError('INVALID_QUOTE', 'A position cannot be opened using a quote older than the account replay time.');
+  }
   if (!finitePositive(lots)) throw new AccountTradingError('INVALID_VOLUME', 'Lot size must be greater than zero.');
   const entryPrice = side === 'BUY' ? quote.ask : quote.bid;
   const stopLoss = args.stopLoss ?? null;
@@ -272,6 +276,9 @@ export function closeMarketPosition(args: {
   const { account, positionId, quote, spec } = args;
   validateSpec(spec, account);
   validateQuote(quote, spec.symbol);
+  if (quote.epoch < account.lastEpoch) {
+    throw new AccountTradingError('INVALID_QUOTE', 'A position cannot be closed using a quote older than the account replay time.');
+  }
   const position = account.positions.find((item) => item.id === positionId && item.status === 'OPEN');
   if (!position) throw new AccountTradingError('POSITION_NOT_OPEN', 'The selected position is not open.');
   const exitPrice = position.side === 'BUY' ? quote.bid : quote.ask;
@@ -342,7 +349,10 @@ export function evaluateCandleStops(args: {
   };
   next = markAccountToMarket(next, bidQuote);
   for (const position of [...next.positions]) {
-    if (position.symbol !== symbol || position.status !== 'OPEN') continue;
+    // OHLC data describes the entire candle. A position opened at this candle's
+    // timestamp did not exist for the earlier high/low, so never test it against
+    // that candle's range.
+    if (position.symbol !== symbol || position.status !== 'OPEN' || position.openedAt >= epoch) continue;
     const stopHit = position.stopLoss !== null && (position.side === 'BUY'
       ? args.low <= position.stopLoss
       : args.high + args.spread >= position.stopLoss);
@@ -364,6 +374,10 @@ export function evaluateCandleStops(args: {
       : { symbol, epoch, bid: execution - args.spread, ask: execution };
     next = closeMarketPosition({ account: next, positionId: position.id, quote, spec, reason });
   }
+  // Closing a triggered position writes its execution quote into lastQuotes.
+  // Restore the candle-close mark before computing floating P/L and stop-out,
+  // otherwise remaining positions would be valued at another trade's SL/TP.
+  next = markAccountToMarket(next, bidQuote);
   return enforceStopOut({ account: next, specs: { [symbol]: spec } });
 }
 
@@ -378,6 +392,9 @@ export function applyRolloverSwap(args: {
   validateSpec(spec, account);
   const multiplier = args.multiplier ?? 1;
   if (!finitePositive(multiplier)) throw new AccountTradingError('INVALID_SPEC', 'Swap multiplier must be positive.');
+  if (!Number.isFinite(epoch) || epoch < account.lastEpoch) {
+    throw new AccountTradingError('INVALID_QUOTE', 'Rollover cannot be applied before the current account replay time.');
+  }
   let total = 0;
   const positions = account.positions.map((position) => {
     if (position.status !== 'OPEN' || position.symbol !== symbol) return position;
