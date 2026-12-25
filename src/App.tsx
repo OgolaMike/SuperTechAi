@@ -96,7 +96,7 @@ function App() {
   const [now, setNow] = useState<number>(currentEpoch);
   const [aiModel, setAiModel] = useState<SignalLearningModel>(() => trainSignalLearningModel([]));
   const { theme, toggle: toggleTheme } = useTheme();
-  const { assets, states, status, lastTick, prices, loaded } = useDerivSignals(selectedSymbols);
+  const { assets, states, status, lastTick, prices, loaded, binanceError, retryBinance } = useDerivSignals(selectedSymbols);
   const pendingOrderIdeas = useMemo(
     () => buildStopOrderIdeas(assets, states, prices, aiModel, now),
     [assets, states, prices, aiModel, now],
@@ -239,6 +239,8 @@ function App() {
             states={states}
             prices={prices}
             loaded={loaded}
+            binanceError={binanceError}
+            onRetryBinance={retryBinance}
             soundsEnabled={soundsEnabled}
             aiModel={aiModel}
             unifiedSignals={superSignals}
@@ -322,7 +324,7 @@ function App() {
         {view === 'binance' && <div className="space-y-8"><BinanceSpotAutomation /><div className="border-t border-line/15 pt-8"><BinanceFuturesAutomation /></div></div>}
         {view === 'okx' && <OKXFuturesAutomation />}
         {view === 'orders' && <PendingOrdersPanel assets={assets} states={states} prices={prices} aiModel={aiModel} nowEpoch={now} loaded={loaded} onOpenDashboard={openSignalChart} />}
-        {view === 'crypto' && <CryptoMovers assets={assets} states={states} prices={prices} selectedSymbols={selectedSymbols} onSelectAsset={(symbol) => updateSelected([symbol])} onOpenDashboard={openSignalChart} catalogueError={status.detail?.startsWith('Binance market data unavailable:') ? status.detail : undefined} />}
+        {view === 'crypto' && <CryptoMovers assets={assets} states={states} prices={prices} selectedSymbols={selectedSymbols} onSelectAsset={(symbol) => updateSelected([symbol])} onOpenDashboard={openSignalChart} catalogueError={binanceError ?? undefined} />}
         {view === 'exchange-markets' && <ExchangeMarkets aiModel={aiModel} onNavigate={setView} />}
         {view === 'deriv-market' && <DerivMarket assets={assets.filter((asset) => asset.exchange === 'DERIV')} states={Object.fromEntries(Object.entries(states).filter(([symbol]) => assets.some((asset) => asset.symbol === symbol && asset.exchange === 'DERIV')))} prices={Object.fromEntries(Object.entries(prices).filter(([symbol]) => assets.some((asset) => asset.symbol === symbol && asset.exchange === 'DERIV')))} selectedSymbols={selectedSymbols} onMonitorAsset={monitorAsset} aiModel={aiModel} />}
         {view === 'records' && <section className="mt-8"><div className="mb-5"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Simple Signals</p><h2 className="text-xl font-semibold tracking-tight text-ink">Focused timeframe · full signal workspace</h2></div><SuperSignalPanel signals={superSignals} timeframeSignals={views} records={superSignalHistory.records} recordsLoading={superSignalHistory.loading} recordsError={superSignalHistory.error} onRefreshRecords={superSignalHistory.refresh} prices={prices} loaded={loaded} aiModel={aiModel} states={states} onOpenDashboard={openSignalChart} simpleMode /></section>}
