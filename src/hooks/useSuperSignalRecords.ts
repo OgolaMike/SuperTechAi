@@ -29,13 +29,16 @@ export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,state
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState<string|null>(null);
  const seen=useRef(new Set<string>());
+ const retryAfter=useRef(0);
  const [refreshKey,setRefreshKey]=useState(0);
  const refresh=useCallback(()=>setRefreshKey(v=>v+1),[]);
  useEffect(()=>{const timer=window.setInterval(refresh,10000);return()=>window.clearInterval(timer)},[refresh]);
  useEffect(()=>{let active=true;setRecords(readRows());fetchIndependentSuperSignalRecords().then(({records:remote})=>{if(!active)return;const valid=remote.filter((row):row is SuperSignalRecord=>Boolean(row&&typeof row.signal_key==='string'&&typeof row.signal_epoch==='number'));const merged=[...new Map([...valid,...readRows()].map(row=>[row.signal_key,row])).values()].sort((a,b)=>b.signal_epoch-a.signal_epoch).slice(0,300);localStorage.setItem(KEY,JSON.stringify(merged));setRecords(merged);setError(null)}).catch(()=>{if(active)setError('History is saved on this device; cross-device sync is not configured yet')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[refreshKey]);
  useEffect(()=>{
   if(!loaded||!signals.length)return;
-  const byKey=new Map(readRows().map(row=>[row.signal_key,row]));
+  const previousRows=readRows();
+  const previousByKey=new Map(previousRows.map(row=>[row.signal_key,row]));
+  const byKey=new Map(previousByKey);
   for(const signal of signals){const row=toRow(signal);if(!seen.current.has(row.signal_key)){seen.current.add(row.signal_key);if(!byKey.has(row.signal_key))byKey.set(row.signal_key,row)}}
   // Refresh saved Super Signal outcomes from the shared timeframe engine on
   // every market update. This keeps TP/SL timestamps even after a pullback.
@@ -57,7 +60,26 @@ export function useSuperSignalRecords(signals:SuperSignal[],loaded:boolean,state
    }
   }
   const next=[...byKey.values()].sort((a,b)=>b.signal_epoch-a.signal_epoch).slice(0,300);
-  try{localStorage.setItem(KEY,JSON.stringify(next));setRecords(next);setError(null);void (async()=>{for(let i=0;i<next.length;i+=50)await upsertIndependentSuperSignalRecords(next.slice(i,i+50) as unknown as Array<Record<string,unknown>>);})().catch(()=>setError('History is saved on this device; cross-device sync is not configured yet'))}catch{setError('This device could not save signal history')}
+  const changedRows=next.filter(row=>{
+   const previous=previousByKey.get(row.signal_key);
+   return !previous||JSON.stringify(previous)!==JSON.stringify(row);
+  });
+  try{
+   localStorage.setItem(KEY,JSON.stringify(next));
+   setRecords(next);
+   if(!changedRows.length){setError(null);return}
+   if(Date.now()<retryAfter.current)return;
+   void (async()=>{
+    try{
+     for(let i=0;i<changedRows.length;i+=50)await upsertIndependentSuperSignalRecords(changedRows.slice(i,i+50) as unknown as Array<Record<string,unknown>>);
+     retryAfter.current=0;
+     setError(null);
+    }catch{
+     retryAfter.current=Date.now()+30_000;
+     setError('History is saved on this device; cloud sync is temporarily throttled and will retry shortly.');
+    }
+   })();
+  }catch{setError('This device could not save signal history')}
  },[signals,loaded,states]);
  return {records,loading,error,refresh};
 }
