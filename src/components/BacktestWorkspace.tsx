@@ -18,7 +18,7 @@ const HISTORICAL_TIMEFRAMES: Timeframe[] = [
   { granularity: 86400, label: 'D1', role: 'Daily candles', candleCount: 5000 },
 ];
 
-const AUTOMATIC_HISTORY_DAYS = 90;
+const AUTOMATIC_HISTORY_DAYS = 365;
 
 function waitForConnection(client: DerivClient): Promise<void> {
   if (client.getStatus() === 'open') return Promise.resolve();
@@ -165,7 +165,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
           </select>
         </label>
       </div>
-      <p className="mt-3 text-xs leading-5 text-ink-3">SuperTech AI automatically requests up to the latest {AUTOMATIC_HISTORY_DAYS} days of available history. Actual coverage depends on the selected instrument and provider.</p>
+      <p className="mt-3 text-xs leading-5 text-ink-3">SuperTech AI automatically requests up to the latest 12 months ({AUTOMATIC_HISTORY_DAYS} days) of available history. Actual coverage depends on the selected instrument and provider.</p>
       <button type="button" disabled={loading || !symbol} onClick={() => void loadHistory()} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
         {loading ? 'Loading historical candles…' : 'Load historical data'} <ArrowRight className="h-4 w-4"/>
       </button>
