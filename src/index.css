@@ -1340,3 +1340,34 @@ nav[aria-label="Main navigation"] button:not([aria-current="page"]):hover {
   background: #f8fafc !important;
   color: #172033 !important;
 }
+
+
+/* Seven-day Christmas atmosphere: restrained top-edge lights and snow, never over chart content. */
+.holiday-atmosphere {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  height: 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  padding: 0 5vw;
+  pointer-events: none;
+  overflow: hidden;
+  border-top: 2px solid rgb(212 175 55 / .55);
+  background: linear-gradient(180deg, rgb(8 18 25 / .42), transparent);
+  color: #f5d77b;
+  text-shadow: 0 0 8px rgb(245 215 123 / .8);
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: .8rem;
+  opacity: .82;
+}
+.holiday-atmosphere span:nth-child(2),
+.holiday-atmosphere span:nth-child(4) { color: #d9f3ff; text-shadow: 0 0 8px rgb(160 220 255 / .9); }
+.holiday-atmosphere span:nth-child(3) { color: #d88c9a; text-shadow: 0 0 8px rgb(216 140 154 / .75); }
+@keyframes holiday-twinkle { 0%, 100% { opacity: .55; transform: translateY(0); } 50% { opacity: 1; transform: translateY(2px); } }
+.holiday-atmosphere span { animation: holiday-twinkle 3.8s ease-in-out infinite; }
+.holiday-atmosphere span:nth-child(even) { animation-delay: 1.4s; }
+@media (prefers-reduced-motion: reduce) { .holiday-atmosphere span { animation: none !important; } }
+@media (max-width: 640px) { .holiday-atmosphere { height: 20px; font-size: 10px; letter-spacing: .45rem; padding: 0 2vw; } }
