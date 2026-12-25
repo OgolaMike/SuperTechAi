@@ -63,6 +63,8 @@ import { loadMemberAlertModes } from '@/lib/alertPreferences';
 
 const ASSET_STORAGE_KEY = 'supertech-selected-assets';
 const SOUND_STORAGE_KEY = 'supertech-signal-sounds';
+const HOLIDAY_START = new Date('2026-12-25T00:00:00+03:00').getTime();
+const HOLIDAY_END = new Date('2027-01-01T00:00:00+03:00').getTime();
 
 function loadSelectedSymbols(): string[] {
   try {
@@ -81,6 +83,7 @@ function currentEpoch(): number {
 }
 
 function App() {
+  const holidayAtmosphere = Date.now() >= HOLIDAY_START && Date.now() < HOLIDAY_END;
   const { isAdmin, session } = useSession();
   const [alertPreferencesReady, setAlertPreferencesReady] = useState(false);
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(loadSelectedSymbols);
@@ -181,6 +184,7 @@ function App() {
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-canvas text-ink">
+      {holidayAtmosphere && <div className="holiday-atmosphere" aria-hidden="true"><span>✦</span><span>❄</span><span>✧</span><span>❄</span><span>✦</span></div>}
       <AmbientBackground />
 
       <div className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 sm:py-10 lg:pb-10">
