@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const baseUrl = 'http://127.0.0.1:4173';
 
 async function verifyRotationContract() {
-  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource, liveFeedSource, strategySource, binanceSource] = await Promise.all([
+  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource, liveFeedSource, strategySource, binanceSource, binanceProxySource, cryptoMoversSource, appSource] = await Promise.all([
     readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
     readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
@@ -19,6 +19,9 @@ async function verifyRotationContract() {
     readFile(new URL('../src/hooks/useDerivSignals.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/lib/sma.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/lib/binance.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../functions/api/market-proxy.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/CryptoMovers.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
   ]);
   const webManifest = JSON.parse(webManifestText);
   assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
@@ -67,6 +70,13 @@ async function verifyRotationContract() {
   assert.match(liveFeedSource, /const existingAsset = next\[assetSymbol\] \?\? emptyTimeframes\(\)/, 'A live crypto candle must create missing chart state');
   assert.match(liveFeedSource, /binanceTradePollTimer = setInterval/, 'Selected Binance assets must have a REST live-feed fallback');
   assert.match(binanceSource, /targetCount = Math\.min\(12000/, 'Binance candle history must support paginated warm-up requests');
+  assert.match(binanceSource, /fetch\(\`\/api\/market-proxy\?url=\$\{encodeURIComponent\(url\)\}/, 'Binance REST requests must use the same-origin Cloudflare market proxy');
+  assert.match(binanceProxySource, /data-api\.binance\.vision/, 'Cloudflare market proxy must allow the official Binance market-data host');
+  assert.match(binanceProxySource, /setTimeout\(\(\) => controller\.abort\(\), 20_000\)/, 'Market proxy must allow a bounded window for large Binance catalogue responses');
+  assert.match(binanceProxySource, /x-supertech-market-proxy/, 'Market proxy responses must identify the Pages Function route');
+  assert.match(cryptoMoversSource, /Binance market catalogue unavailable/, 'Crypto workspace must show a real catalogue failure instead of an endless spinner');
+  assert.match(appSource, /catalogueError=\{status\.detail\?\.startsWith\('Binance market data unavailable:'\)/, 'Crypto workspace must receive Binance provider diagnostics');
+
   assert.match(binanceSource, /endTime=\$\{endTime\}/, 'Binance history must page backwards instead of stopping at 1,000 candles');
   assert.match(dashboardSource, /tf\.candles\.length < STRATEGY_PERIOD/, 'Dashboard must distinguish SMA360 warm-up from no crossover');
 }
