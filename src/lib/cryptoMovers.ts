@@ -1,8 +1,6 @@
 export type CryptoMover={tradeDate:string;symbol:string;base:string;open:number;close:number;changePct:number;quoteVolume:number;volumeRank:number;source:string};
 type BinanceTicker={symbol:string;lastPrice:string;openPrice:string;priceChangePercent:string;quoteVolume:string};
 type BinanceKline=[number,string,string,string,string,string,number,string,string,string,string,string];
-type OkxTicker={instId:string;last:string;open24h:string;volCcy24h:string};
-type BybitTicker={symbol:string;lastPrice:string;prevPrice24h:string;price24hPcnt:string;turnover24h:string};
 let liveCache:{value:CryptoMover[];expiresAt:number}|null=null;
 let historyCache:{value:CryptoMover[];expiresAt:number}|null=null;
 let livePending:Promise<CryptoMover[]>|null=null;
@@ -20,22 +18,6 @@ function rank(rows:CryptoMover[]):CryptoMover[]{
  sorted.forEach((row,index)=>{row.volumeRank=index+1});
  return sorted;
 }
-async function loadOkx():Promise<CryptoMover[]>{
- const response=await proxyJson<{code:string;data:OkxTicker[]}>('https://www.okx.com/api/v5/market/tickers?instType=SPOT');
- if(response.code!=='0'||!Array.isArray(response.data))throw new Error('OKX returned an invalid spot-market response');
- return rank(response.data.filter(row=>row.instId.endsWith('-USDT')).map(row=>{
-  const close=Number(row.last),open=Number(row.open24h);
-  return {tradeDate:new Date().toISOString().slice(0,10),symbol:row.instId.replace('-',''),base:row.instId.slice(0,-5),open,close,changePct:open>0?(close-open)/open*100:0,quoteVolume:Number(row.volCcy24h),volumeRank:0,source:'OKX'};
- }));
-}
-async function loadBybit():Promise<CryptoMover[]>{
- const response=await proxyJson<{retCode:number;result:{list:BybitTicker[]}}>('https://api.bybit.com/v5/market/tickers?category=spot');
- if(response.retCode!==0||!Array.isArray(response.result?.list))throw new Error('Bybit returned an invalid spot-market response');
- return rank(response.result.list.filter(row=>row.symbol.endsWith('USDT')).map(row=>{
-  const close=Number(row.lastPrice),open=Number(row.prevPrice24h);
-  return {tradeDate:new Date().toISOString().slice(0,10),symbol:row.symbol,base:row.symbol.slice(0,-4),open,close,changePct:open>0?(close-open)/open*100:Number(row.price24hPcnt)*100,quoteVolume:Number(row.turnover24h),volumeRank:0,source:'Bybit'};
- }));
-}
 async function loadBinance():Promise<CryptoMover[]>{
  const hosts=['https://data-api.binance.vision','https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com'];
  let lastError:unknown=null;
@@ -52,12 +34,9 @@ async function loadBinance():Promise<CryptoMover[]>{
  throw lastError instanceof Error?lastError:new Error('Binance market data unavailable');
 }
 async function loadLiveMovers():Promise<CryptoMover[]>{
- const providers=[['OKX',loadOkx],['Bybit',loadBybit],['Binance',loadBinance]] as const;
- const failures:string[]=[];
- for(const [name,load] of providers){
-  try{return await load()}catch(error){failures.push(`${name}: ${error instanceof Error?error.message:'unavailable'}`)}
- }
- throw new Error(`All crypto market-data providers failed. ${failures.join(' | ')}`);
+ // Crypto Intelligence is explicitly a Binance Spot view. Do not silently
+ // relabel prices from another exchange as Binance market data.
+ return loadBinance();
 }
 async function loadSevenDayHistory():Promise<CryptoMover[]>{
  const hosts=['https://data-api.binance.vision','https://api.binance.com','https://api1.binance.com'];
@@ -73,9 +52,9 @@ async function loadSevenDayHistory():Promise<CryptoMover[]>{
  }
  if(!tickers)throw lastError instanceof Error?lastError:new Error('Seven-day Binance history is unavailable');
  const symbols=tickers.filter(row=>row.symbol.endsWith('USDT')&&Number(row.quoteVolume)>0)
-  .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume)).slice(0,100);
+  .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume)).slice(0,25);
  const rows:CryptoMover[]=[];
- const concurrency=6;
+ const concurrency=3;
  for(let offset=0;offset<symbols.length;offset+=concurrency){
   const batch=symbols.slice(offset,offset+concurrency);
   const results=await Promise.allSettled(batch.map(async ticker=>{
@@ -108,13 +87,13 @@ export function formatChange(value:number):string{return `${value>=0?'+':''}${va
 export async function fetchCryptoMovers(forceRefresh=false):Promise<CryptoMover[]>{
  if(!forceRefresh&&historyCache&&historyCache.expiresAt>Date.now())return historyCache.value;
  if(historyPending)return historyPending;
- historyPending=loadSevenDayHistory().then(value=>{historyCache={value,expiresAt:Date.now()+15*60_000};return value}).finally(()=>{historyPending=null});
+ historyPending=loadSevenDayHistory().then(value=>{historyCache={value,expiresAt:Date.now()+15*60_000};return value}).catch(error=>{if(historyCache?.value.length)return historyCache.value;throw error}).finally(()=>{historyPending=null});
  return historyPending;
 }
 export async function fetchCurrentDayCryptoMovers(forceRefresh=false):Promise<{movers:CryptoMover[];updatedAt:string}>{
  if(!forceRefresh&&liveCache&&liveCache.expiresAt>Date.now())return {movers:liveCache.value,updatedAt:new Date().toISOString()};
  if(livePending)return {movers:await livePending,updatedAt:new Date().toISOString()};
- livePending=loadLiveMovers().then(value=>{liveCache={value,expiresAt:Date.now()+30_000};return value}).finally(()=>{livePending=null});
+ livePending=loadLiveMovers().then(value=>{liveCache={value,expiresAt:Date.now()+30_000};return value}).catch(error=>{if(liveCache?.value.length)return liveCache.value;throw error}).finally(()=>{livePending=null});
  const movers=await livePending;
  return {movers,updatedAt:new Date().toISOString()};
 }
