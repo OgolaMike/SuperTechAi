@@ -8,7 +8,11 @@ let historyPending:Promise<CryptoMover[]>|null=null;
 
 async function proxyJson<T>(url:string):Promise<T>{
  const response=await fetch(`/api/market-proxy?url=${encodeURIComponent(url)}`,{headers:{accept:'application/json'},cache:'no-store'});
- if(!response.ok)throw new Error(`Market provider returned HTTP ${response.status}`);
+ if(!response.ok){
+  const diagnostic=await response.json().catch(()=>null) as {error?:string;upstreamStatus?:number;upstreamHost?:string}|null;
+  const detail=[diagnostic?.error,diagnostic?.upstreamStatus?`upstream ${diagnostic.upstreamStatus}`:null,diagnostic?.upstreamHost].filter(Boolean).join(' · ');
+  throw new Error(`Market provider returned HTTP ${response.status}${detail?` (${detail})`:''}`);
+ }
  return await response.json() as T;
 }
 function rank(rows:CryptoMover[]):CryptoMover[]{
@@ -39,7 +43,7 @@ async function loadLiveMovers():Promise<CryptoMover[]>{
  return loadBinance();
 }
 async function loadSevenDayHistory():Promise<CryptoMover[]>{
- const hosts=['https://data-api.binance.vision','https://api.binance.com','https://api1.binance.com'];
+ const hosts=['https://data-api.binance.vision','https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com'];
  let tickers:BinanceTicker[]|null=null;
  let host=hosts[0];
  let lastError:unknown=null;
