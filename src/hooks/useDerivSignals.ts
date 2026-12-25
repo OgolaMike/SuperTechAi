@@ -47,6 +47,8 @@ export type DashboardData = {
   lastTick: number | null;
   prices: Record<string, number>;
   loaded: boolean;
+  binanceError: string | null;
+  retryBinance: () => void;
 };
 
 function emptyTimeframes(): TimeframeStates {
@@ -103,6 +105,13 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
   const [lastTick, setLastTick] = useState<number | null>(null);
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
+  const [binanceError, setBinanceError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const retryBinance = useCallback(() => {
+    setBinanceError(null);
+    setLoaded(false);
+    setRetryNonce((value) => value + 1);
+  }, []);
   const candlesRef = useRef<Record<string, Record<number, Candle[]>>>({});
   const computedConfirmedRef = useRef<Record<string, number>>({});
   const liveCrossRef = useRef<Record<string, { gap: number; price: number; bucketEpoch: number }>>({});
@@ -271,9 +280,13 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       const knownSelected = selectedDeriv.length + selectedBinance.length;
       const ready = selected.length === 0
         ? derivLoaded || binanceLoaded
-        : knownSelected === selected.length
-          && (selectedDeriv.length === 0 || derivLoaded)
-          && (selectedBinance.length === 0 || binanceLoaded);
+        : knownSelected > 0
+          ? knownSelected === selected.length
+            && (selectedDeriv.length === 0 || derivLoaded)
+            && (selectedBinance.length === 0 || binanceLoaded)
+          // A saved/legacy symbol may no longer exist in either catalogue.
+          // Do not leave the entire workspace in an endless loading state.
+          : derivLoaded || binanceLoaded;
       if (ready) setLoaded(true);
     };
     candlesRef.current = {};
@@ -292,6 +305,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     setStates({});
     setPrices({});
     setLoaded(false);
+    setBinanceError(null);
 
     const hydrateMonthlyFromDaily = (symbol: string, dailyCandles: Candle[]) => {
       for (const timeframe of MONTHLY_TIMEFRAMES) {
@@ -733,7 +747,9 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
     }).catch((error: Error) => {
       if (stopped) return;
       binanceLoaded = true;
-      setStatus((previous) => ({ ...previous, detail: `Binance market data unavailable: ${error.message}` }));
+      const message = error instanceof Error ? error.message : 'Unknown Binance catalogue error';
+      setBinanceError(message);
+      setStatus((previous) => ({ ...previous, detail: `Binance market data unavailable: ${message}` }));
       markLoaded();
     });
 
@@ -757,7 +773,7 @@ export function useDerivSignals(selectedSymbols: string[]): DashboardData {
       pendingChartUpdatesRef.current = {};
       client.stop();
     };
-  }, [activeSymbolsKey, recompute, refreshLiveEntry, refreshOutcomes]);
+  }, [activeSymbolsKey, retryNonce, recompute, refreshLiveEntry, refreshOutcomes]);
 
-  return { assets, states, status, lastTick, prices, loaded };
+  return { assets, states, status, lastTick, prices, loaded, binanceError, retryBinance };
 }
