@@ -128,8 +128,7 @@ async function verifyViewport(name, viewport, challengeSelector) {
     assert.ok(await sarDots.count() > 0, name + ': Parabolic SAR dots should be rendered');
     const bbZones = page.getByTestId('bollinger-direction-zones');
     await bbZones.waitFor({ state: 'attached' });
-    const regimeClip = await bbZones.getAttribute('clip-path');
-    assert.match(regimeClip || '', /bb35-clip/, name + ': Bollinger colour zones must be clipped to the BB 3.5 envelope');
+    assert.equal(await bbZones.getAttribute('data-shading-geometry'), 'bollinger', name + ': Bollinger Bands themselves must define the shading geometry');
     const sarDotColours = await sarDots.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))]);
     assert.ok(sarDotColours.every(colour => colour === '#ef4444' || colour === '#2563eb'), name + ': SAR dots must use red/blue regime colours');
     const regimePaths = bbZones.locator('path');
