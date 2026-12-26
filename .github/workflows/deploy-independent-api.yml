@@ -33,6 +33,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Set up Deno for Worker unit tests
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test private Backtest account storage API
+        run: deno test workers/independent-api/src/backtest-account_test.ts
+
       - name: Validate independent platform boundary
         run: |
           npm run check:independent
