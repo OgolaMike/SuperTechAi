@@ -100,7 +100,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
     nextPositionNumber: account.nextPositionNumber,
   }) : '';
   useEffect(() => {
-    if (!accountReady || !account || !persistenceSignature) return;
+    if (!accountReady || !accountRef.current || !persistenceSignature) return;
     const timeout = window.setTimeout(() => {
       void (async () => {
         try {
