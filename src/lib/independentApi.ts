@@ -541,10 +541,10 @@ export function trackAutomationCandidates(candidates: Array<{
 }
 
 export function fetchBacktestAccount(): Promise<{ account: VirtualAccountState | null; replayKey: string | null }> {
-  return authenticatedRequest('/api/backtest/account');
+  return authenticatedRequest<{ account: VirtualAccountState | null; replayKey: string | null }>('/api/backtest/account');
 }
 export function saveBacktestAccount(replayKey: string, account: VirtualAccountState): Promise<{ saved: boolean }> {
-  return authenticatedRequest('/api/backtest/account', {
+  return authenticatedRequest<{ saved: boolean }>('/api/backtest/account', {
     method: 'PUT',
     body: JSON.stringify({ replayKey, account }),
   });
