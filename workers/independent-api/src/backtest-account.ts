@@ -62,9 +62,10 @@ export async function handleBacktestAccountRequest(
     }
   }
 
-  const length = Number(request.headers.get("content-length") || 0);
-  if (length > 1_500_000) return json({ error: "backtest_account_payload_too_large" }, 413);
-  const body = await request.json().catch(() => null) as { account?: Record<string, unknown>; replayKey?: string } | null;
+  const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).length > 1_500_000) return json({ error: "backtest_account_payload_too_large" }, 413);
+  let body: { account?: Record<string, unknown>; replayKey?: string } | null = null;
+  try { body = JSON.parse(rawBody) as typeof body; } catch { return json({ error: "invalid_backtest_account_payload" }, 400); }
   const account = body?.account;
   const replayKey = typeof body?.replayKey === "string" ? body.replayKey : "";
   if (!account || typeof account !== "object" || !replayKey || replayKey.length > 240
