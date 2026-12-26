@@ -1,3 +1,4 @@
+import type { VirtualAccountState } from '@/lib/virtualTradingAccount';
 import { appwriteRequest } from '@/lib/appwrite';
 
 const apiBase = (
@@ -536,5 +537,15 @@ export function trackAutomationCandidates(candidates: Array<{
   return authenticatedRequest('/api/automation/ledger', {
     method: 'POST',
     body: JSON.stringify({ candidates }),
+  });
+}
+
+export function fetchBacktestAccount(): Promise<{ account: VirtualAccountState | null; replayKey: string | null }> {
+  return authenticatedRequest('/api/backtest/account');
+}
+export function saveBacktestAccount(replayKey: string, account: VirtualAccountState): Promise<{ saved: boolean }> {
+  return authenticatedRequest('/api/backtest/account', {
+    method: 'PUT',
+    body: JSON.stringify({ replayKey, account }),
   });
 }
