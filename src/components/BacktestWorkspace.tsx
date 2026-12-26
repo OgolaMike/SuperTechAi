@@ -62,9 +62,10 @@ function buildReplayContextCandle(candles: Candle[], sourceGranularity: number, 
 }
 
 function replayContextTimeframe(granularity: number): { granularity: number; label: string } | undefined {
+  // H12 is the maximum chart timeframe and intentionally has no extra context candle.
+  if (granularity === 43200) return undefined;
   if (granularity < 14400) return { granularity: 14400, label: 'H4' };
-  if (granularity <= 86400) return { granularity: 604800, label: 'W1' };
-  if (granularity < 432000) return { granularity: 604800, label: 'W1' };
+  if (granularity === 14400 || granularity === 86400) return { granularity: 604800, label: 'W1' };
   return undefined;
 }
 
