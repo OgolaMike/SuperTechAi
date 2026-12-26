@@ -71,6 +71,11 @@ jobs:
             echo "::warning::Worker secret metadata could not be listed with the current Cloudflare token."
           fi
 
+      - name: Provision private Backtest account table
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: npm run provision:backtest-accounts
+
       - name: Deploy independent API Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -84,7 +89,7 @@ jobs:
           HEALTH_CODE=$(curl -sS --max-time 20 -o /tmp/independent-health.json -w '%{http_code}' "$BASE/api/health")
           echo "Independent API health returned HTTP $HEALTH_CODE; response: $(cat /tmp/independent-health.json)"
           test "$HEALTH_CODE" = "200"
-          for path in "/api/me" "/api/academy/videos/upload" "/api/news-intelligence?topic=all"; do
+          for path in "/api/me" "/api/academy/videos/upload" "/api/news-intelligence?topic=all" "/api/backtest/account"; do
             if [ "$path" = "/api/academy/videos/upload" ]; then
               CODE=$(curl -sS --max-time 20 -X POST -o /tmp/independent-auth.json -w '%{http_code}' "$BASE$path")
             else
