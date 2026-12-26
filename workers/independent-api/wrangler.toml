@@ -35,6 +35,7 @@ DERIV_OAUTH_STATES_TABLE_ID = "deriv_oauth_states"
 DERIV_GRANTS_TABLE_ID = "deriv_account_grants"
 AUTOMATION_OPPORTUNITIES_TABLE_ID = "automation_opportunities"
 AUTOMATION_ORDER_EVENTS_TABLE_ID = "automation_order_events"
+BACKTEST_ACCOUNTS_TABLE_ID = "backtest_accounts"
 
 # Configure these IDs only after the private financial tables have been provisioned and verified.
 FINANCIAL_LEDGER_TABLE_ID = "financial_ledger"
