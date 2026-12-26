@@ -5,16 +5,19 @@ import {
   type VirtualAccountState, type VirtualPosition,
 } from '@/lib/virtualTradingAccount';
 import type { Candle } from '@/lib/deriv';
+import { appwriteAccount } from '@/lib/appwrite';
 
 export type BacktestTradeMarker = Pick<VirtualPosition, 'id' | 'side' | 'entryPrice' | 'openedAt' | 'closePrice' | 'closedAt' | 'status'>;
-type Props = { symbol: string; digits: number; candle: Candle | null; candles: Candle[]; spread: number; onPositionsChange?: (positions: BacktestTradeMarker[]) => void };
+type Props = { symbol: string; replayKey: string; digits: number; candle: Candle | null; candles: Candle[]; spread: number; onPositionsChange?: (positions: BacktestTradeMarker[]) => void };
 
 const field = 'min-h-10 w-full rounded-lg border border-line/15 bg-canvas px-3 text-sm text-ink';
 const usd = (n: number) => n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 const DEFAULT_BALANCE = 10000;
 
-export function BacktestTradingTerminal({ symbol, digits, candle, candles, spread, onPositionsChange }: Props) {
+export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, candles, spread, onPositionsChange }: Props) {
   const [account, setAccount] = useState<VirtualAccountState | null>(null);
+  const [accountReady, setAccountReady] = useState(false);
+  const [accountSaveError, setAccountSaveError] = useState('');
   const [lots, setLots] = useState('0.10');
   const [sl, setSl] = useState('');
   const [tp, setTp] = useState('');
@@ -35,27 +38,90 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
   }, [symbol, digits]);
 
   useEffect(() => {
-    if (!candle) return;
-    const next = createVirtualAccount({
-      initialBalance: DEFAULT_BALANCE, currency: 'USD', leverage: 100,
-      marginCallLevelPercent: 100, stopOutLevelPercent: 50, maxLots: 100,
-    });
-    const quote = { symbol, epoch: candle.epoch, bid: candle.close, ask: candle.close + spread };
-    setAccount({ ...next, lastQuotes: { [symbol]: quote }, lastEpoch: candle.epoch });
-    processedEpoch.current = candle.epoch;
-  // The account is initialized once per loaded replay, not on each replay tick.
+    let cancelled = false;
+    const initialize = async () => {
+      if (!candle) return;
+      try {
+        const prefs = await appwriteAccount.getPrefs();
+        const saved = prefs.backtestVirtualAccount as { version?: number; replayKey?: string; account?: VirtualAccountState } | undefined;
+        const valid = saved?.version === 1 && saved.account
+          && Number.isFinite(saved.account.balance)
+          && Array.isArray(saved.account.positions)
+          && Array.isArray(saved.account.transactions);
+        let next: VirtualAccountState;
+        if (valid && saved.replayKey === replayKey) {
+          next = saved.account;
+          processedEpoch.current = Math.max(candle.epoch, next.lastEpoch || candle.epoch);
+        } else {
+          const startingBalance = valid ? saved.account.balance : DEFAULT_BALANCE;
+          next = createVirtualAccount({
+            initialBalance: startingBalance, currency: 'USD', leverage: 100,
+            marginCallLevelPercent: 100, stopOutLevelPercent: 50, maxLots: 100,
+          });
+          if (valid) {
+            next.positions = saved.account.positions.map((position) => position.status === 'OPEN'
+              ? { ...position, status: 'CLOSED' as const, closedAt: candle.epoch, closePrice: position.entryPrice, closeReason: 'MANUAL' as const, grossProfit: 0, netProfit: 0 }
+              : position);
+            next.transactions = saved.account.transactions;
+            next.nextPositionNumber = saved.account.nextPositionNumber;
+          }
+          next.lastEpoch = candle.epoch;
+          processedEpoch.current = candle.epoch;
+        }
+        next.lastQuotes = { ...next.lastQuotes, [symbol]: { symbol, epoch: candle.epoch, bid: candle.close, ask: candle.close + spread } };
+        if (cancelled) return;
+        setAccount(next);
+        setAccountReady(true);
+        setMessage(valid ? (saved.replayKey === replayKey
+          ? 'Your saved practice account has been restored.'
+          : 'Your existing practice balance and trade history have been carried into this replay.')
+          : 'Your $10,000 practice account is ready and will be saved to your member account.');
+      } catch (error) {
+        if (cancelled) return;
+        setAccountSaveError(error instanceof Error ? error.message : 'Could not load your saved practice account.');
+        setMessage('Your practice account could not be loaded from Appwrite. Trading is paused so your saved balance is not overwritten.');
+      }
+    };
+    void initialize();
+    return () => { cancelled = true; };
+  // Initialize once for each replay identity, not on every replay tick.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, candles[0]?.epoch, candles.length > 0]);
+  }, [replayKey, symbol, candles[0]?.epoch, candles.length > 0]);
+
+  const persistenceSignature = account ? JSON.stringify({
+    balance: account.balance,
+    positions: account.positions,
+    transactions: account.transactions,
+    nextPositionNumber: account.nextPositionNumber,
+  }) : '';
+  useEffect(() => {
+    if (!accountReady || !account || !persistenceSignature) return;
+    const timeout = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const prefs = await appwriteAccount.getPrefs();
+          await appwriteAccount.updatePrefs({ ...prefs, backtestVirtualAccount: { version: 1, replayKey, account } });
+          setAccountSaveError('');
+        } catch (error) {
+          setAccountSaveError(error instanceof Error ? error.message : 'Practice account save failed.');
+        }
+      })();
+    }, 900);
+    return () => window.clearTimeout(timeout);
+  }, [accountReady, account, persistenceSignature, replayKey]);
 
   useEffect(() => {
-    if (!account || !candle || !candles.length) return;
+    if (!accountReady || !account || !candle || !candles.length) return;
     const epoch = candles[candles.length - 1].epoch;
     if (processedEpoch.current !== null && epoch < processedEpoch.current) {
-      const fresh = createVirtualAccount({ initialBalance: DEFAULT_BALANCE, currency: 'USD', leverage: 100, marginCallLevelPercent: 100, stopOutLevelPercent: 50, maxLots: 100 });
+      const fresh = createVirtualAccount({ initialBalance: account.balance, currency: 'USD', leverage: 100, marginCallLevelPercent: 100, stopOutLevelPercent: 50, maxLots: 100 });
+      const archived = account.positions.map((position) => position.status === 'OPEN'
+        ? { ...position, status: 'CLOSED' as const, closedAt: epoch, closePrice: position.entryPrice, closeReason: 'MANUAL' as const, grossProfit: 0, netProfit: 0 }
+        : position);
       const resetQuote = { symbol, epoch, bid: candle.close, ask: candle.close + spread };
       processedEpoch.current = epoch;
-      setAccount({ ...fresh, lastQuotes: { [symbol]: resetQuote }, lastEpoch: epoch });
-      setMessage('Replay moved backwards. A fresh $10,000 practice account was started to prevent future information leaking into earlier candles.');
+      setAccount({ ...fresh, positions: archived, transactions: account.transactions, nextPositionNumber: account.nextPositionNumber, lastQuotes: { ...account.lastQuotes, [symbol]: resetQuote }, lastEpoch: epoch });
+      setMessage('Replay restarted. Your saved balance and completed trade history have been retained; any open positions were archived at entry price.');
       return;
     }
     const unseen = candles.filter((item) => item.epoch > (processedEpoch.current ?? account.lastEpoch));
@@ -73,7 +139,7 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not update simulated positions.');
     }
-  }, [account, candle, candles, symbol, spread, spec]);
+  }, [accountReady, account, candle, candles, symbol, spread, spec]);
 
   useEffect(() => {
     onPositionsChange?.(account?.positions.map(({ id, side, entryPrice, openedAt, closePrice, closedAt, status }) =>
@@ -83,6 +149,7 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
   const quote = candle ? { symbol, epoch: candle.epoch, bid: candle.close, ask: candle.close + spread } : null;
   const snapshot = account ? getAccountSnapshot(account, { [symbol]: spec }) : null;
   const open = account?.positions.filter((p) => p.status === 'OPEN') ?? [];
+  const replayBehind = Boolean(account && candle && candle.epoch < account.lastEpoch);
   const closed = account?.positions.filter((p) => p.status !== 'OPEN').slice().reverse() ?? [];
 
   const trade = (side: 'BUY' | 'SELL') => {
@@ -127,6 +194,8 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
       <div><p className="text-[10px] font-black uppercase tracking-[.2em] text-accent">Practice account · simulation only</p><h3 className="mt-1 text-lg font-black text-ink">Trading terminal · {symbol}</h3></div>
       <span className="rounded-full border border-up/25 bg-up/10 px-3 py-1 text-[10px] font-bold text-up">DEMO · VIRTUAL FUNDS</span>
     </div>
+    {!accountReady && <p role="status" className="mt-3 rounded-lg border border-line/10 bg-canvas/45 p-3 text-xs text-ink-2">Loading your saved virtual account…</p>}
+    {replayBehind && <p role="status" className="mt-3 rounded-lg border border-accent/25 bg-accent/5 p-3 text-xs text-ink-2">This replay position is earlier than your saved account checkpoint. Move forward through the replay before placing another trade.</p>}
     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {[
         ['Balance', usd(snapshot?.balance ?? DEFAULT_BALANCE)],
@@ -148,8 +217,8 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
         <label className="text-xs text-ink-2">Take profit<input className={field} type="number" step="any" value={tp} onChange={e => setTp(e.target.value)} placeholder="Optional"/></label>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => trade('BUY')} disabled={!candle} className="min-h-12 rounded-lg bg-up px-4 text-sm font-black text-slate-950 disabled:opacity-40">BUY · {quote?.ask.toFixed(digits) ?? '—'}</button>
-        <button type="button" onClick={() => trade('SELL')} disabled={!candle} className="min-h-12 rounded-lg bg-down px-4 text-sm font-black text-white disabled:opacity-40">SELL · {quote?.bid.toFixed(digits) ?? '—'}</button>
+        <button type="button" onClick={() => trade('BUY')} disabled={!candle || !accountReady || replayBehind || Boolean(accountSaveError)} className="min-h-12 rounded-lg bg-up px-4 text-sm font-black text-slate-950 disabled:opacity-40">BUY · {quote?.ask.toFixed(digits) ?? '—'}</button>
+        <button type="button" onClick={() => trade('SELL')} disabled={!candle || !accountReady || replayBehind || Boolean(accountSaveError)} className="min-h-12 rounded-lg bg-down px-4 text-sm font-black text-white disabled:opacity-40">SELL · {quote?.bid.toFixed(digits) ?? '—'}</button>
       </div>
     </div>
     <div className="mt-4"><h4 className="mb-2 text-sm font-bold text-ink">Open positions ({open.length})</h4>
@@ -159,6 +228,7 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
       <button type="button" onClick={() => setHistoryVisible(v => !v)} aria-expanded={historyVisible} className="flex min-h-10 w-full items-center justify-between rounded-lg border border-line/15 px-3 text-sm font-bold text-ink"><span>Trade history ({closed.length})</span><span>{historyVisible ? 'Hide history −' : 'Show history +'}</span></button>
       {historyVisible && <div className="mt-2 overflow-x-auto rounded-lg border border-line/10"><table className="w-full text-left text-xs"><thead className="text-ink-3"><tr>{['Ticket','Side','Lots','Entry','Exit','Net P/L','Status'].map(v => <th key={v} className="p-2">{v}</th>)}</tr></thead><tbody>{closed.length ? closed.map(p => <tr key={p.id} className="border-t border-line/10"><td className="p-2">{p.id}</td><td className="p-2">{p.side}</td><td className="p-2">{p.lots}</td><td className="p-2">{p.entryPrice.toFixed(digits)}</td><td className="p-2">{p.closePrice?.toFixed(digits) ?? '—'}</td><td className="p-2">{usd(p.netProfit)}</td><td className="p-2">{p.status}</td></tr>) : <tr><td colSpan={7} className="p-3 text-center text-ink-3">Closed trades appear here.</td></tr>}</tbody></table></div>}
     </div>
+    {accountSaveError && <p role="alert" className="mt-3 rounded-lg border border-down/25 bg-down/5 p-3 text-xs text-down">Account save/load issue: {accountSaveError}. Trading is paused until your account can be safely saved.</p>}
     {message && <p role="status" className="mt-3 rounded-lg border border-line/10 bg-canvas/45 p-3 text-xs text-ink-2">{message}</p>}
     <p className="mt-3 text-[10px] leading-5 text-ink-3">All fills, P/L, margin, stop-loss and take-profit checks are simulated from the replay candles. The model uses a synthetic practice contract (100 USD per 1.00 price-unit move per lot), 1% margin and a configurable spread; these are training assumptions, not Deriv contract specifications.</p>
   </section>;
