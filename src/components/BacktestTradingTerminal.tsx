@@ -25,6 +25,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
   const [historyVisible, setHistoryVisible] = useState(true);
   const [message, setMessage] = useState('Your $10,000 practice account is ready. Start trading when the replay begins.');
   const processedEpoch = useRef<number | null>(null);
+  const accountRef = useRef<VirtualAccountState | null>(null);
 
   const spec = useMemo<SymbolSpecification>(() => {
     const tickSize = 10 ** -Math.min(8, Math.max(0, digits));
@@ -44,26 +45,26 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
       try {
         const prefs = await appwriteAccount.getPrefs();
         const saved = prefs.backtestVirtualAccount as { version?: number; replayKey?: string; account?: VirtualAccountState } | undefined;
-        const valid = saved?.version === 1 && saved.account
+        const storedAccount = saved?.version === 1 && saved.account
           && Number.isFinite(saved.account.balance)
           && Array.isArray(saved.account.positions)
-          && Array.isArray(saved.account.transactions);
+          && Array.isArray(saved.account.transactions) ? saved.account : null;
         let next: VirtualAccountState;
-        if (valid && saved.replayKey === replayKey) {
-          next = saved.account;
+        if (storedAccount && saved?.replayKey === replayKey) {
+          next = storedAccount;
           processedEpoch.current = Math.max(candle.epoch, next.lastEpoch || candle.epoch);
         } else {
-          const startingBalance = valid ? saved.account.balance : DEFAULT_BALANCE;
+          const startingBalance = storedAccount ? storedAccount.balance : DEFAULT_BALANCE;
           next = createVirtualAccount({
             initialBalance: startingBalance, currency: 'USD', leverage: 100,
             marginCallLevelPercent: 100, stopOutLevelPercent: 50, maxLots: 100,
           });
-          if (valid) {
-            next.positions = saved.account.positions.map((position) => position.status === 'OPEN'
+          if (storedAccount) {
+            next.positions = storedAccount.positions.map((position) => position.status === 'OPEN'
               ? { ...position, status: 'CLOSED' as const, closedAt: candle.epoch, closePrice: position.entryPrice, closeReason: 'MANUAL' as const, grossProfit: 0, netProfit: 0 }
               : position);
-            next.transactions = saved.account.transactions;
-            next.nextPositionNumber = saved.account.nextPositionNumber;
+            next.transactions = storedAccount.transactions;
+            next.nextPositionNumber = storedAccount.nextPositionNumber;
           }
           next.lastEpoch = candle.epoch;
           processedEpoch.current = candle.epoch;
@@ -72,7 +73,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
         if (cancelled) return;
         setAccount(next);
         setAccountReady(true);
-        setMessage(valid ? (saved.replayKey === replayKey
+        setMessage(storedAccount ? (saved?.replayKey === replayKey
           ? 'Your saved practice account has been restored.'
           : 'Your existing practice balance and trade history have been carried into this replay.')
           : 'Your $10,000 practice account is ready and will be saved to your member account.');
@@ -88,6 +89,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replayKey, symbol, candles[0]?.epoch, candles.length > 0]);
 
+  accountRef.current = account;
   const persistenceSignature = account ? JSON.stringify({
     balance: account.balance,
     positions: account.positions,
@@ -100,7 +102,9 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
       void (async () => {
         try {
           const prefs = await appwriteAccount.getPrefs();
-          await appwriteAccount.updatePrefs({ ...prefs, backtestVirtualAccount: { version: 1, replayKey, account } });
+          const latest = accountRef.current;
+          if (!latest) return;
+          await appwriteAccount.updatePrefs({ ...prefs, backtestVirtualAccount: { version: 1, replayKey, account: latest } });
           setAccountSaveError('');
         } catch (error) {
           setAccountSaveError(error instanceof Error ? error.message : 'Practice account save failed.');
@@ -108,7 +112,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
       })();
     }, 900);
     return () => window.clearTimeout(timeout);
-  }, [accountReady, account, persistenceSignature, replayKey]);
+  }, [accountReady, persistenceSignature, replayKey]);
 
   useEffect(() => {
     if (!accountReady || !account || !candle || !candles.length) return;
