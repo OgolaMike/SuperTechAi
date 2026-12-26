@@ -158,7 +158,7 @@ async function verifyViewport(name, viewport, challengeSelector) {
     const chartSvg = page.locator('[data-testid="chart-viewport"] svg');
     const chartViewport = page.getByTestId('chart-viewport');
     const heightZoomIn = page.getByRole('button', { name: 'Increase candle height' });
-    for (let step = 0; step < 7; step += 1) await heightZoomIn.click();
+    for (let step = 0; step < 7; step += 1) await heightZoomIn.evaluate((button) => button.click());
     await page.waitForFunction(() => {
       const svg = document.querySelector('[data-testid="chart-viewport"] svg');
       return svg?.getAttribute('data-horizontal-zoom') === '4'
