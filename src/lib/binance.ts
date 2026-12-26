@@ -2,7 +2,7 @@ import type { Candle } from './deriv';
 import type { Timeframe } from './sma';
 
 const STREAM_BASE = 'wss://stream.binance.com:443/stream?streams=';
-const REST_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com', 'https://api2.binance.com', 'https://api3.binance.com'];
+const REST_HOSTS = ['https://data-api.binance.vision', 'https://api-gcp.binance.com', 'https://api.binance.com', 'https://api1.binance.com', 'https://api2.binance.com', 'https://api3.binance.com', 'https://api4.binance.com'];
 const EXCLUDED_BASES = new Set(['USDC','USDT','BUSD','TUSD','FDUSD','DAI','USDP','EUR','GBP','AEUR','PAXG']);
 const LEVERAGED_SUFFIX = /(UP|DOWN|BULL|BEAR)$/;
 const INTERVALS: Record<number, string> = {
