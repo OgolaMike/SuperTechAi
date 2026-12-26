@@ -468,11 +468,18 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const verticalPadding = rawRange * 0.09;
   const fittedMin = rawMin - verticalPadding;
   const fittedMax = rawMax + verticalPadding;
-  const fittedCenter = (fittedMin + fittedMax) / 2;
   const fittedRange = fittedMax - fittedMin;
-  const range = fittedRange / verticalScale;
-  const min = fittedCenter - range / 2;
-  const max = fittedCenter + range / 2;
+  // Vertical zoom follows the live price instead of shrinking around the full
+  // history midpoint. At maximum zoom, guarantee the latest 30 candles remain
+  // inside the plot so the chart can never zoom itself completely out of view.
+  const recentCandles = chartData.slice(-Math.min(30, chartData.length));
+  const recentMin = Math.min(...recentCandles.map((candle) => candle.low));
+  const recentMax = Math.max(...recentCandles.map((candle) => candle.high));
+  const zoomAnchorPrice = Number.isFinite(chartLivePrice) ? chartLivePrice : chartData[chartData.length - 1]?.close ?? (fittedMin + fittedMax) / 2;
+  const recentHalfRange = Math.max(zoomAnchorPrice - recentMin, recentMax - zoomAnchorPrice, rawRange * 0.002);
+  const range = Math.max(fittedRange / verticalScale, recentHalfRange * 2.25);
+  const min = zoomAnchorPrice - range / 2;
+  const max = zoomAnchorPrice + range / 2;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const candleSlots = Math.max(data.length - 1, 1) + RIGHT_CANDLE_SPACE;
   const x = (index: number) => PAD.left + (index / candleSlots) * plotW;
@@ -629,7 +636,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold tracking-wide text-slate-300" aria-label="Bollinger Band legend"><span className="text-red-500">UPPER · RED</span><span className="text-blue-500">LOWER · BLUE</span><span>2.5 — SOLID</span><span>3.0 – DASHED</span><span>3.5 · DOTTED</span></span>
           <button type="button" onClick={() => setParabolicSarVisible((visible) => !visible)} aria-pressed={parabolicSarVisible} className="inline-flex h-8 items-center gap-2 rounded-lg border border-sky-300/35 bg-sky-300/10 px-2.5 text-[10px] font-bold text-sky-100"><span className="h-2 w-2 rounded-full bg-sky-400" />PSAR {parabolicSarVisible ? "ON" : "OFF"}</button>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex w-full min-w-0 flex-col gap-2 xl:w-auto xl:flex-row xl:items-center xl:justify-end">
           <button type="button" onClick={() => void exportChart(true)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-300/20 disabled:opacity-50" aria-label="Share chart image"><Share2 className="h-3.5 w-3.5" />{exporting ? 'Preparing…' : 'Share image'}</button>
           <button type="button" onClick={() => void exportChart(false)} disabled={exporting} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50" aria-label="Download chart image"><Download className="h-3.5 w-3.5" />Download</button>
           <div className="flex w-full max-w-[340px] flex-col gap-1.5 sm:w-auto">
@@ -646,13 +653,21 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
               </div>
             </div>
           </div>
-          <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} {isLineStyle ? 'price points' : chartStyle === 'point-figure' ? 'price columns' : 'bars'}</span>
-          <button type="button" onClick={() => setVerticalScale((current) => Math.max(0.5, Number((current / 1.25).toFixed(2))))} disabled={verticalScale <= 0.5} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-cyan-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Reduce candle height" title="Reduce candle height"><ZoomOut className="h-4 w-4" /></button>
-          <span className="min-w-12 text-center text-[10px] tabular-nums text-cyan-200" title="Vertical candle scale">{verticalScale.toFixed(2)}× H</span>
-          <button type="button" onClick={() => setVerticalScale((current) => Math.min(4, Number((current * 1.25).toFixed(2))))} disabled={verticalScale >= 4} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-cyan-200 hover:border-cyan-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Increase candle height" title="Increase candle height"><ZoomIn className="h-4 w-4" /></button>
-          <button type="button" onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))} disabled={zoom === MIN_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom out chart" title="Zoom out chart"><ZoomOut className="h-4 w-4" /></button>
-          <span className="min-w-10 text-center text-[10px] tabular-nums text-slate-300">{zoom.toFixed(1)}×</span>
-          <button type="button" onClick={() => setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP))} disabled={zoom === MAX_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom in chart" title="Zoom in chart"><ZoomIn className="h-4 w-4" /></button>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-1.5" data-testid="chart-zoom-controls">
+            <span className="mr-1 text-[10px] tabular-nums text-slate-400">{data.length} {isLineStyle ? 'price points' : chartStyle === 'point-figure' ? 'price columns' : 'bars'}</span>
+            <div className="flex items-center gap-1.5 rounded-md bg-cyan-300/[0.06] px-1.5 py-1" role="group" aria-label="Vertical chart zoom">
+              <span className="text-[9px] font-bold uppercase tracking-wide text-cyan-100/70">Height</span>
+              <button type="button" onClick={() => setVerticalScale((current) => Math.max(0.5, Number((current / 1.25).toFixed(2))))} disabled={verticalScale <= 0.5} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-cyan-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Reduce candle height" title="Reduce candle height"><ZoomOut className="h-4 w-4" /></button>
+              <span className="min-w-10 text-center text-[10px] tabular-nums text-cyan-100" title="Vertical candle scale">{verticalScale.toFixed(2)}×</span>
+              <button type="button" onClick={() => setVerticalScale((current) => Math.min(4, Number((current * 1.25).toFixed(2))))} disabled={verticalScale >= 4} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-cyan-200 hover:border-cyan-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Increase candle height" title="Increase candle height"><ZoomIn className="h-4 w-4" /></button>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-md bg-amber-300/[0.06] px-1.5 py-1" role="group" aria-label="Horizontal chart zoom">
+              <span className="text-[9px] font-bold uppercase tracking-wide text-amber-100/70">Width</span>
+              <button type="button" onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))} disabled={zoom === MIN_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom out chart" title="Zoom out chart"><ZoomOut className="h-4 w-4" /></button>
+              <span className="min-w-10 text-center text-[10px] tabular-nums text-slate-100">{zoom.toFixed(1)}×</span>
+              <button type="button" onClick={() => setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP))} disabled={zoom === MAX_ZOOM} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/[0.04] text-slate-200 hover:border-amber-200/60 hover:bg-white/10 disabled:opacity-30" aria-label="Zoom in chart" title="Zoom in chart"><ZoomIn className="h-4 w-4" /></button>
+            </div>
+          </div>
         </div>
       </div>
 
