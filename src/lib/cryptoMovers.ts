@@ -9,7 +9,7 @@ let historyPending:Promise<CryptoMover[]>|null=null;
 async function proxyJson<T>(url:string):Promise<T>{
  let directFailure='direct request failed';
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),7_000);
+ const timeout=setTimeout(()=>controller.abort(),15_000);
  try{
   // Binance public market-data endpoints need no API key. Prefer the member's
   // own network before using the Cloudflare proxy, whose egress can be region-limited.
