@@ -34,7 +34,9 @@ const WIDTH = 1440;
 const HEIGHT = 620;
 const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
 const SMA_PERIOD = STRATEGY_PERIOD;
-const VISIBLE_CANDLES = 1000;
+// Show 15% of the previous 1,000-candle chart window: 150 candles.
+// Keep the larger source history available for indicator warm-up and analysis.
+const VISIBLE_CANDLES = 150;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
@@ -345,12 +347,9 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const signalCandleIndex = signalEpoch == null || !granularity
     ? -1
     : history.findIndex((candle) => candle.epoch === Math.floor(signalEpoch / granularity) * granularity);
-  // Keep at least the latest 1,000 candles visible, but extend farther left
-  // when necessary so the chart still includes the candle where this signal began.
-  const visibleStart = Math.min(
-    Math.max(0, history.length - VISIBLE_CANDLES),
-    signalCandleIndex >= 0 ? signalCandleIndex : history.length,
-  );
+  // Keep the chart visually focused on the latest 150 candles. Older source
+  // candles remain loaded for SMA/BB/PSAR calculations, but are not rendered.
+  const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
   // Convert the history-wide signal index into the visible chart's local index.
   const signalIndex = signalCandleIndex - visibleStart;
