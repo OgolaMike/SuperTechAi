@@ -5,7 +5,7 @@ import {
   type VirtualAccountState, type VirtualPosition,
 } from '@/lib/virtualTradingAccount';
 import type { Candle } from '@/lib/deriv';
-import { appwriteAccount } from '@/lib/appwrite';
+import { fetchBacktestAccount, saveBacktestAccount } from '@/lib/independentApi';
 
 export type BacktestTradeMarker = Pick<VirtualPosition, 'id' | 'side' | 'entryPrice' | 'openedAt' | 'closePrice' | 'closedAt' | 'status'>;
 type Props = { symbol: string; replayKey: string; digits: number; candle: Candle | null; candles: Candle[]; spread: number; onPositionsChange?: (positions: BacktestTradeMarker[]) => void };
@@ -43,14 +43,13 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
     const initialize = async () => {
       if (!candle) return;
       try {
-        const prefs = await appwriteAccount.getPrefs();
-        const saved = prefs.backtestVirtualAccount as { version?: number; replayKey?: string; account?: VirtualAccountState } | undefined;
-        const storedAccount = saved?.version === 1 && saved.account
+        const saved = await fetchBacktestAccount();
+        const storedAccount = saved.account
           && Number.isFinite(saved.account.balance)
           && Array.isArray(saved.account.positions)
           && Array.isArray(saved.account.transactions) ? saved.account : null;
         let next: VirtualAccountState;
-        if (storedAccount && saved?.replayKey === replayKey) {
+        if (storedAccount && saved.replayKey === replayKey) {
           next = storedAccount;
           processedEpoch.current = Math.max(candle.epoch, next.lastEpoch || candle.epoch);
         } else {
@@ -73,14 +72,14 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
         if (cancelled) return;
         setAccount(next);
         setAccountReady(true);
-        setMessage(storedAccount ? (saved?.replayKey === replayKey
+        setMessage(storedAccount ? (saved.replayKey === replayKey
           ? 'Your saved practice account has been restored.'
           : 'Your existing practice balance and trade history have been carried into this replay.')
           : 'Your $10,000 practice account is ready and will be saved to your member account.');
       } catch (error) {
         if (cancelled) return;
         setAccountSaveError(error instanceof Error ? error.message : 'Could not load your saved practice account.');
-        setMessage('Your practice account could not be loaded from Appwrite. Trading is paused so your saved balance is not overwritten.');
+        setMessage('Your practice account could not be loaded from the secure account service. Trading is paused so your saved balance is not overwritten.');
       }
     };
     void initialize();
@@ -101,10 +100,9 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
     const timeout = window.setTimeout(() => {
       void (async () => {
         try {
-          const prefs = await appwriteAccount.getPrefs();
           const latest = accountRef.current;
           if (!latest) return;
-          await appwriteAccount.updatePrefs({ ...prefs, backtestVirtualAccount: { version: 1, replayKey, account: latest } });
+          await saveBacktestAccount(replayKey, latest);
           setAccountSaveError('');
         } catch (error) {
           setAccountSaveError(error instanceof Error ? error.message : 'Practice account save failed.');
