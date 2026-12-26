@@ -1,7 +1,7 @@
 import type { Candle } from './deriv';
 import type { Timeframe } from './sma';
 
-const STREAM_BASE = 'wss://stream.binance.com:443/stream?streams=';
+const STREAM_BASE = 'wss://data-stream.binance.vision:443/stream?streams=';
 const REST_HOSTS = ['https://data-api.binance.vision', 'https://api-gcp.binance.com', 'https://api.binance.com', 'https://api1.binance.com', 'https://api2.binance.com', 'https://api3.binance.com', 'https://api4.binance.com'];
 const EXCLUDED_BASES = new Set(['USDC','USDT','BUSD','TUSD','FDUSD','DAI','USDP','EUR','GBP','AEUR','PAXG']);
 const LEVERAGED_SUFFIX = /(UP|DOWN|BULL|BEAR)$/;
@@ -25,13 +25,35 @@ function digitsFromTickSize(value?: string): number {
 }
 
 async function fetchMarketProxyJson<T>(url: string): Promise<T> {
+  let directFailure = 'direct request failed';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7_000);
+  try {
+    // Public Binance market data is intentionally unauthenticated. Request it
+    // from the member's browser first so a Cloudflare egress-region restriction
+    // cannot take down an otherwise reachable local Binance connection.
+    const direct = await fetch(url, {
+      headers: { accept: 'application/json' },
+      cache: 'no-store',
+      mode: 'cors',
+      signal: controller.signal,
+    });
+    if (!direct.ok) throw new Error(`HTTP ${direct.status}`);
+    return await direct.json() as T;
+  } catch (error) {
+    directFailure = error instanceof Error ? error.message : 'direct request failed';
+  } finally {
+    clearTimeout(timeout);
+  }
+
   const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(url)}`, {
     headers: { accept: 'application/json' },
     cache: 'no-store',
   });
   if (!response.ok) {
-    const diagnostic = await response.json().catch(() => null) as { error?: string; upstreamStatus?: number } | null;
-    throw new Error(`Market proxy HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}${diagnostic?.upstreamStatus ? ` · upstream ${diagnostic.upstreamStatus}` : ''}`);
+    const diagnostic = await response.json().catch(() => null) as { error?: string; upstreamStatus?: number; upstreamHost?: string } | null;
+    const proxyFailure = `proxy HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}${diagnostic?.upstreamStatus ? ` · upstream ${diagnostic.upstreamStatus}` : ''}${diagnostic?.upstreamHost ? ` · ${diagnostic.upstreamHost}` : ''}`;
+    throw new Error(`Binance direct request failed (${directFailure}); ${proxyFailure}`);
   }
   return await response.json() as T;
 }
@@ -128,15 +150,7 @@ export async function fetchBinanceCandles(symbol: string, timeframe: Timeframe, 
       const limit = Math.min(1000, targetCount - byEpoch.size);
       const upstreamUrl = `${host}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}&endTime=${endTime}`;
       try {
-        const response = await fetch(`/api/market-proxy?url=${encodeURIComponent(upstreamUrl)}`, {
-          headers: { accept: 'application/json' },
-          cache: 'no-store',
-        });
-        if (!response.ok) {
-          const diagnostic = await response.json().catch(() => null) as { error?: string } | null;
-          throw new Error(`HTTP ${response.status}${diagnostic?.error ? ` (${diagnostic.error})` : ''}`);
-        }
-        const rows: unknown = await response.json();
+        const rows: unknown = await fetchMarketProxyJson<unknown>(upstreamUrl);
         if (!Array.isArray(rows)) throw new Error('invalid candle response');
         const candles = rows.flatMap((row: unknown): Candle[] => {
           if (!Array.isArray(row) || row.length < 6) return [];
