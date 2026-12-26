@@ -51,7 +51,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
         let next: VirtualAccountState;
         if (storedAccount && saved.replayKey === replayKey) {
           next = storedAccount;
-          processedEpoch.current = Math.max(candle.epoch, next.lastEpoch || candle.epoch);
+          processedEpoch.current = candle.epoch;
         } else {
           const startingBalance = storedAccount ? storedAccount.balance : DEFAULT_BALANCE;
           next = createVirtualAccount({
@@ -108,7 +108,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
           setAccountSaveError(error instanceof Error ? error.message : 'Practice account save failed.');
         }
       })();
-    }, 900);
+    }, 300);
     return () => window.clearTimeout(timeout);
   }, [accountReady, persistenceSignature, replayKey]);
 
@@ -126,8 +126,9 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
       setMessage('Replay restarted. Your saved balance and completed trade history have been retained; any open positions were archived at entry price.');
       return;
     }
-    const unseen = candles.filter((item) => item.epoch > (processedEpoch.current ?? account.lastEpoch));
-    if (!unseen.length) return;
+    const checkpoint = Math.max(processedEpoch.current ?? 0, account.lastEpoch || 0);
+    const unseen = candles.filter((item) => item.epoch > checkpoint);
+    if (!unseen.length) { processedEpoch.current = epoch; return; }
     try {
       let next = account;
       for (const item of unseen) {
