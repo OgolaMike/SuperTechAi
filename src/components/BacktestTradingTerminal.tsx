@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   closeMarketPosition, createVirtualAccount, evaluateCandleStops, getAccountSnapshot,
   modifyPositionStops, openMarketPosition, type SymbolSpecification,
