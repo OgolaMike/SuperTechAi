@@ -55,7 +55,8 @@ async function verifyRotationContract() {
   assert.doesNotMatch(backtestSource, /type="date"/, 'Backtest must not require manual date selection');
   assert.match(backtestSource, /setCursor\(STRATEGY_PERIOD - 1\)/, 'Replay reset must return to the complete strategy warm-up boundary');
   assert.match(backtestTerminalSource, /epoch < processedEpoch\.current/, 'Moving replay backwards must be detected by the practice terminal');
-  assert.match(backtestTerminalSource, /A fresh \$10,000 practice account was started to prevent future information leaking/, 'Moving replay backwards must reset the virtual account to prevent future-data leakage');
+  assert.match(backtestTerminalSource, /initialBalance: account\.balance/, 'Moving replay backwards must preserve the member virtual account balance');
+  assert.match(backtestTerminalSource, /status: 'CLOSED' as const, closedAt: epoch, closePrice: position\.entryPrice/, 'Moving replay backwards must archive open positions without erasing the saved trade history');
   assert.doesNotMatch(backtestSource, /accountActive/, 'Replay controls must not depend on a stale account-active lock');
 
   assert.doesNotMatch(chartExportSource, /parabolicSarVisible.*bollinger-direction-zones/, 'PSAR visibility must not control Bollinger background shading');
