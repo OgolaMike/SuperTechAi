@@ -6,6 +6,7 @@ on:
     paths:
       - "workers/independent-api/**"
       - "scripts/check-independent-worker.mjs"
+      - "scripts/provision-appwrite-backtest-accounts.mjs"
       - ".github/workflows/deploy-independent-api.yml"
   workflow_dispatch:
 
@@ -78,11 +79,6 @@ jobs:
           else
             echo "::warning::Worker secret metadata could not be listed with the current Cloudflare token."
           fi
-
-      - name: Provision private Backtest account table
-        env:
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-        run: npm run provision:backtest-accounts
 
       - name: Deploy independent API Worker
         env:
