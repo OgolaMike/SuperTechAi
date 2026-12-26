@@ -62,6 +62,9 @@ async function verifyRotationContract() {
   assert.doesNotMatch(chartExportSource, /parabolicSarVisible.*bollinger-direction-zones/, 'PSAR visibility must not control Bollinger background shading');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
   assert.match(chartExportSource, /const \[zoom, setZoom\] = useState\(MAX_ZOOM\)/, 'Signal chart must open at the full 4x width zoom by default');
+  assert.match(chartExportSource, /data-horizontal-zoom=\{zoom\} data-vertical-zoom=\{verticalScale\}/, 'Live chart must expose both zoom levels for runtime verification');
+  assert.match(chartExportSource, /height: `\$\{HEIGHT\}px`, minHeight: `\$\{HEIGHT\}px`, flex: '0 0 auto'/, 'Chart SVG must retain a fixed visible drawing height at maximum horizontal zoom');
+  assert.match(chartExportSource, /min-h-\[620px\].*overflow-x-auto overflow-y-hidden/, 'Chart viewport must reserve its drawing height and scroll horizontally without collapsing');
   assert.match(chartExportSource, /const RIGHT_CANDLE_SPACE = 24/, 'Extra candle must have a wider reserved projection lane');
   assert.match(chartExportSource, /higherCandleX = x\(data\.length - 1\) \+ candleSpacing \* 12/, 'Extra candle must have 4.5 slots of space from the latest regular candle');
   assert.match(chartExportSource, /data-left-spacing-slots="12" data-right-spacing-slots="12"/, 'Extra candle must retain clear space on both sides');
