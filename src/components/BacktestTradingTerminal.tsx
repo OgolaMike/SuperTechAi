@@ -17,6 +17,7 @@ const DEFAULT_BALANCE = 10000;
 export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, candles, spread, onPositionsChange }: Props) {
   const [account, setAccount] = useState<VirtualAccountState | null>(null);
   const [accountReady, setAccountReady] = useState(false);
+  const [savedSignature, setSavedSignature] = useState('');
   const [accountSaveError, setAccountSaveError] = useState('');
   const [lots, setLots] = useState('0.10');
   const [sl, setSl] = useState('');
@@ -41,6 +42,8 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
   useEffect(() => {
     let cancelled = false;
     const initialize = async () => {
+      setAccountReady(false);
+      setSavedSignature('');
       if (!candle) return;
       try {
         const saved = await fetchBacktestAccount();
@@ -71,6 +74,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
         next.lastQuotes = { ...next.lastQuotes, [symbol]: { symbol, epoch: candle.epoch, bid: candle.close, ask: candle.close + spread } };
         if (cancelled) return;
         setAccount(next);
+        setAccountSaveError('');
         setAccountReady(true);
         setMessage(storedAccount ? (saved.replayKey === replayKey
           ? 'Your saved practice account has been restored.'
@@ -103,6 +107,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
           const latest = accountRef.current;
           if (!latest) return;
           await saveBacktestAccount(replayKey, latest);
+          setSavedSignature(persistenceSignature);
           setAccountSaveError('');
         } catch (error) {
           setAccountSaveError(error instanceof Error ? error.message : 'Practice account save failed.');
@@ -220,8 +225,8 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
         <label className="text-xs text-ink-2">Take profit<input className={field} type="number" step="any" value={tp} onChange={e => setTp(e.target.value)} placeholder="Optional"/></label>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => trade('BUY')} disabled={!candle || !accountReady || replayBehind || Boolean(accountSaveError)} className="min-h-12 rounded-lg bg-up px-4 text-sm font-black text-slate-950 disabled:opacity-40">BUY · {quote?.ask.toFixed(digits) ?? '—'}</button>
-        <button type="button" onClick={() => trade('SELL')} disabled={!candle || !accountReady || replayBehind || Boolean(accountSaveError)} className="min-h-12 rounded-lg bg-down px-4 text-sm font-black text-white disabled:opacity-40">SELL · {quote?.bid.toFixed(digits) ?? '—'}</button>
+        <button type="button" onClick={() => trade('BUY')} disabled={!candle || !accountReady || savedSignature !== persistenceSignature || replayBehind || Boolean(accountSaveError)} className="min-h-12 rounded-lg bg-up px-4 text-sm font-black text-slate-950 disabled:opacity-40">BUY · {quote?.ask.toFixed(digits) ?? '—'}</button>
+        <button type="button" onClick={() => trade('SELL')} disabled={!candle || !accountReady || savedSignature !== persistenceSignature || replayBehind || Boolean(accountSaveError)} className="min-h-12 rounded-lg bg-down px-4 text-sm font-black text-white disabled:opacity-40">SELL · {quote?.bid.toFixed(digits) ?? '—'}</button>
       </div>
     </div>
     <div className="mt-4"><h4 className="mb-2 text-sm font-bold text-ink">Open positions ({open.length})</h4>
@@ -231,6 +236,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
       <button type="button" onClick={() => setHistoryVisible(v => !v)} aria-expanded={historyVisible} className="flex min-h-10 w-full items-center justify-between rounded-lg border border-line/15 px-3 text-sm font-bold text-ink"><span>Trade history ({closed.length})</span><span>{historyVisible ? 'Hide history −' : 'Show history +'}</span></button>
       {historyVisible && <div className="mt-2 overflow-x-auto rounded-lg border border-line/10"><table className="w-full text-left text-xs"><thead className="text-ink-3"><tr>{['Ticket','Side','Lots','Entry','Exit','Net P/L','Status'].map(v => <th key={v} className="p-2">{v}</th>)}</tr></thead><tbody>{closed.length ? closed.map(p => <tr key={p.id} className="border-t border-line/10"><td className="p-2">{p.id}</td><td className="p-2">{p.side}</td><td className="p-2">{p.lots}</td><td className="p-2">{p.entryPrice.toFixed(digits)}</td><td className="p-2">{p.closePrice?.toFixed(digits) ?? '—'}</td><td className="p-2">{usd(p.netProfit)}</td><td className="p-2">{p.status}</td></tr>) : <tr><td colSpan={7} className="p-3 text-center text-ink-3">Closed trades appear here.</td></tr>}</tbody></table></div>}
     </div>
+    {accountReady && account && savedSignature !== persistenceSignature && !accountSaveError && <p role="status" className="mt-3 rounded-lg border border-accent/20 bg-accent/5 p-3 text-xs text-ink-2">Saving your practice account… trading buttons will unlock when the save is confirmed.</p>}
     {accountSaveError && <p role="alert" className="mt-3 rounded-lg border border-down/25 bg-down/5 p-3 text-xs text-down">Account save/load issue: {accountSaveError}. Trading is paused until your account can be safely saved.</p>}
     {message && <p role="status" className="mt-3 rounded-lg border border-line/10 bg-canvas/45 p-3 text-xs text-ink-2">{message}</p>}
     <p className="mt-3 text-[10px] leading-5 text-ink-3">All fills, P/L, margin, stop-loss and take-profit checks are simulated from the replay candles. The model uses a synthetic practice contract (100 USD per 1.00 price-unit move per lot), 1% margin and a configurable spread; these are training assumptions, not Deriv contract specifications.</p>
