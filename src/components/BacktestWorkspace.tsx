@@ -74,6 +74,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [speed, setSpeed] = useState(1);
   const spread = 0;
   const [tradeMarkers, setTradeMarkers] = useState<BacktestTradeMarker[]>([]);
+  const [showTradeHistoryOnChart, setShowTradeHistoryOnChart] = useState(true);
   const clientRef = useRef<DerivClient | null>(null);
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
@@ -201,6 +202,11 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
           <span className="rounded-full border border-line/15 px-3 py-1 text-xs text-ink-2">{cursor + 1} / {loadedCandles.length} candles revealed</span>
         </div>
         <div className="mt-4 overflow-hidden rounded-xl border border-line/10 bg-canvas/70 p-2 sm:p-3">
+          <div className="mb-2 flex justify-end">
+            <button type="button" aria-pressed={showTradeHistoryOnChart} onClick={() => setShowTradeHistoryOnChart((visible) => !visible)} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs font-bold text-ink transition-colors hover:border-accent/40">
+              {showTradeHistoryOnChart ? "Hide trade history on chart" : "Show trade history on chart"}
+            </button>
+          </div>
           <SignalChartSnapshot
             candles={visibleCandles}
             levels={latestSignal?.levels}
@@ -213,7 +219,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
             symbol={symbol}
             anchorId={`backtest-${symbol}-${granularity}`}
             livePrice={currentCandle?.close}
-            tradeMarkers={tradeMarkers}
+            tradeMarkers={showTradeHistoryOnChart ? tradeMarkers : []}
           />
         </div>
         <div className="mt-3 space-y-2">
