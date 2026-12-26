@@ -62,6 +62,9 @@ async function verifyRotationContract() {
   assert.doesNotMatch(chartExportSource, /parabolicSarVisible.*bollinger-direction-zones/, 'PSAR visibility must not control Bollinger background shading');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');
   assert.match(chartExportSource, /const \[zoom, setZoom\] = useState\(MAX_ZOOM\)/, 'Signal chart must open at the full 4x width zoom by default');
+  assert.match(chartExportSource, /data-horizontal-zoom=\{zoom\} data-vertical-zoom=\{verticalScale\}/, 'Live chart must expose both zoom levels for runtime verification');
+  assert.match(chartExportSource, /height: `\$\{HEIGHT\}px`, minHeight: `\$\{HEIGHT\}px`, flex: '0 0 auto'/, 'Chart SVG must retain a fixed visible drawing height at maximum horizontal zoom');
+  assert.match(chartExportSource, /min-h-\[620px\].*overflow-x-auto overflow-y-hidden/, 'Chart viewport must reserve its drawing height and scroll horizontally without collapsing');
   assert.match(chartExportSource, /const RIGHT_CANDLE_SPACE = 24/, 'Extra candle must have a wider reserved projection lane');
   assert.match(chartExportSource, /higherCandleX = x\(data\.length - 1\) \+ candleSpacing \* 12/, 'Extra candle must have 4.5 slots of space from the latest regular candle');
   assert.match(chartExportSource, /data-left-spacing-slots="12" data-right-spacing-slots="12"/, 'Extra candle must retain clear space on both sides');
@@ -152,6 +155,33 @@ async function verifyViewport(name, viewport, challengeSelector) {
     const status = page.getByTestId('higher-timeframe-candle-status');
     await status.waitFor({ state: 'visible' });
     await chart.waitFor({ state: 'visible' });
+    const chartSvg = page.locator('[data-testid="chart-viewport"] svg');
+    const chartViewport = page.getByTestId('chart-viewport');
+    const heightZoomIn = page.getByRole('button', { name: 'Increase candle height' });
+    for (let step = 0; step < 7; step += 1) await heightZoomIn.evaluate((button) => button.click());
+    await page.waitForFunction(() => {
+      const svg = document.querySelector('[data-testid="chart-viewport"] svg');
+      return svg?.getAttribute('data-horizontal-zoom') === '4'
+        && svg?.getAttribute('data-vertical-zoom') === '4';
+    });
+    const maxZoomGeometry = await page.evaluate(() => {
+      const viewport = document.querySelector('[data-testid="chart-viewport"]');
+      const svg = viewport?.querySelector('svg');
+      const rect = svg?.getBoundingClientRect();
+      return {
+        viewportHeight: viewport?.getBoundingClientRect().height ?? 0,
+        svgHeight: rect?.height ?? 0,
+        svgWidth: rect?.width ?? 0,
+        scrollWidth: viewport?.scrollWidth ?? 0,
+        clientWidth: viewport?.clientWidth ?? 0,
+      };
+    });
+    assert.ok(maxZoomGeometry.viewportHeight >= 620, name + ': chart viewport must keep its full drawing height at combined 4x zoom');
+    assert.ok(maxZoomGeometry.svgHeight >= 600, name + ': SVG must remain visible at combined 4x zoom');
+    assert.ok(maxZoomGeometry.svgWidth > maxZoomGeometry.clientWidth, name + ': 4x width zoom must use the horizontal chart scroller');
+    assert.ok(maxZoomGeometry.scrollWidth >= maxZoomGeometry.svgWidth - 2, name + ': horizontal scrolling must contain the full 4x chart');
+    assert.equal(await chartSvg.getAttribute('data-horizontal-zoom'), '4');
+    assert.equal(await chartSvg.getAttribute('data-vertical-zoom'), '4');
     assert.equal(await status.getAttribute('data-context-timeframe'), 'W1', name + ': H4 default must show W1 context');
     assert.equal(await chart.getAttribute('data-context-timeframe'), 'W1', name + ': chart must draw W1 context candle');
 

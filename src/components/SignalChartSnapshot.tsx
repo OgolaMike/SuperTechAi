@@ -682,8 +682,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         </div>
       </div>
 
-      <div ref={chartViewportRef} data-testid="chart-viewport" className="w-full overflow-x-auto overscroll-x-contain touch-auto">
-        <svg ref={chartSvgRef} data-context-candle={resolvedHigherTimeframeCandle ? "ready" : "missing"} data-context-timeframe={resolvedHigherTimeframeLabel ?? ""} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: 'auto', display: 'block' }}>
+      <div ref={chartViewportRef} data-testid="chart-viewport" className="relative min-h-[620px] w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x">
+        <svg ref={chartSvgRef} data-context-candle={resolvedHigherTimeframeCandle ? "ready" : "missing"} data-context-timeframe={resolvedHigherTimeframeLabel ?? ""} data-horizontal-zoom={zoom} data-vertical-zoom={verticalScale} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: `${HEIGHT}px`, minHeight: `${HEIGHT}px`, flex: '0 0 auto', display: 'block' }}>
           <defs>
             <clipPath id={gradientId + '-bb35-clip'}><path d={bb35ClipPath} /></clipPath>
             <filter id={`${gradientId}-context-progress-glow`} x="-250%" y="-250%" width="600%" height="600%">
