@@ -60,6 +60,7 @@ jobs:
           node --check scripts/provision-appwrite-academy.mjs
           node --check scripts/provision-appwrite-broker-tables.mjs
           node --check scripts/provision-appwrite-automation-ledger.mjs
+          node --check scripts/provision-appwrite-backtest-accounts.mjs
           node --check scripts/provision-deriv-oauth-tables.mjs
           node --check scripts/check-independent-worker.mjs
           node --check scripts/verify-appwrite-pages-alias.mjs
@@ -75,6 +76,10 @@ jobs:
         run: |
           deno check workers/independent-api/src/automation-ledger.ts workers/independent-api/src/automation-ledger_test.ts
           deno test workers/independent-api/src/automation-ledger_test.ts
+      - name: Type-check and test private Backtest account storage contract
+        run: |
+          deno check workers/independent-api/src/backtest-account.ts workers/independent-api/src/backtest-account_test.ts
+          deno test workers/independent-api/src/backtest-account_test.ts
       - name: Build production frontend
         run: npm run build
       - name: Install Playwright Chromium for chart and orientation checks
