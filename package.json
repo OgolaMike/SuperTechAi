@@ -19,7 +19,8 @@
     "provision:academy": "node scripts/provision-appwrite-academy.mjs",
     "provision:connect": "node scripts/provision-appwrite-connect.mjs",
     "provision:signal-tables": "node scripts/provision-signal-tables.mjs",
-    "provision:automation-ledger": "node scripts/provision-appwrite-automation-ledger.mjs"
+    "provision:automation-ledger": "node scripts/provision-appwrite-automation-ledger.mjs",
+    "provision:backtest-accounts": "node scripts/provision-appwrite-backtest-accounts.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
