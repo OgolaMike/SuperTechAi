@@ -43,7 +43,8 @@ async function loadLiveMovers():Promise<CryptoMover[]>{
  return loadBinance();
 }
 async function loadSevenDayHistory():Promise<CryptoMover[]>{
- const hosts=['https://data-api.binance.vision','https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com'];
+ // Keep the full official endpoint fallback list in sync with the live feed.
+ const hosts=['https://data-api.binance.vision','https://api-gcp.binance.com','https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com','https://api4.binance.com'];
  let tickers:BinanceTicker[]|null=null;
  let host=hosts[0];
  let lastError:unknown=null;
