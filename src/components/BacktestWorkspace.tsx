@@ -72,7 +72,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [cursor, setCursor] = useState(STRATEGY_PERIOD - 1);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [spread, setSpread] = useState(0);
+  const spread = 0;
   const [tradeMarkers, setTradeMarkers] = useState<BacktestTradeMarker[]>([]);
   const clientRef = useRef<DerivClient | null>(null);
   const asset = assets.find((item) => item.symbol === symbol);
