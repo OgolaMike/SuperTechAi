@@ -5,6 +5,7 @@ import { handleBusinessWorkspaceRequest } from "./business-workspaces";
 import { handleNewsIntelligence } from "./news-intelligence";
 import { handleConnectRequest } from "./connect";
 import { handleAutomationLedgerRequest } from "./automation-ledger";
+import { handleBacktestAccountRequest } from "./backtest-account";
 import { getMemberUsername, setMemberUsername } from "./member-username";
 
 export interface Env {
@@ -54,6 +55,7 @@ export interface Env {
   VAPID_SUBJECT?: string;
   AUTOMATION_OPPORTUNITIES_TABLE_ID?: string;
   AUTOMATION_ORDER_EVENTS_TABLE_ID?: string;
+  BACKTEST_ACCOUNTS_TABLE_ID?: string;
   LIVEKIT_URL?: string;
   LIVEKIT_API_KEY?: string;
   LIVEKIT_API_SECRET?: string;
@@ -750,6 +752,17 @@ export default {
         if (response) return response;
       } catch {
         return json({ error: "automation_ledger_unavailable" }, 503, cors);
+      }
+    }
+    if (url.pathname === "/api/backtest/account") {
+      try {
+        const account = await authenticate(request, env);
+        if (!account) return json({ error: "unauthorized" }, 401, cors);
+        if (!(await isApprovedMember(account, env))) return json({ error: "membership_approval_required" }, 403, cors);
+        const response = await handleBacktestAccountRequest(request, env, account.$id);
+        if (response) return withCors(response, cors);
+      } catch {
+        return json({ error: "backtest_account_unavailable" }, 503, cors);
       }
     }
     const companyPaymentAddressResponse = await handleCompanyPaymentAddress(request, env, cors);
