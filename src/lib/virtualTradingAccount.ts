@@ -91,7 +91,7 @@ export interface VirtualAccountState {
   transactions: Array<{
     id: string;
     epoch: number;
-    type: 'DEPOSIT' | 'WITHDRAWAL' | 'COMMISSION' | 'SWAP' | 'REALIZED_PNL';
+    type: 'DEPOSIT' | 'WITHDRAWAL' | 'BALANCE_ADJUSTMENT' | 'COMMISSION' | 'SWAP' | 'REALIZED_PNL';
     amount: number;
     reference?: string;
   }>;
