@@ -34,9 +34,9 @@ const WIDTH = 1440;
 const HEIGHT = 620;
 const PAD = { top: 30, right: 116, bottom: 48, left: 24 };
 const SMA_PERIOD = STRATEGY_PERIOD;
-// Show 15% of the previous 1,000-candle chart window: 150 candles.
-// Keep the larger source history available for indicator warm-up and analysis.
-const VISIBLE_CANDLES = 150;
+// Keep the full 1,000-candle window on the live chart.
+// Image exports crop to the latest 150 candles inside exportChart only.
+const VISIBLE_CANDLES = 1000;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.5;
@@ -192,6 +192,17 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
       clone.setAttribute('width', String(WIDTH));
       clone.setAttribute('height', String(HEIGHT));
+      // Keep the on-screen chart untouched. The compact 150-candle view is
+      // applied only to this detached SVG clone used for the downloaded/shared image.
+      const sourceViewBox = svg.viewBox.baseVal;
+      const exportCandleCount = Math.min(150, candles.length);
+      if (sourceViewBox.width > 0 && candles.length > exportCandleCount) {
+        const plotWidth = sourceViewBox.width - PAD.left - PAD.right;
+        const candleSlots = Math.max(candles.length - 1, 1) + RIGHT_CANDLE_SPACE;
+        const firstExportIndex = candles.length - exportCandleCount;
+        const cropX = Math.max(0, PAD.left + (firstExportIndex / candleSlots) * plotWidth - PAD.left);
+        clone.setAttribute('viewBox', `${cropX} 0 ${sourceViewBox.width - cropX} ${HEIGHT}`);
+      }
       const serializer = new XMLSerializer();
       const source = serializer.serializeToString(clone);
       const imageUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
@@ -347,8 +358,8 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   const signalCandleIndex = signalEpoch == null || !granularity
     ? -1
     : history.findIndex((candle) => candle.epoch === Math.floor(signalEpoch / granularity) * granularity);
-  // Keep the chart visually focused on the latest 150 candles. Older source
-  // candles remain loaded for SMA/BB/PSAR calculations, but are not rendered.
+  // Render the full live chart history. Image-only candle reduction happens
+  // on a detached SVG clone in exportChart, never in the live chart data path.
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
   const data = history.slice(visibleStart);
   // Convert the history-wide signal index into the visible chart's local index.
