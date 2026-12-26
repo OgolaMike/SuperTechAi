@@ -43,6 +43,31 @@ function waitForConnection(client: DerivClient): Promise<void> {
   });
 }
 
+function buildReplayContextCandle(candles: Candle[], sourceGranularity: number, targetGranularity: number, replayEpoch: number): Candle | undefined {
+  if (!candles.length || targetGranularity <= sourceGranularity || !replayEpoch) return undefined;
+  const weekOffset = targetGranularity === 604800 ? 3 * 86400 : 0;
+  const bucketEpoch = Math.floor((replayEpoch + weekOffset) / targetGranularity) * targetGranularity - weekOffset;
+  const bucket = candles.filter((candle) => Math.floor((candle.epoch + weekOffset) / targetGranularity) * targetGranularity - weekOffset === bucketEpoch);
+  if (!bucket.length) return undefined;
+  const ordered = [...bucket].sort((a, b) => a.epoch - b.epoch);
+  const latest = ordered[ordered.length - 1];
+  return {
+    epoch: bucketEpoch,
+    open: ordered[0].open,
+    high: Math.max(...ordered.map((candle) => candle.high)),
+    low: Math.min(...ordered.map((candle) => candle.low)),
+    close: latest.close,
+    symbol: latest.symbol,
+  };
+}
+
+function replayContextTimeframe(granularity: number): { granularity: number; label: string } | undefined {
+  if (granularity < 14400) return { granularity: 14400, label: 'H4' };
+  if (granularity <= 86400) return { granularity: 604800, label: 'W1' };
+  if (granularity < 432000) return { granularity: 604800, label: 'W1' };
+  return undefined;
+}
+
 function formatPrice(value: number, digits: number) {
   return value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
@@ -91,6 +116,10 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
     [signalCandidates, visibleCandles, replayEpoch],
   );
   const currentCandle = visibleCandles[visibleCandles.length - 1] ?? null;
+  const replayContext = replayContextTimeframe(granularity);
+  const higherTimeframeCandle = replayContext
+    ? buildReplayContextCandle(visibleCandles, granularity, replayContext.granularity, currentCandle?.epoch ?? 0)
+    : undefined;
 
   useEffect(() => {
     setSymbol((current) => assets.some((item) => item.symbol === current) ? current : (assets[0]?.symbol ?? current));
@@ -219,6 +248,8 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
             symbol={symbol}
             anchorId={`backtest-${symbol}-${granularity}`}
             livePrice={currentCandle?.close}
+            higherTimeframeCandle={higherTimeframeCandle}
+            higherTimeframeLabel={replayContext?.label}
             tradeMarkers={showTradeHistoryOnChart ? tradeMarkers : []}
           />
         </div>
