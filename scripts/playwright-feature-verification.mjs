@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const baseUrl = 'http://127.0.0.1:4173';
 
 async function verifyRotationContract() {
-  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource, liveFeedSource, strategySource, binanceSource, binanceProxySource, cryptoMoversSource, appSource, backtestSource] = await Promise.all([
+  const [webManifestText, androidManifest, terminalSource, styles, chartExportSource, dashboardSource, signalCardSource, sarHelperSource, liveFeedSource, strategySource, binanceSource, binanceProxySource, cryptoMoversSource, appSource, backtestSource, backtestTerminalSource] = await Promise.all([
     readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'),
     readFile(new URL('../android-native/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/IndependentTradingTerminal.tsx', import.meta.url), 'utf8'),
@@ -23,6 +23,7 @@ async function verifyRotationContract() {
     readFile(new URL('../src/components/CryptoMovers.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/BacktestWorkspace.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/BacktestTradingTerminal.tsx', import.meta.url), 'utf8'),
   ]);
   const webManifest = JSON.parse(webManifestText);
   assert.equal(webManifest.orientation, 'any', 'PWA must allow portrait and landscape rotation');
@@ -53,7 +54,9 @@ async function verifyRotationContract() {
   assert.match(backtestSource, /const start = end - AUTOMATIC_HISTORY_DAYS \* 86400/, 'Backtest must request its historical range automatically');
   assert.doesNotMatch(backtestSource, /type="date"/, 'Backtest must not require manual date selection');
   assert.match(backtestSource, /setCursor\(STRATEGY_PERIOD - 1\)/, 'Replay reset must return to the complete strategy warm-up boundary');
-  assert.match(backtestSource, /disabled=\{playing \|\| accountActive\}/, 'Replay scrubbing must be disabled while trades are active');
+  assert.match(backtestTerminalSource, /epoch < processedEpoch\.current/, 'Moving replay backwards must be detected by the practice terminal');
+  assert.match(backtestTerminalSource, /A fresh \$10,000 practice account was started to prevent future information leaking/, 'Moving replay backwards must reset the virtual account to prevent future-data leakage');
+  assert.doesNotMatch(backtestSource, /accountActive/, 'Replay controls must not depend on a stale account-active lock');
 
   assert.doesNotMatch(chartExportSource, /parabolicSarVisible.*bollinger-direction-zones/, 'PSAR visibility must not control Bollinger background shading');
   assert.match(chartExportSource, /direction === 'BUY' \? '#1677ff' : direction === 'SELL' \? '#ff304f'/, 'BUY must shade the full BB envelope blue and SELL red');

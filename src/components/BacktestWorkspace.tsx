@@ -4,7 +4,7 @@ import { DerivClient, type Candle, type HistoricalLoadProgress } from '@/lib/der
 import { STRATEGY_PERIOD, type Asset, type Timeframe } from '@/lib/sma';
 import { computeBacktestSignalCandidates, evaluateBacktestSignalsAtCursor } from '@/lib/backtestAnalysis';
 import type { Signal } from '@/lib/signals';
-import { VirtualTradingPanel } from '@/components/VirtualTradingPanel';
+import { BacktestTradingTerminal, type BacktestTradeMarker } from '@/components/BacktestTradingTerminal';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
 
 const HISTORICAL_TIMEFRAMES: Timeframe[] = [
@@ -72,8 +72,8 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
   const [cursor, setCursor] = useState(STRATEGY_PERIOD - 1);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [spread, setSpread] = useState(0);
-  const [accountActive, setAccountActive] = useState(false);
+  const spread = 0;
+  const [tradeMarkers, setTradeMarkers] = useState<BacktestTradeMarker[]>([]);
   const clientRef = useRef<DerivClient | null>(null);
   const asset = assets.find((item) => item.symbol === symbol);
   const timeframe = HISTORICAL_TIMEFRAMES.find((item) => item.granularity === granularity)!;
@@ -213,11 +213,12 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
             symbol={symbol}
             anchorId={`backtest-${symbol}-${granularity}`}
             livePrice={currentCandle?.close}
+            tradeMarkers={tradeMarkers}
           />
         </div>
         <div className="mt-3 space-y-2">
           <div className="flex items-center justify-between text-[11px] text-ink-3"><span>Replay position</span><span>{Math.max(0, cursor - (STRATEGY_PERIOD - 1)).toLocaleString()} candles into session</span></div>
-          <input aria-label="Replay position" type="range" min={STRATEGY_PERIOD - 1} max={Math.max(STRATEGY_PERIOD - 1, loadedCandles.length - 1)} value={cursor} onChange={(event) => setCursor(Number(event.target.value))} disabled={playing || accountActive} className="w-full accent-[var(--color-accent)] disabled:opacity-40"/>
+          <input aria-label="Replay position" type="range" min={STRATEGY_PERIOD - 1} max={Math.max(STRATEGY_PERIOD - 1, loadedCandles.length - 1)} value={cursor} onChange={(event) => setCursor(Number(event.target.value))} disabled={playing} className="w-full accent-[var(--color-accent)] disabled:opacity-40"/>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-ink-2">{currentCandle ? new Date(currentCandle.epoch * 1000).toLocaleString() : 'Waiting'} · Close <strong className="font-mono text-ink">{currentCandle ? formatPrice(currentCandle.close, asset?.digits ?? 4) : '—'}</strong></div>
@@ -227,7 +228,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
                 {[1, 2, 5, 10, 25, 50].map((value) => <option key={value} value={value}>{value}×</option>)}
               </select>
             </label>
-            <button type="button" onClick={() => setCursor((value) => Math.max(STRATEGY_PERIOD - 1, value - 1))} disabled={playing || cursor <= STRATEGY_PERIOD - 1 || accountActive} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
+            <button type="button" onClick={() => setCursor((value) => Math.max(STRATEGY_PERIOD - 1, value - 1))} disabled={playing || cursor <= STRATEGY_PERIOD - 1} className="min-h-9 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40">Previous</button>
             <button type="button" onClick={() => setCursor((value) => Math.min(loadedCandles.length - 1, value + 1))} disabled={playing || cursor >= loadedCandles.length - 1} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink disabled:opacity-40"><StepForward className="h-3.5 w-3.5"/> Step</button>
             <button type="button" onClick={() => setPlaying((value) => !value)} disabled={cursor >= loadedCandles.length - 1 && !playing} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-accent px-4 text-xs font-black text-slate-950 disabled:opacity-40">{playing ? <Pause className="h-3.5 w-3.5"/> : <Play className="h-3.5 w-3.5"/>}{playing ? 'Pause' : 'Play'}</button>
             <button type="button" onClick={() => { setPlaying(false); setCursor(STRATEGY_PERIOD - 1); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line/15 px-3 text-xs text-ink"><RotateCcw className="h-3.5 w-3.5"/> Reset</button>
@@ -235,7 +236,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
         </div>
       </section>
 
-      <VirtualTradingPanel key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onSpreadChange={setSpread} onAccountActiveChange={setAccountActive}/>
+      <BacktestTradingTerminal key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onPositionsChange={setTradeMarkers}/>
 
       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
         <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA360 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>
