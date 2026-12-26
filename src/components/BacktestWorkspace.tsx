@@ -236,7 +236,7 @@ export function BacktestWorkspace({ assets }: { assets: Asset[] }) {
         </div>
       </section>
 
-      <BacktestTradingTerminal key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onPositionsChange={setTradeMarkers}/>
+      <BacktestTradingTerminal key={`${symbol}-${loadedCandles[0]?.epoch ?? 0}-${loadedCandles.length}`} replayKey={`${symbol}:${granularity}:${loadedCandles[0]?.epoch ?? 0}:${loadedCandles.length}`} symbol={symbol} digits={asset?.digits ?? 4} candle={currentCandle} candles={visibleCandles} spread={spread} onPositionsChange={setTradeMarkers}/>
 
       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4">
         <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-ink">Historical MA360 crossover signals</h3><span className="text-xs text-ink-3">{signals.length} revealed</span></div>

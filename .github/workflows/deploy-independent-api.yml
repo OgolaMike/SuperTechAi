@@ -6,6 +6,7 @@ on:
     paths:
       - "workers/independent-api/**"
       - "scripts/check-independent-worker.mjs"
+      - "scripts/provision-appwrite-backtest-accounts.mjs"
       - ".github/workflows/deploy-independent-api.yml"
   workflow_dispatch:
 
@@ -33,11 +34,27 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Set up Deno for Worker unit tests
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test private Backtest account storage API
+        run: deno test workers/independent-api/src/backtest-account_test.ts
+
       - name: Validate independent platform boundary
         run: |
           npm run check:independent
           npm run check:independent-worker
           npm run typecheck
+
+      - name: Provision and verify private Backtest account table
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b06de46003dde834eb6
+          APPWRITE_DATABASE_ID: 6b06e4d900325c304d98
+        run: npm run provision:backtest-accounts
 
       - name: Require Cloudflare deployment token
         env:
@@ -62,7 +79,7 @@ jobs:
             const required = ['APPWRITE_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GENESIS_ACCOUNT_ID', 'TRONGRID_API_KEY'];
             console.log('Configured Worker secret names:', [...names].sort().join(', ') || '(none)');
             console.log('Required capability secret status:', JSON.stringify(Object.fromEntries(required.map((name) => [name, names.has(name) ? 'present' : 'missing']))));
-            if (!names.has('GEMINI_API_KEY')) {
+            if (!names.has('APPWRITE_API_KEY')) {\n              console.error('::error::APPWRITE_API_KEY is missing from the Worker.');\n              process.exit(1);\n            }\n            if (!names.has('GEMINI_API_KEY')) {
               console.error('::error::GEMINI_API_KEY is missing. Configure it with wrangler secret put GEMINI_API_KEY before deploying the Gemini-powered Companion.');
               process.exit(1);
             }
@@ -84,7 +101,7 @@ jobs:
           HEALTH_CODE=$(curl -sS --max-time 20 -o /tmp/independent-health.json -w '%{http_code}' "$BASE/api/health")
           echo "Independent API health returned HTTP $HEALTH_CODE; response: $(cat /tmp/independent-health.json)"
           test "$HEALTH_CODE" = "200"
-          for path in "/api/me" "/api/academy/videos/upload" "/api/news-intelligence?topic=all"; do
+          for path in "/api/me" "/api/academy/videos/upload" "/api/news-intelligence?topic=all" "/api/backtest/account"; do
             if [ "$path" = "/api/academy/videos/upload" ]; then
               CODE=$(curl -sS --max-time 20 -X POST -o /tmp/independent-auth.json -w '%{http_code}' "$BASE$path")
             else

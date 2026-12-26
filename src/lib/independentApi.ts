@@ -1,3 +1,4 @@
+import type { VirtualAccountState } from '@/lib/virtualTradingAccount';
 import { appwriteRequest } from '@/lib/appwrite';
 
 const apiBase = (
@@ -537,4 +538,17 @@ export function trackAutomationCandidates(candidates: Array<{
     method: 'POST',
     body: JSON.stringify({ candidates }),
   });
+}
+
+export function fetchBacktestAccount(): Promise<{ account: VirtualAccountState | null; replayKey: string | null }> {
+  return authenticatedRequest<{ account: VirtualAccountState | null; replayKey: string | null }>('/api/backtest/account');
+}
+let backtestAccountSaveQueue: Promise<unknown> = Promise.resolve();
+export function saveBacktestAccount(replayKey: string, account: VirtualAccountState): Promise<{ saved: boolean }> {
+  const pending = backtestAccountSaveQueue.then(() => authenticatedRequest<{ saved: boolean }>('/api/backtest/account', {
+    method: 'PUT',
+    body: JSON.stringify({ replayKey, account }),
+  }));
+  backtestAccountSaveQueue = pending.catch(() => undefined);
+  return pending;
 }
