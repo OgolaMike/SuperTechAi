@@ -23,6 +23,7 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
   const [sl, setSl] = useState('');
   const [tp, setTp] = useState('');
   const [depositAmount, setDepositAmount] = useState('1000');
+  const [targetBalance, setTargetBalance] = useState('10000');
   const [historyVisible, setHistoryVisible] = useState(true);
   const [message, setMessage] = useState('Your $10,000 practice account is ready. Start trading when the replay begins.');
   const processedEpoch = useRef<number | null>(null);
@@ -189,6 +190,17 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not update protection.'); }
   };
 
+  const setBalance = () => {
+    const amount = Number(targetBalance);
+    if (!account || !Number.isFinite(amount) || amount <= 0) { setMessage('Enter a balance greater than zero.'); return; }
+    const nextBalance = Math.round(amount * 100) / 100;
+    const adjustment = Math.round((nextBalance - account.balance) * 100) / 100;
+    if (adjustment === 0) { setMessage('The practice balance is already at that amount.'); return; }
+    setAccount({ ...account, balance: nextBalance,
+      transactions: [...account.transactions, { id: `TX-${account.transactions.length + 1}`, epoch: candle?.epoch ?? account.lastEpoch, type: 'BALANCE_ADJUSTMENT', amount: adjustment, reference: 'Manual practice balance adjustment' }] });
+    setMessage(`Practice balance changed to ${usd(nextBalance)}. The ${usd(adjustment)} adjustment was recorded; no real money was involved.`);
+  };
+
   const addFunds = () => {
     const amount = Number(depositAmount);
     if (!account || !Number.isFinite(amount) || amount <= 0) { setMessage('Enter a positive virtual deposit amount.'); return; }
@@ -211,6 +223,11 @@ export function BacktestTradingTerminal({ symbol, replayKey, digits, candle, can
         ['Free margin', usd(snapshot?.freeMargin ?? DEFAULT_BALANCE)],
         ['Floating P/L', usd(snapshot?.floatingProfit ?? 0)],
       ].map(([label, value]) => <div key={label} className="rounded-xl border border-line/15 bg-canvas/35 p-3"><p className="text-[10px] text-ink-3">{label}</p><p className="mt-1 font-mono text-base font-bold text-ink">{value}</p></div>)}
+    </div>
+    <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-line/15 bg-canvas/25 p-3">
+      <label className="min-w-36 flex-1 text-xs text-ink-2">Set practice balance<input className={field} type="number" min="0.01" step="0.01" value={targetBalance} onChange={e => setTargetBalance(e.target.value)} /></label>
+      <button type="button" onClick={setBalance} disabled={!accountReady || !account || !targetBalance.trim()} className="min-h-10 rounded-lg border border-accent/30 px-4 text-xs font-bold text-accent disabled:opacity-40">Set balance</button>
+      <span className="basis-full text-[10px] text-ink-3">Sets the virtual account balance to the amount entered. The adjustment is recorded in account transactions; open positions and trade history are retained.</span>
     </div>
     <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-line/15 bg-canvas/25 p-3">
       <label className="min-w-28 flex-1 text-xs text-ink-2">Add virtual funds<input className={field} type="number" min="1" value={depositAmount} onChange={e => setDepositAmount(e.target.value)}/></label>
