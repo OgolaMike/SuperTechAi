@@ -7,11 +7,22 @@ let livePending:Promise<CryptoMover[]>|null=null;
 let historyPending:Promise<CryptoMover[]>|null=null;
 
 async function proxyJson<T>(url:string):Promise<T>{
+ let directFailure='direct request failed';
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),7_000);
+ try{
+  // Binance public market-data endpoints need no API key. Prefer the member's
+  // own network before using the Cloudflare proxy, whose egress can be region-limited.
+  const direct=await fetch(url,{headers:{accept:'application/json'},cache:'no-store',mode:'cors',signal:controller.signal});
+  if(!direct.ok)throw new Error(`HTTP ${direct.status}`);
+  return await direct.json() as T;
+ }catch(error){directFailure=error instanceof Error?error.message:'direct request failed'}
+ finally{clearTimeout(timeout)}
  const response=await fetch(`/api/market-proxy?url=${encodeURIComponent(url)}`,{headers:{accept:'application/json'},cache:'no-store'});
  if(!response.ok){
   const diagnostic=await response.json().catch(()=>null) as {error?:string;upstreamStatus?:number;upstreamHost?:string}|null;
   const detail=[diagnostic?.error,diagnostic?.upstreamStatus?`upstream ${diagnostic.upstreamStatus}`:null,diagnostic?.upstreamHost].filter(Boolean).join(' · ');
-  throw new Error(`Market provider returned HTTP ${response.status}${detail?` (${detail})`:''}`);
+  throw new Error(`Binance direct request failed (${directFailure}); proxy HTTP ${response.status}${detail?` (${detail})`:''}`);
  }
  return await response.json() as T;
 }
