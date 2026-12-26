@@ -26,10 +26,10 @@ Deno.test("returns an empty account for a member with no saved practice account"
 
 Deno.test("creates a server-owned row and never accepts a client user ID", async () => {
   const originalFetch = globalThis.fetch;
-  let created: Record<string, unknown> | null = null;
+  const createdRows: Record<string, unknown>[] = [];
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") {
-      created = JSON.parse(String(init.body)) as Record<string, unknown>;
+      createdRows.push(JSON.parse(String(init.body)) as Record<string, unknown>);
       return new Response("{}", { status: 201 });
     }
     return new Response("{}", { status: 404 });
@@ -37,6 +37,7 @@ Deno.test("creates a server-owned row and never accepts a client user ID", async
   try {
     const response = await handleBacktestAccountRequest(request("PUT", { userId: "attacker", replayKey: "R_25:M15", account: sample }), env, "member-1");
     const body = await response!.json() as { saved: boolean };
+    const created = createdRows[0];
     const data = created?.data as Record<string, unknown>;
     if (response?.status !== 200 || body.saved !== true) throw new Error("Account was not saved");
     if (data?.user_id !== "member-1") throw new Error("Stored owner was not derived from authenticated identity");
