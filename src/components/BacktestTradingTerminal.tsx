@@ -106,6 +106,14 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not close position.'); }
   };
 
+  const modify = (position: VirtualPosition, stopLoss: number | null, takeProfit: number | null) => {
+    if (!account) return;
+    try {
+      setAccount(modifyPositionStops({ account, positionId: position.id, stopLoss, takeProfit }));
+      setMessage(`Protection updated for ${position.id}.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not update protection.'); }
+  };
+
   const addFunds = () => {
     const amount = Number(depositAmount);
     if (!account || !Number.isFinite(amount) || amount <= 0) { setMessage('Enter a positive virtual deposit amount.'); return; }
@@ -145,7 +153,7 @@ export function BacktestTradingTerminal({ symbol, digits, candle, candles, sprea
       </div>
     </div>
     <div className="mt-4"><h4 className="mb-2 text-sm font-bold text-ink">Open positions ({open.length})</h4>
-undefined <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">No open positions yet.</p>}
+{open.length ? open.map(position => <OpenPracticePosition key={position.id} position={position} digits={digits} onClose={() => close(position)} onModify={(stopLoss, takeProfit) => modify(position, stopLoss, takeProfit)} />) : <p className="rounded-lg border border-dashed border-line/15 p-3 text-xs text-ink-3">No open positions yet.</p>}
     </div>
     <div className="mt-4">
       <button type="button" onClick={() => setHistoryVisible(v => !v)} aria-expanded={historyVisible} className="flex min-h-10 w-full items-center justify-between rounded-lg border border-line/15 px-3 text-sm font-bold text-ink"><span>Trade history ({closed.length})</span><span>{historyVisible ? 'Hide history −' : 'Show history +'}</span></button>
