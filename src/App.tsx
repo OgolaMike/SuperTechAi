@@ -17,6 +17,7 @@ const GovernancePanel = lazy(() => import('@/components/GovernancePanel').then((
 const AccountHub = lazy(() => import('@/components/AccountHub').then((module) => ({ default: module.AccountHub })));
 const SmartCommunity = lazy(() => import('@/components/SmartCommunity').then((module) => ({ default: module.SmartCommunity })));
 import { AssetSelector } from '@/components/AssetSelector';
+import { AccountAnalysisBoundary } from '@/components/AccountAnalysisBoundary';
 import { BubbleHistory } from '@/components/BubbleHistory';
 import { AmbientBackground } from '@/components/AmbientBackground';
 const DashboardView = lazy(() => import('@/components/DashboardView').then((module) => ({ default: module.DashboardView })));
@@ -236,7 +237,7 @@ function App() {
           />
         </div>
 
-        <Suspense fallback={<div className="mt-8 min-h-[40vh] animate-pulse rounded-2xl border border-line/15 bg-surface/[0.025]" aria-label="Loading section" />}>
+        <Suspense fallback={<div className="mt-8 min-h-[40vh] rounded-2xl border border-line/15 bg-surface/[0.025] p-6" role="status" aria-live="polite"><div className="h-2 w-24 animate-pulse rounded bg-accent/30" /><p className="mt-4 text-sm font-semibold text-ink-2">Loading workspace…</p><p className="mt-1 text-xs text-ink-3">If this takes too long, refresh the section.</p></div>}>
         <div key={view} className="view-transition">
         {view === 'academy' && <SuperTechAcademy isAdmin={isAdmin} />}
         {view === 'connect' && <SuperTechConnect isAdmin={isAdmin} />}
@@ -244,7 +245,7 @@ function App() {
         {view === 'news' && <NewsIntelligence />}
 
         {view === 'backtest' && <BacktestWorkspace assets={assets} />}
-        {view === 'account-analysis' && <AccountPerformanceCoach />}
+        {view === 'account-analysis' && <AccountAnalysisBoundary><AccountPerformanceCoach /></AccountAnalysisBoundary>}
 
         {view === 'analysis' && <AnalysisPanel assets={assets} states={states} prices={prices} superSignals={superSignals} pendingOrderIdeas={pendingOrderIdeas} loaded={loaded} nowEpoch={now} initialSymbol={selectedSymbols[0]} />}
 
