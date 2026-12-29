@@ -59,6 +59,29 @@ export function AccountPerformanceCoach() {
     const sessions = [{ name: 'Asia', start: 0, end: 8 }, { name: 'London', start: 8, end: 13 }, { name: 'New York', start: 13, end: 21 }, { name: 'Late', start: 21, end: 24 }].map((session) => { const rows = trades.filter((trade) => { const hour = trade.opened.getUTCHours(); return hour >= session.start && hour < session.end; }); return { name: session.name, count: rows.length, net: rows.reduce((sum, trade) => sum + trade.profit, 0), winRate: rows.length ? rows.filter((trade) => trade.profit > 0).length / rows.length * 100 : 0 }; });
     return { count: trades.length, net, winRate: trades.length ? wins.length / trades.length * 100 : 0, averageWin: average(wins), averageLoss: average(losses), profitFactor: grossLoss ? grossWin / grossLoss : grossWin ? Infinity : 0, expectancy: trades.length ? net / trades.length : 0, bySymbol, byDirection, sessions };
   }, [trades]);
+  const dailyResults = useMemo(() => {
+    const totals = new Map<string, { net: number; count: number }>();
+    for (const trade of trades) {
+      const day = trade.closed.toISOString().slice(0, 10);
+      const current = totals.get(day) ?? { net: 0, count: 0 };
+      current.net += trade.profit;
+      current.count += 1;
+      totals.set(day, current);
+    }
+    const sortedDays = [...totals.keys()].sort();
+    if (!sortedDays.length) return { days: [], monthLabel: '' };
+    const latest = new Date(sortedDays[sortedDays.length - 1] + 'T00:00:00Z');
+    const first = new Date(Date.UTC(latest.getUTCFullYear(), latest.getUTCMonth(), 1));
+    const start = new Date(first);
+    start.setUTCDate(1 - first.getUTCDay());
+    const days = Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(start);
+      date.setUTCDate(start.getUTCDate() + index);
+      const key = date.toISOString().slice(0, 10);
+      return { key, day: date.getUTCDate(), inMonth: date.getUTCMonth() === latest.getUTCMonth(), ...(totals.get(key) ?? { net: 0, count: 0 }) };
+    });
+    return { days, monthLabel: latest.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }) };
+  }, [trades]);
   const coaching = useMemo(() => {
     if (!trades.length) return [];
     const advice: string[] = [];
@@ -97,6 +120,16 @@ export function AccountPerformanceCoach() {
         <Metric label="Win rate" value={`${stats.winRate.toFixed(1)}%`}/>
         <Metric label="Profit factor" value={Number.isFinite(stats.profitFactor) ? stats.profitFactor.toFixed(2) : '∞'}/>
         <Metric label="Expectancy / trade" value={money(stats.expectancy)}/>
+      </section>
+      <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-ink">Daily profit &amp; loss calendar</h2><p className="mt-1 text-xs text-ink-3">Closed-trade results grouped by closing date · {dailyResults.monthLabel}</p></div><p className="text-[10px] text-ink-3">Blank days had no imported closed trades</p></div>
+        <div className="mt-4 grid grid-cols-7 gap-1.5 text-center">
+          {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day) => <span key={day} className="py-1 text-[10px] font-semibold text-ink-3">{day}</span>)}
+          {dailyResults.days.map((day) => <div key={day.key} title={day.count ? day.key + ' · ' + day.count + ' trades · ' + money(day.net) : day.key + ' · no imported trades'} className={`min-h-[58px] rounded-lg border p-1 text-left ${day.inMonth ? 'border-line/10 bg-canvas/30' : 'border-transparent opacity-35'} ${day.count ? day.net > 0 ? 'bg-up/10' : day.net < 0 ? 'bg-down/10' : '' : ''}`}>
+            <span className="text-[10px] text-ink-3">{day.day}</span>
+            {day.count > 0 && <><p className={`mt-1 truncate text-[10px] font-bold tabular-nums ${day.net >= 0 ? 'text-up' : 'text-down'}`}>{money(day.net)}</p><p className="text-[9px] text-ink-3">{day.count} trade{day.count === 1 ? '' : 's'}</p></>}
+          </div>)}
+        </div>
       </section>
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-line/15 bg-surface/[.035] p-4"><h2 className="font-bold text-ink">Where results come from</h2><div className="mt-3 space-y-3">{stats.bySymbol.map((row) => <div key={row.symbol} className="flex items-center justify-between gap-3 text-xs"><div><p className="font-semibold text-ink">{row.symbol}</p><p className="text-ink-3">{row.count} trades · {row.winRate.toFixed(0)}% wins</p></div><strong className={row.net >= 0 ? 'text-up' : 'text-down'}>{money(row.net)}</strong></div>)}</div></div>
