@@ -166,7 +166,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
       ) : tf.granularity === 86400 && marketClosed ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/15 px-4 py-8 text-center"><div className="text-base font-semibold text-ink-2">Market closed</div><div className="text-sm text-ink-3">This market is closed for the weekend. Signals will update when it reopens.</div></div>
       ) : tf.granularity === 86400 ? (
-        <DailyCandlesEmptyState candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} assetName={asset.fullName} digits={asset.digits} loading={loading} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />
+        <DailyCandlesEmptyState candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} assetName={asset.fullName} digits={asset.digits} loading={loading} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} timeframeOptions={timeframeOptions} onTimeframeChange={onTimeframeChange} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/15 px-4 py-8 text-center">
           {loading ? <Loader2 className="h-6 w-6 animate-spin text-ink-3" /> : <Minus className="h-6 w-6 text-ink-3" />}
@@ -219,7 +219,7 @@ function buildRows(signal: Signal) {
 }
 
 
-function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice, higherTimeframeCandle, higherTimeframeLabel }: {
+function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice, higherTimeframeCandle, higherTimeframeLabel, timeframeOptions, onTimeframeChange }: {
   candles: Candle[];
   assetName: string;
   digits: number;
@@ -227,6 +227,8 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
   livePrice?: number;
   higherTimeframeCandle?: Candle;
   higherTimeframeLabel?: string;
+  timeframeOptions?: string[];
+  onTimeframeChange?: (timeframe: string) => void;
 }) {
   if (candles.length < 2) {
     return (
@@ -249,6 +251,8 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
       livePrice={livePrice}
       higherTimeframeCandle={higherTimeframeCandle}
       higherTimeframeLabel={higherTimeframeLabel}
+      timeframeOptions={timeframeOptions}
+      onTimeframeChange={onTimeframeChange}
     />
   );
 }
