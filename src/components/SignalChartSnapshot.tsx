@@ -116,26 +116,28 @@ function buildRollingStats(values: number[], startIndex: number, count: number) 
   const result: Array<ReturnType<typeof rollingFromMoments> | null> = Array.from({ length: count }, () => null);
   let sum = 0;
   let sumSquares = 0;
+  const center = values[0] ?? 0;
   for (let index = 0; index < values.length; index += 1) {
-    const value = values[index];
+    const value = values[index] - center;
     sum += value;
     sumSquares += value * value;
     if (index >= SMA_PERIOD) {
-      const expired = values[index - SMA_PERIOD];
+      const expired = values[index - SMA_PERIOD] - center;
       sum -= expired;
       sumSquares -= expired * expired;
     }
     if (index < SMA_PERIOD - 1) continue;
     const visibleIndex = index - startIndex;
     if (visibleIndex < 0 || visibleIndex >= count) continue;
-    result[visibleIndex] = rollingFromMoments(sum, sumSquares);
+    result[visibleIndex] = rollingFromMoments(sum, sumSquares, center);
   }
   return result;
 }
 
-function rollingFromMoments(sum: number, sumSquares: number) {
-  const mean = sum / SMA_PERIOD;
-  const variance = Math.max(0, sumSquares / SMA_PERIOD - mean * mean);
+function rollingFromMoments(sum: number, sumSquares: number, center: number) {
+  const offsetMean = sum / SMA_PERIOD;
+  const mean = center + offsetMean;
+  const variance = Math.max(0, sumSquares / SMA_PERIOD - offsetMean * offsetMean);
   const deviation = Math.sqrt(variance);
   return { mean, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, upper35: mean + deviation * 3.5, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3, lower35: mean - deviation * 3.5 };
 }
