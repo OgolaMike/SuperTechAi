@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Clock, Loader2, Minus, Target, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { EntryTime, LevelList, STATUS_TEXT, CurrentPrice, statusTone } from '@/components/SignalParts';
-import { formatDateTime, STRATEGY_PERIOD, type Asset, type TfState } from '@/lib/sma';
+import { formatDateTime, STRATEGY_PERIOD, TIMEFRAMES, ULTRA_FAST_CHART_TIMEFRAMES, type Asset, type TfState } from '@/lib/sma';
 import type { Signal } from '@/lib/signals';
 import type { Candle } from '@/lib/deriv';
 import { SignalChartSnapshot } from '@/components/SignalChartSnapshot';
@@ -20,9 +20,11 @@ type Props = {
   showChart?: boolean;
   higherTimeframeCandle?: Candle;
   higherTimeframeLabel?: string;
+  timeframeOptions?: string[];
+  onTimeframeChange?: (timeframe: string) => void;
 };
 
-export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true, higherTimeframeCandle, higherTimeframeLabel }: Props) {
+export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedOnly = false, showChart = true, higherTimeframeCandle, higherTimeframeLabel, timeframeOptions = [...ULTRA_FAST_CHART_TIMEFRAMES, ...TIMEFRAMES].map((item) => item.label), onTimeframeChange }: Props) {
   const [chartOpen, setChartOpen] = useState(false);
   const [clockMinute, setClockMinute] = useState(() => Math.floor(Date.now() / 60000));
   useEffect(() => {
@@ -143,7 +145,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
           <EntryTime epoch={signal.signalEpoch} direction={signal.direction} />
           <CurrentPrice price={price} entry={signal.levels.entry} direction={signal.direction} digits={asset.digits} />
           <LevelList rows={buildRows(signal)} digits={asset.digits} />
-          {showChart && <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />}
+          {showChart && <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} timeframeOptions={timeframeOptions} onTimeframeChange={onTimeframeChange} />}
 
           {signal.outcome.tp3Epoch != null && (
             <div className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
@@ -154,7 +156,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
         </>
       ) : unifiedOnly ? (
         <div className="space-y-3">
-          <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />
+          <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} timeframeOptions={timeframeOptions} onTimeframeChange={onTimeframeChange} />
           <p className="text-xs text-ink-3">{tf.candles.length < STRATEGY_PERIOD
             ? `Building analysis · ${tf.candles.length}/${STRATEGY_PERIOD} completed candles. No SMA360 cross is evaluated until the full history is available.`
             : tf.granularity < 60
@@ -164,7 +166,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
       ) : tf.granularity === 86400 && marketClosed ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/15 px-4 py-8 text-center"><div className="text-base font-semibold text-ink-2">Market closed</div><div className="text-sm text-ink-3">This market is closed for the weekend. Signals will update when it reopens.</div></div>
       ) : tf.granularity === 86400 ? (
-        <DailyCandlesEmptyState candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} assetName={asset.fullName} digits={asset.digits} loading={loading} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />
+        <DailyCandlesEmptyState candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} assetName={asset.fullName} digits={asset.digits} loading={loading} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} timeframeOptions={timeframeOptions} onTimeframeChange={onTimeframeChange} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/15 px-4 py-8 text-center">
           {loading ? <Loader2 className="h-6 w-6 animate-spin text-ink-3" /> : <Minus className="h-6 w-6 text-ink-3" />}
@@ -190,7 +192,7 @@ export function SignalCard({ asset, tf, loaded, price, confluenceCount, unifiedO
               </div>
               <button type="button" onClick={() => setChartOpen(false)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10" aria-label="Close live signal chart"><X className="h-4 w-4" /> Close</button>
             </div>
-            <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-detail-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} />
+            <SignalChartSnapshot candles={tf.chartCandles?.length ? tf.chartCandles : tf.candles} breakRetestCandles={tf.candles} levels={signal.levels} targetHitEpochs={{ tp1: signal.outcome.tp1Epoch, tp2: signal.outcome.tp2Epoch, tp3: signal.outcome.tp3Epoch }} signalEpoch={signal.signalEpoch} direction={signal.direction} timeframe={tf.label} granularity={tf.granularity} digits={asset.digits} assetName={asset.fullName} symbol={asset.symbol} anchorId={`signal-detail-chart-${encodeURIComponent(asset.symbol)}-${tf.granularity}`} livePrice={price} higherTimeframeCandle={higherTimeframeCandle} higherTimeframeLabel={higherTimeframeLabel} timeframeOptions={timeframeOptions} onTimeframeChange={onTimeframeChange} />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-white/10 bg-[#0c1423] p-3 text-white"><p className="text-[10px] font-semibold uppercase text-slate-400">Entry</p><p className="mt-1 break-all font-mono text-sm font-bold tabular-nums">{signal.levels.entry.toFixed(asset.digits)}</p></div>
               <div className="rounded-xl border border-rose-400/20 bg-[#0c1423] p-3 text-white"><p className="text-[10px] font-semibold uppercase text-rose-300">Stop loss</p><p className="mt-1 break-all font-mono text-sm font-bold tabular-nums">{signal.levels.stopLoss.toFixed(asset.digits)}</p></div>
@@ -217,7 +219,7 @@ function buildRows(signal: Signal) {
 }
 
 
-function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice, higherTimeframeCandle, higherTimeframeLabel }: {
+function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice, higherTimeframeCandle, higherTimeframeLabel, timeframeOptions, onTimeframeChange }: {
   candles: Candle[];
   assetName: string;
   digits: number;
@@ -225,6 +227,8 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
   livePrice?: number;
   higherTimeframeCandle?: Candle;
   higherTimeframeLabel?: string;
+  timeframeOptions?: string[];
+  onTimeframeChange?: (timeframe: string) => void;
 }) {
   if (candles.length < 2) {
     return (
@@ -247,6 +251,8 @@ function DailyCandlesEmptyState({ candles, assetName, digits, loading, livePrice
       livePrice={livePrice}
       higherTimeframeCandle={higherTimeframeCandle}
       higherTimeframeLabel={higherTimeframeLabel}
+      timeframeOptions={timeframeOptions}
+      onTimeframeChange={onTimeframeChange}
     />
   );
 }

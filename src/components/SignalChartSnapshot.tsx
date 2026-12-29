@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatLocalDate, formatLocalTime } from '@/lib/localTime';
 import { Download, Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import { ChartStylePicker, type ChartStyle } from '@/components/ChartStylePicker';
@@ -28,6 +28,8 @@ type Props = {
   higherTimeframeCandle?: Candle;
   higherTimeframeLabel?: string;
   tradeMarkers?: BacktestTradeMarker[];
+  timeframeOptions?: string[];
+  onTimeframeChange?: (timeframe: string) => void;
 };
 
 const WIDTH = 1440;
@@ -110,11 +112,32 @@ function applyLivePrice(candle: Candle, livePrice: number): Candle {
   };
 }
 
-function rolling(values: number[], index: number) {
-  if (index < SMA_PERIOD - 1) return null;
-  const window = values.slice(index - SMA_PERIOD + 1, index + 1);
-  const mean = window.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
-  const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / SMA_PERIOD;
+function buildRollingStats(values: number[], startIndex: number, count: number) {
+  const result: Array<ReturnType<typeof rollingFromMoments> | null> = Array.from({ length: count }, () => null);
+  let sum = 0;
+  let sumSquares = 0;
+  const center = values[0] ?? 0;
+  for (let index = 0; index < values.length; index += 1) {
+    const value = values[index] - center;
+    sum += value;
+    sumSquares += value * value;
+    if (index >= SMA_PERIOD) {
+      const expired = values[index - SMA_PERIOD] - center;
+      sum -= expired;
+      sumSquares -= expired * expired;
+    }
+    if (index < SMA_PERIOD - 1) continue;
+    const visibleIndex = index - startIndex;
+    if (visibleIndex < 0 || visibleIndex >= count) continue;
+    result[visibleIndex] = rollingFromMoments(sum, sumSquares, center);
+  }
+  return result;
+}
+
+function rollingFromMoments(sum: number, sumSquares: number, center: number) {
+  const offsetMean = sum / SMA_PERIOD;
+  const mean = center + offsetMean;
+  const variance = Math.max(0, sumSquares / SMA_PERIOD - offsetMean * offsetMean);
   const deviation = Math.sqrt(variance);
   return { mean, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, upper35: mean + deviation * 3.5, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3, lower35: mean - deviation * 3.5 };
 }
@@ -142,7 +165,7 @@ function packRightAxisLabels(labels: Array<{ key: string; y: number }>, minY: nu
   return Object.fromEntries(ordered.map((item, index) => [item.key, positions[index]]));
 }
 
-export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel, tradeMarkers = [] }: Props) {
+export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signalEpoch, direction, timeframe, granularity = 1800, digits, assetName, symbol, anchorId, livePrice, targetHitEpochs, higherTimeframeCandle, higherTimeframeLabel, tradeMarkers = [], timeframeOptions, onTimeframeChange }: Props) {
   const gradientId = `signal-cloud-${useId().replace(/:/g, '')}`;
   // Start at the largest chart-width zoom so candles are comfortably readable on first load.
   const [zoom, setZoom] = useState(MAX_ZOOM);
@@ -354,14 +377,14 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       ? { ...candle, close: livePrice, high: Math.max(candle.high, livePrice), low: Math.min(candle.low, livePrice) }
       : candle)
     : candles.length ? candles : contextAnchor;
-  const chartHistory = transformChartCandles(history, chartStyle);
+  const chartHistory = useMemo(() => transformChartCandles(history, chartStyle), [history, chartStyle]);
   const signalCandleIndex = signalEpoch == null || !granularity
     ? -1
     : history.findIndex((candle) => candle.epoch === Math.floor(signalEpoch / granularity) * granularity);
   // Render the full live chart history. Image-only candle reduction happens
   // on a detached SVG clone in exportChart, never in the live chart data path.
   const visibleStart = Math.max(0, history.length - VISIBLE_CANDLES);
-  const data = history.slice(visibleStart);
+  const data = useMemo(() => history.slice(visibleStart), [history, visibleStart]);
   // Convert the history-wide signal index into the visible chart's local index.
   const signalIndex = signalCandleIndex - visibleStart;
   if (hasLivePrice && !usesStatefulTransform) {
@@ -371,12 +394,16 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   }
   // The context anchor is used only for scale/layout calculations; never draw
   // it as an ordinary selected-timeframe candle.
-  const chartData = candles.length ? chartHistory.slice(visibleStart) : [];
-  if (hasLivePrice && !usesStatefulTransform) {
-    const lastIndex = chartData.length - 1;
-    const last = chartData[lastIndex];
-    chartData[lastIndex] = { ...last, close: livePrice, high: Math.max(last.high, livePrice), low: Math.min(last.low, livePrice) };
-  }
+  const chartData = useMemo(() => {
+    if (!candles.length) return [];
+    const visibleData = chartHistory.slice(visibleStart);
+    if (hasLivePrice && !usesStatefulTransform) {
+      const lastIndex = visibleData.length - 1;
+      const last = visibleData[lastIndex];
+      visibleData[lastIndex] = { ...last, close: livePrice!, high: Math.max(last.high, livePrice!), low: Math.min(last.low, livePrice!) };
+    }
+    return visibleData;
+  }, [candles.length, chartHistory, visibleStart, hasLivePrice, usesStatefulTransform, livePrice]);
   // Detect zones from the original timeframe feed, not chart-adjusted candles.
   // A dashboard chart must only show the break/retest zone that agrees with its active signal.
   // Never let a newer opposite-direction setup override the displayed BUY or SELL.
@@ -387,13 +414,13 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   // SMA/BB values for the visible window need at most 419 closes, not the
   // entire loaded history. Keep the 360-period population calculation.
   const warmupStart = Math.max(0, candles.length - VISIBLE_CANDLES - SMA_PERIOD + 1);
-  const visibleCloses = candles.slice(warmupStart).map((candle, index, values) => {
+  const visibleCloses = useMemo(() => candles.slice(warmupStart).map((candle, index, values) => {
     const isLatest = index === values.length - 1;
-    return isLatest && hasLivePrice ? livePrice : candle.close;
-  });
-  const stats = data.map((_, index) => rolling(visibleCloses, visibleStart - warmupStart + index));
-  const sarSource = candles.map((candle, index) => index === candles.length - 1 && hasLivePrice ? { ...candle, close: livePrice, high: Math.max(candle.high, livePrice), low: Math.min(candle.low, livePrice) } : candle);
-  const parabolicSar = calculateParabolicSar(sarSource).slice(visibleStart);
+    return isLatest && hasLivePrice ? livePrice! : candle.close;
+  }), [candles, warmupStart, hasLivePrice, livePrice]);
+  const stats = useMemo(() => buildRollingStats(visibleCloses, visibleStart - warmupStart, data.length), [data.length, visibleCloses, visibleStart, warmupStart]);
+  const sarSource = useMemo(() => candles.map((candle, index) => index === candles.length - 1 && hasLivePrice ? { ...candle, close: livePrice!, high: Math.max(candle.high, livePrice!), low: Math.min(candle.low, livePrice!) } : candle), [candles, hasLivePrice, livePrice]);
+  const parabolicSar = useMemo(() => calculateParabolicSar(sarSource).slice(visibleStart), [sarSource, visibleStart]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockEpoch(Math.floor(Date.now() / 1000)), 1000);
@@ -639,6 +666,12 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
   return (
     <section id={anchorId} className="market-chart scroll-mt-[50vh] overflow-hidden rounded-2xl border border-white/20 bg-[#080d18] text-white shadow-[0_18px_55px_-28px_rgba(0,0,0,.9)]" aria-label={`Premium ${timeframe} market chart`}>
       <div className="market-chart__toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0c1423] px-4 py-3 sm:px-5">
+        {timeframeOptions?.length && onTimeframeChange && <div className="w-full min-w-0 rounded-xl border border-cyan-300/20 bg-black/20 p-2" data-testid="chart-timeframe-quick-switch">
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-1"><span className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Quick timeframe</span><span className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-2 py-0.5 text-[10px] font-bold text-cyan-100">{timeframe}</span></div>
+          <div className="flex snap-x gap-1 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]" role="group" aria-label="Switch chart timeframe">
+            {timeframeOptions.map((option) => <button key={option} type="button" onClick={() => onTimeframeChange(option)} aria-pressed={timeframe === option} className={`min-w-10 shrink-0 snap-start rounded-lg border px-2.5 py-1.5 text-[10px] font-extrabold tracking-wide transition-colors ${timeframe === option ? 'border-cyan-200/70 bg-cyan-300 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.22)]' : 'border-white/10 bg-white/[0.035] text-slate-300 hover:border-cyan-200/40 hover:bg-white/10 hover:text-white'}`}>{option}</button>)}
+          </div>
+        </div>}
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${direction === 'BUY' ? 'bg-blue-400' : direction === 'SELL' ? 'bg-rose-400' : 'bg-cyan-300'} shadow-[0_0_12px_currentColor]`} />
           <span className="text-xs font-bold tracking-[0.16em] text-white">{timeframe} · {direction ? 'MARKET STRUCTURE' : ['10s', '15s', '30s'].includes(timeframe) ? 'LIVE TICK CHART' : 'LIVE MARKET · NO CROSS SIGNAL'}</span>{resolvedHigherTimeframeCandle && resolvedHigherTimeframeLabel && <span className="rounded-md border border-amber-300/25 bg-amber-300/[0.06] px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">{resolvedHigherTimeframeLabel} context</span>}
@@ -682,7 +715,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
         </div>
       </div>
 
-      <div ref={chartViewportRef} data-testid="chart-viewport" className="relative min-h-[620px] w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x">
+      <div ref={chartViewportRef} data-testid="chart-viewport" className="relative min-h-[620px] w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain overscroll-y-auto touch-auto">
         <svg ref={chartSvgRef} data-context-candle={resolvedHigherTimeframeCandle ? "ready" : "missing"} data-context-timeframe={resolvedHigherTimeframeLabel ?? ""} data-horizontal-zoom={zoom} data-vertical-zoom={verticalScale} viewBox={`0 0 ${svgWidth} ${HEIGHT}`} role="img" aria-label={`${chartStyle} chart with live market data, volatility bands, moving average, entry, stop-loss and take-profit levels`} style={{ width: `${svgWidth}px`, minWidth: `${svgWidth}px`, maxWidth: 'none', height: `${HEIGHT}px`, minHeight: `${HEIGHT}px`, flex: '0 0 auto', display: 'block' }}>
           <defs>
             <clipPath id={gradientId + '-bb35-clip'}><path d={bb35ClipPath} /></clipPath>
