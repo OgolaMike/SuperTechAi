@@ -122,7 +122,7 @@ export function AccountPerformanceCoach() {
         <Metric label="Expectancy / trade" value={money(stats.expectancy)}/>
       </section>
       <section className="rounded-2xl border border-line/15 bg-surface/[.035] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-ink">Daily profit &amp; loss calendar</h2><p className="mt-1 text-xs text-ink-3">Closed-trade results grouped by closing date · ${dailyResults.monthLabel}</p></div><p className="text-[10px] text-ink-3">Blank days had no imported closed trades</p></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-ink">Daily profit &amp; loss calendar</h2><p className="mt-1 text-xs text-ink-3">Closed-trade results grouped by closing date · {dailyResults.monthLabel}</p></div><p className="text-[10px] text-ink-3">Blank days had no imported closed trades</p></div>
         <div className="mt-4 grid grid-cols-7 gap-1.5 text-center">
           {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day) => <span key={day} className="py-1 text-[10px] font-semibold text-ink-3">{day}</span>)}
           {dailyResults.days.map((day) => <div key={day.key} title={day.count ? day.key + ' · ' + day.count + ' trades · ' + money(day.net) : day.key + ' · no imported trades'} className={`min-h-[58px] rounded-lg border p-1 text-left ${day.inMonth ? 'border-line/10 bg-canvas/30' : 'border-transparent opacity-35'} ${day.count ? day.net > 0 ? 'bg-up/10' : day.net < 0 ? 'bg-down/10' : '' : ''}`}>
