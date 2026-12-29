@@ -215,17 +215,21 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
       clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
       clone.setAttribute('width', String(WIDTH));
       clone.setAttribute('height', String(HEIGHT));
-      // Keep the on-screen chart untouched. The compact 150-candle view is
-      // applied only to this detached SVG clone used for the downloaded/shared image.
+      // Keep the live chart untouched. Export the latest 100 candles and retain
+      // the full right-side projection lane, including the higher-timeframe candle,
+      // countdown, live-price labels and signal annotations.
       const sourceViewBox = svg.viewBox.baseVal;
-      const exportCandleCount = Math.min(150, candles.length);
+      const exportCandleCount = Math.min(100, candles.length);
+      const exportFirstIndex = Math.max(0, candles.length - exportCandleCount);
+      const exportCandleSlots = Math.max(candles.length - 1, 1) + RIGHT_CANDLE_SPACE;
       if (sourceViewBox.width > 0 && candles.length > exportCandleCount) {
         const plotWidth = sourceViewBox.width - PAD.left - PAD.right;
-        const candleSlots = Math.max(candles.length - 1, 1) + RIGHT_CANDLE_SPACE;
-        const firstExportIndex = candles.length - exportCandleCount;
-        const cropX = Math.max(0, PAD.left + (firstExportIndex / candleSlots) * plotWidth - PAD.left);
+        const cropX = Math.max(0, (exportFirstIndex / exportCandleSlots) * plotWidth);
+        // Keep the right edge fixed so the complete projection lane stays visible.
         clone.setAttribute('viewBox', `${cropX} 0 ${sourceViewBox.width - cropX} ${HEIGHT}`);
       }
+      const exportedContextCandle = clone.querySelector('[data-testid="higher-timeframe-context-candle"]');
+      if (exportedContextCandle) exportedContextCandle.setAttribute('data-exported-context-candle', 'true');
       const serializer = new XMLSerializer();
       const source = serializer.serializeToString(clone);
       const imageUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
