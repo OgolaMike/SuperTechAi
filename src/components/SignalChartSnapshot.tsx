@@ -112,11 +112,30 @@ function applyLivePrice(candle: Candle, livePrice: number): Candle {
   };
 }
 
-function rolling(values: number[], index: number) {
-  if (index < SMA_PERIOD - 1) return null;
-  const window = values.slice(index - SMA_PERIOD + 1, index + 1);
-  const mean = window.reduce((sum, value) => sum + value, 0) / SMA_PERIOD;
-  const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / SMA_PERIOD;
+function buildRollingStats(values: number[], startIndex: number, count: number) {
+  const result: Array<ReturnType<typeof rollingFromMoments> | null> = Array.from({ length: count }, () => null);
+  let sum = 0;
+  let sumSquares = 0;
+  for (let index = 0; index < values.length; index += 1) {
+    const value = values[index];
+    sum += value;
+    sumSquares += value * value;
+    if (index >= SMA_PERIOD) {
+      const expired = values[index - SMA_PERIOD];
+      sum -= expired;
+      sumSquares -= expired * expired;
+    }
+    if (index < SMA_PERIOD - 1) continue;
+    const visibleIndex = index - startIndex;
+    if (visibleIndex < 0 || visibleIndex >= count) continue;
+    result[visibleIndex] = rollingFromMoments(sum, sumSquares);
+  }
+  return result;
+}
+
+function rollingFromMoments(sum: number, sumSquares: number) {
+  const mean = sum / SMA_PERIOD;
+  const variance = Math.max(0, sumSquares / SMA_PERIOD - mean * mean);
   const deviation = Math.sqrt(variance);
   return { mean, upper25: mean + deviation * 2.5, upper3: mean + deviation * 3, upper35: mean + deviation * 3.5, lower25: mean - deviation * 2.5, lower3: mean - deviation * 3, lower35: mean - deviation * 3.5 };
 }
@@ -397,7 +416,7 @@ export function SignalChartSnapshot({ candles, breakRetestCandles, levels, signa
     const isLatest = index === values.length - 1;
     return isLatest && hasLivePrice ? livePrice! : candle.close;
   }), [candles, warmupStart, hasLivePrice, livePrice]);
-  const stats = useMemo(() => data.map((_, index) => rolling(visibleCloses, visibleStart - warmupStart + index)), [data, visibleCloses, visibleStart, warmupStart]);
+  const stats = useMemo(() => buildRollingStats(visibleCloses, visibleStart - warmupStart, data.length), [data.length, visibleCloses, visibleStart, warmupStart]);
   const sarSource = useMemo(() => candles.map((candle, index) => index === candles.length - 1 && hasLivePrice ? { ...candle, close: livePrice!, high: Math.max(candle.high, livePrice!), low: Math.min(candle.low, livePrice!) } : candle), [candles, hasLivePrice, livePrice]);
   const parabolicSar = useMemo(() => calculateParabolicSar(sarSource).slice(visibleStart), [sarSource, visibleStart]);
 
